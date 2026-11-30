@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Uygulamalar - ERN Tasarım Stüdyo</title>
+    <meta name="description" content="ERN Tasarım tarafından geliştirilen kuyumculuk, 3D STL ve atölye uygulamaları. iPhone (iOS) ve tarayıcı üzerinden anında kurup kullanın.">
+    <meta name="theme-color" content="#0a0d14">
+
+    <script>
+        if (window.location.pathname.endsWith('/uygulamalar')) {
+            window.location.pathname += '/';
+        }
+    </script>
+
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Site Style -->
+    <link rel="stylesheet" href="../style.css">
+
+    <style>
+        .apps-hero {
+            padding: 8.5rem 1.5rem 3rem;
+            text-align: center;
+            background: radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.14) 0%, rgba(10, 13, 20, 0) 65%);
+        }
+
+        .apps-hero-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.4rem 1rem;
+            border-radius: 999px;
+            background: rgba(212, 175, 55, 0.12);
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            color: #f3d27a;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+            margin-bottom: 1.1rem;
+        }
+
+        .apps-hero h1 {
+            font-size: clamp(2rem, 5vw, 3rem);
+            font-weight: 800;
+            line-height: 1.15;
+            margin-bottom: 1rem;
+            background: linear-gradient(135deg, #ffffff 0%, #f3d27a 60%, #d4af37 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .apps-hero p {
+            color: #94a3b8;
+            max-width: 640px;
+            margin: 0 auto;
+            font-size: 1rem;
+            line-height: 1.65;
+        }
+
+        .apps-section {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 1rem 1.5rem 4rem;
+        }
+
+        .apps-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1.75rem;
+        }
+
+        .app-card {
+            background: linear-gradient(180deg, rgba(18, 24, 38, 0.92) 0%, rgba(9, 12, 20, 0.98) 100%);
+            border: 1px solid rgba(212, 175, 55, 0.28);
+            border-radius: 22px;
+            padding: 1.75rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 1.4rem;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+            transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+        }
+
+        .app-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(212, 175, 55, 0.6);
+            box-shadow: 0 24px 50px rgba(0, 0, 0, 0.6);
+        }
+
+        .app-card-head {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .app-icon {
+            width: 68px;
+            height: 68px;
+            border-radius: 18px;
+            object-fit: cover;
+            border: 1px solid rgba(212, 175, 55, 0.45);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+            flex-shrink: 0;
+            background: #10131a;
+        }
+
+        .app-title {
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: #ffffff;
+            margin: 0 0 0.25rem;
+        }
+
+        .app-subtitle {
+            font-size: 0.84rem;
+            color: #d4af37;
+            font-weight: 600;
+        }
+
+        .app-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            margin-top: 0.9rem;
+        }
+
+        .app-badge {
+            font-size: 0.74rem;
+            font-weight: 700;
+            padding: 0.28rem 0.65rem;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #e2e8f0;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .app-badge.ios {
+            background: rgba(212, 175, 55, 0.14);
+            border-color: rgba(212, 175, 55, 0.38);
+            color: #fde047;
+        }
+
+        .app-desc {
+            color: #94a3b8;
+            font-size: 0.93rem;
+            line-height: 1.6;
+            margin-top: 0.85rem;
+        }
+
+        .app-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+
+        .app-btn-primary {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.55rem;
+            padding: 0.85rem 1.2rem;
+            border-radius: 13px;
+            background: linear-gradient(135deg, #f59e0b 0%, #fde047 50%, #d97706 100%);
+            color: #111827;
+            font-weight: 800;
+            font-size: 0.95rem;
+            text-decoration: none;
+            transition: transform 0.15s ease, filter 0.15s ease;
+        }
+
+        .app-btn-primary:hover {
+            filter: brightness(1.06);
+            transform: translateY(-1px);
+        }
+
+        .app-btn-secondary {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.72rem 1rem;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #e2e8f0;
+            font-weight: 700;
+            font-size: 0.85rem;
+            text-decoration: none;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .app-btn-secondary:hover {
+            background: rgba(212, 175, 55, 0.14);
+            border-color: rgba(212, 175, 55, 0.45);
+            color: #fde047;
+        }
+
+        .ios-guide-box {
+            margin-top: 3rem;
+            background: linear-gradient(135deg, rgba(18, 24, 38, 0.92) 0%, rgba(12, 16, 26, 0.96) 100%);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            border-radius: 22px;
+            padding: 2rem;
+        }
+
+        .ios-guide-box h2 {
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: #fde047;
+            margin: 0 0 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .ios-guide-box > p {
+            color: #94a3b8;
+            font-size: 0.92rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .ios-steps {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1rem;
+        }
+
+        .ios-step {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 15px;
+            padding: 1.15rem;
+        }
+
+        .ios-step-num {
+            width: 30px;
+            height: 30px;
+            border-radius: 10px;
+            background: rgba(212, 175, 55, 0.18);
+            border: 1px solid rgba(212, 175, 55, 0.45);
+            color: #fde047;
+            font-weight: 800;
+            font-size: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 0.7rem;
+        }
+
+        .ios-step h3 {
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: #ffffff;
+            margin: 0 0 0.35rem;
+        }
+
+        .ios-step p {
+            font-size: 0.86rem;
+            color: #94a3b8;
+            line-height: 1.55;
+            margin: 0;
+        }
+
+        @media (max-width: 768px) {
+            .apps-hero {
+                padding-top: 6.5rem;
+            }
+            .apps-grid {
+                grid-template-columns: 1fr;
+            }
+            .ios-guide-box {
+                padding: 1.4rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header / Navigation -->
+    <header>
+        <div class="nav-container">
+            <a href="../index.html" class="logo">
+                ERN TASARIM <span>Stüdyo</span>
+            </a>
+            <nav class="nav-links">
+                <a href="../index.html" class="nav-link">Ana Sayfa</a>
+                <a href="../akademi.html" class="nav-link" style="color: #d4af37;"><i class="fa-solid fa-graduation-cap"></i> Akademi</a>
+                <a href="../portfoy.html" class="nav-link"><i class="fa-solid fa-film"></i> Yaptıklarımız</a>
+                <a href="../3d_vitrin.html" class="nav-link" style="color: #d4af37;"><i class="fa-solid fa-cube"></i> 3D Vitrin</a>
+                <a href="../magaza.html" class="nav-link"><i class="fa-solid fa-cart-shopping"></i> STL Mağazası</a>
+                <a href="index.html" class="nav-link active" style="color: #fde047;"><i class="fa-solid fa-mobile-screen-button"></i> Uygulamalar</a>
+                <a href="../siparis.html" class="nav-link"><i class="fa-solid fa-pen-nib"></i> Özel Sipariş</a>
+                <a href="../iletisim.html" class="nav-link"><i class="fa-solid fa-phone"></i> İletişim</a>
+            </nav>
+            <div class="header-actions">
+                <a href="../index.html" class="btn-gold">
+                    <i class="fa-solid fa-house"></i>
+                    <span>Ana Sayfa</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero -->
+    <section class="apps-hero">
+        <div class="apps-hero-tag">
+            <i class="fa-brands fa-apple"></i> iOS & Web Uygulama Merkezi
+        </div>
+        <h1>ERN Tasarım Uygulamaları</h1>
+        <p>
+            Kuyumcu atölyeleri ve tasarımcılar için geliştirdiğimiz özel araçlar.
+            iPhone'unuzda Safari üzerinden açıp tek dokunuşla ana ekranınıza uygulama olarak kurabilirsiniz.
+        </p>
+    </section>
+
+    <!-- Uygulamalar Grid -->
+    <main class="apps-section">
+        <div class="apps-grid">
+
+            <!-- UYGULAMA 1: ERN Tasarım 3D -->
+            <article class="app-card">
+                <div>
+                    <div class="app-card-head">
+                        <img src="./ern-3d/logo.png" alt="ERN Tasarım 3D" class="app-icon">
+                        <div>
+                            <h2 class="app-title">ERN Tasarım 3D</h2>
+                            <div class="app-subtitle">Kuyumcu STL Görüntüleyici & Gram</div>
+                        </div>
+                    </div>
+
+                    <div class="app-badges">
+                        <span class="app-badge ios"><i class="fa-brands fa-apple"></i> iPhone / iPad</span>
+                        <span class="app-badge"><i class="fa-solid fa-wifi"></i> Çevrimdışı</span>
+                        <span class="app-badge"><i class="fa-solid fa-scale-balanced"></i> Gram Hesabı</span>
+                    </div>
+
+                    <p class="app-desc">
+                        STL dosyalarınızı iPhone'unuzda 3D döndürerek inceleyin; 8K–24K altın, 925 gümüş, platin ve mum
+                        döküm ağırlıklarını, milimetrik ölçülerini ve gerçek zamanlı metal görünümünü anında görün.
+                    </p>
+                </div>
+
+                <div class="app-actions">
+                    <a href="./ern-3d/" class="app-btn-primary">
+                        <i class="fa-solid fa-rocket"></i>
+                        <span>Uygulamayı Aç (iPhone / Web)</span>
+                    </a>
+                    <a href="#ios-kurulum" class="app-btn-secondary">
+                        <i class="fa-brands fa-apple"></i>
+                        <span>iPhone Ana Ekrana Nasıl Eklenir?</span>
+                    </a>
+                </div>
+            </article>
+
+            <!--
+            ============================================================
+            YENİ UYGULAMA EKLEMEK İÇİN:
+            1) Yeni uygulamanızın klasörünü /uygulamalar/yeni-uygulama/ içine koyun.
+            2) Aşağıdaki kart şablonunu kopyalayıp yorum satırından çıkarın.
+            ============================================================
+            <article class="app-card">
+                <div>
+                    <div class="app-card-head">
+                        <img src="./yeni-uygulama/logo.png" alt="Uygulama Adı" class="app-icon">
+                        <div>
+                            <h2 class="app-title">Uygulama Adı</h2>
+                            <div class="app-subtitle">Kısa Alt Başlık</div>
+                        </div>
+                    </div>
+                    <div class="app-badges">
+                        <span class="app-badge ios"><i class="fa-brands fa-apple"></i> iPhone / iPad</span>
+                        <span class="app-badge"><i class="fa-solid fa-bolt"></i> Hızlı Araç</span>
+                    </div>
+                    <p class="app-desc">Uygulamanın kısa açıklaması buraya gelecek.</p>
+                </div>
+                <div class="app-actions">
+                    <a href="./yeni-uygulama/" class="app-btn-primary">
+                        <i class="fa-solid fa-rocket"></i>
+                        <span>Uygulamayı Aç</span>
+                    </a>
+                </div>
+            </article>
+            -->
+
+        </div>
+
+        <!-- iPhone Kurulum Rehberi -->
+        <section id="ios-kurulum" class="ios-guide-box">
+            <h2><i class="fa-brands fa-apple"></i> iPhone'a Uygulama Olarak Kurulum (3 Adım)</h2>
+            <p>App Store gerekmeden, doğrudan Safari üzerinden telefonunuza tam ekran uygulama olarak ekleyebilirsiniz:</p>
+            <div class="ios-steps">
+                <div class="ios-step">
+                    <div class="ios-step-num">1</div>
+                    <h3>Safari ile Açın</h3>
+                    <p>Yukarıdaki <strong>"Uygulamayı Aç"</strong> butonuna iPhone'unuzun <strong>Safari</strong> tarayıcısında dokunun.</p>
+                </div>
+                <div class="ios-step">
+                    <div class="ios-step-num">2</div>
+                    <h3>Paylaş Simgesine Dokunun</h3>
+                    <p>Safari'nin alt ortasındaki <strong>Paylaş (<i class="fa-solid fa-arrow-up-from-bracket"></i>)</strong> butonuna dokunun.</p>
+                </div>
+                <div class="ios-step">
+                    <div class="ios-step-num">3</div>
+                    <h3>Ana Ekrana Ekle</h3>
+                    <p>Menüyü hafifçe kaydırıp <strong>"Ana Ekrana Ekle"</strong> → <strong>"Ekle"</strong> deyin. İkonuyla ana ekranınıza kurulacaktır.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+</body>
+</html>
