@@ -1,10 +1,10 @@
-const CACHE_NAME = 'ern-tasarim-3d-pwa-v3';
+const CACHE_NAME = 'ern-tasarim-3d-pwa-v5';
 const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './logo.png',
-  './three.min.js'
+  '/uygulamalar/ern-3d/',
+  '/uygulamalar/ern-3d/index.html',
+  '/uygulamalar/ern-3d/manifest.json',
+  '/uygulamalar/ern-3d/logo.png',
+  '/uygulamalar/ern-3d/three.min.js'
 ];
 
 self.addEventListener('install', (e) => {

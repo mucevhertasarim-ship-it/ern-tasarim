@@ -11,6 +11,22 @@
       "destination": "/kitap/index.html"
     },
     {
+      "source": "/uygulamalar",
+      "destination": "/uygulamalar/index.html"
+    },
+    {
+      "source": "/uygulamalar/",
+      "destination": "/uygulamalar/index.html"
+    },
+    {
+      "source": "/uygulamalar/ern-3d",
+      "destination": "/uygulamalar/ern-3d/index.html"
+    },
+    {
+      "source": "/uygulamalar/ern-3d/",
+      "destination": "/uygulamalar/ern-3d/index.html"
+    },
+    {
       "source": "/dijital-kitap",
       "destination": "/kitap/matrixgold.html"
     },
@@ -71,6 +87,15 @@
         {
           "key": "Content-Disposition",
           "value": "attachment; filename=\"ERN_Tasarim_Ogrenci.apk\""
+        }
+      ]
+    },
+    {
+      "source": "/(.*).mobileconfig",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/x-apple-aspen-config"
         }
       ]
     },
