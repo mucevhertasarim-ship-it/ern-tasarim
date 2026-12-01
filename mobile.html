@@ -1,0 +1,4230 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="color-scheme" content="dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#060913">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ERN Akademi">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <title>📱 ERN Akademi | Öğrenci Mobil Atölyesi</title>
+
+  <!-- Google Fonts: Outfit & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <style>
+    :root {
+      --bg-midnight: #050811;
+      --bg-surface: #0c1222;
+      --bg-card: rgba(15, 23, 42, 0.88);
+      --bg-card-hover: rgba(30, 41, 59, 0.95);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-gold: rgba(212, 175, 55, 0.4);
+      --gold-primary: #d4af37;
+      --gold-light: #fde047;
+      --gold-gradient: linear-gradient(135deg, #f59e0b 0%, #d4af37 50%, #fde047 100%);
+      --gold-glow: 0 4px 20px rgba(212, 175, 55, 0.25);
+      --emerald: #10b981;
+      --cyan: #38bdf8;
+      --red: #ef4444;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --header-height: 58px;
+      --tabbar-height: 66px;
+    }
+
+    html {
+      background-color: #050811 !important;
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      background-color: #050811 !important;
+      color-scheme: dark;
+      color: var(--text-main);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    input, textarea {
+      user-select: text;
+    }
+
+    /* ========================================================
+       TOP GLOBAL APP HEADER (Ana menüdeyken görünür)
+       ======================================================== */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      height: var(--header-height);
+      background: rgba(8, 12, 24, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(212,175,55,0.2) 0%, rgba(212,175,55,0.05) 100%);
+      border: 1px solid var(--border-gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      color: var(--gold-light);
+      box-shadow: 0 2px 8px rgba(212,175,55,0.15);
+    }
+
+    .brand-title {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+      font-size: 0.98rem;
+      letter-spacing: 0.5px;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-title span.sub {
+      font-size: 0.68rem;
+      color: var(--gold-primary);
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .live-status-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      border: 1px solid transparent;
+    }
+
+    .live-status-pill.online {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #34d399;
+    }
+
+    .live-status-pill.online .pulse-dot {
+      background: #10b981;
+      box-shadow: 0 0 10px #10b981;
+      animation: pulseAnim 1.6s infinite;
+    }
+
+    .live-status-pill.offline {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .live-status-pill.offline .pulse-dot {
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    @keyframes pulseAnim {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.35); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+
+    /* ========================================================
+       MAIN SCROLLABLE CONTAINER
+       ======================================================== */
+    .app-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-bottom: calc(var(--tabbar-height) + 16px);
+    }
+
+    /* Canlı ders modunda bottom padding sıfırlanır */
+    body.in-lesson-mode .app-main {
+      padding-bottom: 0 !important;
+    }
+
+    .page-view {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      animation: fadeInView 0.25s ease forwards;
+    }
+
+    .page-view.active {
+      display: flex;
+    }
+
+    @keyframes fadeInView {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ========================================================
+       BUTTONS & CARDS
+       ======================================================== */
+    .btn-mobile {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 18px;
+      border-radius: 14px;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+      text-decoration: none;
+      outline: none;
+    }
+
+    .btn-mobile:active {
+      transform: scale(0.97);
+    }
+
+    .btn-gold {
+      background: var(--gold-gradient);
+      color: #050811;
+      box-shadow: var(--gold-glow);
+    }
+
+    .btn-gold:hover {
+      background: linear-gradient(135deg, #fbbf24 0%, #fde047 100%);
+    }
+
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.7);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .btn-secondary:active {
+      background: rgba(51, 65, 85, 0.85);
+    }
+
+    .btn-cyan {
+      background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.3);
+    }
+
+    .btn-emerald {
+      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+    }
+
+    .mobile-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 14px;
+      backdrop-filter: blur(12px);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .mobile-card.card-interactive:active {
+      transform: scale(0.985);
+      border-color: var(--border-gold);
+    }
+
+    /* ========================================================
+       TAB 1: ANA MASA (HOME HUB)
+       ======================================================== */
+    .home-container {
+      padding: 16px;
+    }
+
+    /* Canlı Banner Hero */
+    .hero-banner {
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%);
+      border: 1px solid var(--border-gold);
+      border-radius: 20px;
+      padding: 20px 18px;
+      margin-bottom: 18px;
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7), var(--gold-glow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-banner::after {
+      content: '';
+      position: absolute;
+      top: -40px;
+      right: -40px;
+      width: 130px;
+      height: 130px;
+      background: radial-gradient(circle, rgba(212,175,55,0.22) 0%, transparent 70%);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background: rgba(212, 175, 55, 0.18);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-radius: 12px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--gold-light);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .hero-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.28rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.25;
+      margin-bottom: 6px;
+    }
+
+    .hero-desc {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin-bottom: 16px;
+    }
+
+    /* 4 Büyük Lüks Bölüm Kartı */
+    .menu-cards-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .menu-hub-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+
+    .menu-hub-card:active {
+      transform: scale(0.98);
+      border-color: var(--gold-primary);
+      background: var(--bg-card-hover);
+    }
+
+    .hub-icon-box {
+      width: 50px;
+      height: 50px;
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      flex-shrink: 0;
+    }
+
+    .hub-icon-red {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.25) 0%, rgba(220, 38, 38, 0.1) 100%);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #f87171;
+    }
+
+    .hub-icon-gold {
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.25) 0%, rgba(180, 140, 20, 0.1) 100%);
+      border: 1px solid var(--border-gold);
+      color: var(--gold-light);
+    }
+
+    .hub-icon-purple {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.25) 0%, rgba(147, 51, 234, 0.1) 100%);
+      border: 1px solid rgba(168, 85, 247, 0.4);
+      color: #c084fc;
+    }
+
+    .hub-icon-emerald {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(5, 150, 105, 0.1) 100%);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #34d399;
+    }
+
+    .hub-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .hub-content-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 2px;
+    }
+
+    .hub-card-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .hub-card-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .tag-live {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.5);
+    }
+
+    .tag-offline {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .tag-gold {
+      background: rgba(212, 175, 55, 0.2);
+      color: var(--gold-light);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+    }
+
+    .tag-free {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .hub-card-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .hub-arrow {
+      color: #64748b;
+      font-size: 0.95rem;
+      padding-left: 6px;
+    }
+
+    /* Eğitmen Bilgi Rozeti */
+    .instructor-footer-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-top: 14px;
+    }
+
+    /* ========================================================
+       TAB 2: CANLI DERS ODASI (DEDICATED THEATER CLASSROOM)
+       "Canlı derse girdiğinde SADECE O SAYFA olacak!"
+       ======================================================== */
+    #view-lesson {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: var(--tabbar-height);
+      width: 100%;
+      height: calc(100vh - var(--tabbar-height));
+      height: calc(100dvh - var(--tabbar-height));
+      background: #000;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 100;
+      box-sizing: border-box;
+      transition: bottom 0.35s ease, height 0.35s ease;
+    }
+
+    #view-lesson.active {
+      display: flex;
+    }
+
+    /* 🎬 Alt menü gizlendiğinde veya sinema modunda video tam ekrana genişler */
+    body.lesson-ui-hidden #view-lesson {
+      bottom: 0 !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+    }
+
+    /* Özel Ders Odası Üst Barı (Video Üzerinde Yüzen Şeffaf Kontrol Barı) */
+    .lesson-top-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 50px;
+      background: linear-gradient(180deg, rgba(7, 10, 20, 0.95) 0%, rgba(7, 10, 20, 0.65) 75%, transparent 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      z-index: 30;
+      transition: opacity 0.35s ease;
+      will-change: opacity;
+    }
+
+    .btn-lesson-back {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f1f5f9;
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .btn-lesson-back:active {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .lesson-live-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #34d399;
+      letter-spacing: 0.5px;
+      transition: color 0.3s ease;
+    }
+
+    .lesson-live-indicator.online {
+      color: #34d399 !important;
+    }
+
+    .lesson-live-indicator.offline {
+      color: #ef4444 !important;
+    }
+
+    .lesson-live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 10px #10b981;
+      /* animation disabled to prevent flicker */
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .lesson-live-indicator.online .lesson-live-dot {
+      background: #10b981 !important;
+      box-shadow: 0 0 10px #10b981 !important;
+    }
+
+    .lesson-live-indicator.offline .lesson-live-dot {
+      background: #ef4444 !important;
+      box-shadow: 0 0 8px #ef4444 !important;
+    }
+
+    /* Video player native Android play butonu ve kontrollerini %100 gizleme */
+    video::-webkit-media-controls {
+      display: none !important;
+      -webkit-appearance: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    video::-webkit-media-controls-enclosure {
+      display: none !important;
+      -webkit-appearance: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    video::-webkit-media-controls-panel {
+      display: none !important;
+      -webkit-appearance: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    video::-webkit-media-controls-play-button {
+      display: none !important;
+      -webkit-appearance: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    video::-webkit-media-controls-overlay-play-button {
+      display: none !important;
+      -webkit-appearance: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    video::-webkit-media-controls-start-playback-button {
+      display: none !important;
+      -webkit-appearance: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    .lesson-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .btn-icon-square {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-icon-square:active {
+      transform: scale(0.92);
+    }
+
+    .btn-icon-square:active {
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+    }
+
+    /* 16:9 Video Görüntüleyici */
+    .video-viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #remoteVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+      display: block;
+    }
+
+    /* Tam Ekran / Yatay Sinema Modu */
+    body.cinema-mode #view-lesson {
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      background: #000;
+      bottom: 0 !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      width: 100vw !important;
+    }
+
+    body.cinema-mode .video-viewport {
+      width: 100%;
+      height: 100%;
+      aspect-ratio: auto;
+    }
+
+    body.cinema-mode .lesson-body-content {
+      display: none;
+    }
+
+    .cinema-exit-btn {
+      display: none;
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 10000;
+      background: rgba(0,0,0,0.7);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.3);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    body.cinema-mode .cinema-exit-btn {
+      display: block;
+    }
+
+    
+        /* 🎙️ Mobil Bas-Konuş Mikrofon Butonu (Ekrana dokununca menülerle gelir, bırakınca/hareketsizlikte kaybolur) */
+    .mobile-ptt-container {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      pointer-events: auto;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body.lesson-ui-hidden .mobile-ptt-container {
+      opacity: 0 !important;
+      transform: translate(-50%, 40px) !important;
+      pointer-events: none !important;
+    }
+
+    body.lesson-ui-hidden .mobile-ptt-container.talking,
+    .mobile-ptt-container.talking {
+      opacity: 1 !important;
+      transform: translateX(-50%) !important;
+      pointer-events: auto !important;
+      display: flex !important;
+    }
+
+    .mobile-ptt-label {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      color: #fde047;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 20px;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      transition: all 0.25s ease;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+    }
+
+    .mobile-ptt-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
+      border: 2px solid rgba(212, 175, 55, 0.6);
+      color: #fde047;
+      font-size: 1.35rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5), inset 0 0 12px rgba(212, 175, 55, 0.2);
+      transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      touch-action: none;
+    }
+
+    .mobile-ptt-btn:active,
+    .mobile-ptt-btn.talking {
+      background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+      border-color: #f87171 !important;
+      color: #ffffff !important;
+      transform: scale(1.12);
+      box-shadow: 0 0 30px rgba(239, 68, 68, 0.8), inset 0 0 15px rgba(255, 255, 255, 0.3) !important;
+    }
+
+    .mobile-ptt-container.talking .mobile-ptt-label {
+      background: rgba(220, 38, 38, 0.95) !important;
+      border-color: #fca5a5 !important;
+      color: #ffffff !important;
+      font-weight: 800;
+    }
+
+    .ptt-pulse-ring {
+      display: none;
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      border: 2px solid #ef4444;
+      animation: pttPulse 1.2s infinite;
+      pointer-events: none;
+    }
+
+    .mobile-ptt-btn.talking .ptt-pulse-ring {
+      display: block;
+    }
+
+    @keyframes pttPulse {
+      0% { transform: scale(1); opacity: 0.9; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+
+    /* 📱 3.5 SANİYE HAREKETSİZLİKTE EKRANDAKİ YAZILARI VE BUTONLARI ZARİFÇE GİZLEME (SIFIR TİTREME) */
+    .lesson-top-bar,
+    .lesson-body-content,
+    .cinema-exit-btn {
+      transition: opacity 0.4s ease;
+      will-change: opacity;
+    }
+
+    #view-lesson.ui-hidden .lesson-top-bar,
+    #view-lesson.ui-hidden .lesson-body-content,
+    #view-lesson.ui-hidden .cinema-exit-btn {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    /* Kilit / Katıl Ekranı */
+    .video-lock-overlay {
+      position: absolute;
+      inset: 0;
+      background: #070b16;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      z-index: 20;
+    }
+
+    /* Canlı Ders Gövdesi */
+    
+
+    /* Ayrık Ses Mikseri Kartı */
+    .mixer-box {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+
+    .mixer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .mixer-title {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: var(--gold-light);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .slider-row {
+      margin-bottom: 10px;
+    }
+
+    .slider-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .custom-range {
+      width: 100%;
+      height: 6px;
+      border-radius: 4px;
+      background: #1e293b;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    .custom-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--gold-gradient);
+      box-shadow: 0 0 10px rgba(212,175,55,0.6);
+      cursor: pointer;
+    }
+
+    .custom-range-cyan::-webkit-slider-thumb {
+      background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+    }
+
+    /* Canlı Soru & Sohbet Butonu */
+    .btn-open-chat {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 14px;
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    .btn-open-chat:active {
+      background: #1e293b;
+    }
+
+    .chat-pill-tag {
+      background: rgba(56, 189, 248, 0.2);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 0.7rem;
+    }
+
+    /* ========================================================
+       BOTTOM SHEET CHAT DRAWER (Aşağıdan Kayan Sohbet Çekmecesi)
+       Video durmaz, kesilmez!
+       ======================================================== */
+    .chat-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .chat-backdrop.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .chat-drawer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 75vh;
+      max-height: 550px;
+      background: #0c1222;
+      border-top: 1px solid rgba(212, 175, 55, 0.4);
+      border-radius: 24px 24px 0 0;
+      z-index: 201;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(100%);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.8);
+    }
+
+    .chat-drawer.open {
+      transform: translateY(0);
+    }
+
+    /* ========================================================
+       AÇILIR SES MİKSERİ ÇEKMECESİ (Aşağıdan Kayan Panel)
+       ======================================================== */
+    .audio-drawer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #0c1222;
+      border-top: 1px solid rgba(212, 175, 55, 0.45);
+      border-radius: 24px 24px 0 0;
+      z-index: 201;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(100%);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.85);
+      max-width: 500px;
+      margin: 0 auto;
+    }
+
+    .audio-drawer.open {
+      transform: translateY(0);
+    }
+
+    .chat-drawer-header {
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+    }
+
+    .drag-pill {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 40px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 2px;
+    }
+
+    .chat-messages-scroll {
+      flex: 1;
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chat-bubble {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 0.82rem;
+      line-height: 1.4;
+    }
+
+    .chat-bubble.instructor {
+      align-self: flex-start;
+      background: rgba(212, 175, 55, 0.12);
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      color: #fef08a;
+    }
+
+    @keyframes pulse-gold {
+      0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+      100% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+    }
+
+    .chat-bubble.other {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #cbd5e1;
+    }
+
+    .chat-bubble.student {
+      align-self: flex-end;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e0f2fe;
+    }
+
+    .chat-input-bar {
+      padding: 10px 14px;
+      background: rgba(8, 12, 24, 0.95);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    }
+
+    .chat-text-input {
+      flex: 1;
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .chat-send-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--gold-gradient);
+      color: #050811;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* ========================================================
+       TAB 3: MATRİXGOLD DİJİTAL KİTAP (DOĞRUDAN TAM SÜRÜM M-KİTAP)
+       ======================================================== */
+    body.in-book-mode .app-header {
+      transform: translateY(-100%);
+      opacity: 0;
+      pointer-events: none;
+      display: none !important;
+    }
+
+    body.in-book-mode .app-main {
+      padding-bottom: var(--tabbar-height) !important;
+      overflow: hidden !important;
+      height: calc(100vh - var(--tabbar-height));
+      height: calc(100dvh - var(--tabbar-height));
+    }
+
+    #view-book {
+      background: #02040a;
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+
+    #view-book.active {
+      display: flex;
+    }
+
+    .book-top-bar {
+      height: 48px;
+      background: #070a14;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .book-top-title {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+      font-size: 0.84rem;
+      color: #fde047;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .book-iframe-wrap {
+      width: 100%;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      background: #080c18;
+    }
+
+    .book-iframe-wrap iframe {
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      border: none;
+      background: #080c18;
+    }
+
+    /* ========================================================
+       TAB 4: CAD MOLASI OYUNLARI (TETRİS TOUCH ARCADE)
+       ======================================================== */
+    .games-container {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #tetrisCanvas {
+      background: #000;
+      border: 2px solid var(--border-gold);
+      border-radius: 12px;
+      box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+      display: block;
+      margin: 0 auto 12px auto;
+    }
+
+    .tetris-score-bar {
+      display: flex;
+      justify-content: space-around;
+      width: 100%;
+      max-width: 320px;
+      margin-bottom: 12px;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+    }
+
+    .touch-arcade-controls {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 320px;
+      margin-bottom: 14px;
+    }
+
+    .arcade-btn {
+      height: 54px;
+      border-radius: 14px;
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #fff;
+      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .arcade-btn:active {
+      background: var(--gold-gradient);
+      color: #050811;
+      transform: scale(0.94);
+    }
+
+    /* ========================================================
+       TAB 5: 30 GÜNLÜK MÜFREDAT
+       ======================================================== */
+    .curriculum-container {
+      padding: 16px;
+    }
+
+    .curriculum-day-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+    }
+
+    .day-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(212, 175, 55, 0.2);
+      color: var(--gold-light);
+      font-size: 0.7rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    /* ========================================================
+       SABİT ALT MENÜ BAR (Ana Menü, Kitap, Oyunlar vs.)
+       Canlı dersteyken GİZLENİR!
+       ======================================================== */
+    .bottom-tab-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 99999;
+      height: var(--tabbar-height);
+      background: rgba(8, 12, 24, 0.98);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 10px;
+      padding-bottom: env(safe-area-inset-bottom);
+      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease;
+      touch-action: manipulation;
+      pointer-events: auto !important;
+      will-change: transform, opacity;
+    }
+
+    /* 🎬 DERSTE HAREKETSİZLİKTE VEYA SİNEMA / TAM EKRAN MODUNDA ALT MENÜ DİĞER BUTONLARLA BİRLİKTE GİZLENİR! */
+    body.lesson-ui-hidden .bottom-tab-bar,
+    body.cinema-mode .bottom-tab-bar {
+      transform: translateY(100%) !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    body.in-lesson-mode .app-header {
+      transform: translateY(100%);
+      opacity: 0;
+      pointer-events: none;
+      display: none !important;
+    }
+
+    .tab-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+      position: relative;
+      padding: 6px 12px;
+      transition: color 0.2s ease;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      pointer-events: auto !important;
+    }
+
+    .tab-item i {
+      font-size: 1.25rem;
+      transition: transform 0.2s ease;
+      pointer-events: none;
+    }
+
+    .tab-item span {
+      pointer-events: none;
+    }
+
+    .tab-item.active {
+      color: var(--gold-light);
+    }
+
+    .tab-item.active i {
+      transform: translateY(-2px);
+    }
+
+    .tab-item .live-badge-dot {
+      position: absolute;
+      top: 4px;
+      right: 14px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+      pointer-events: none;
+    }
+
+    /* ========================================================
+       MODAL: ÖDEME & IBAN FORMU
+       ======================================================== */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: var(--tabbar-height);
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 10005;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      box-sizing: border-box;
+      overflow-y: auto;
+    }
+
+    .modal-card {
+      background: #0f172a;
+      border: 1px solid var(--border-gold);
+      border-radius: 22px;
+      width: 100%;
+      max-width: 380px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.95);
+      position: relative;
+    }
+
+    .modal-close-btn {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+  </style>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="apple-mobile-web-app-title" content="ERN Akademi">
+</head>
+<body>
+
+  <!-- ========================================================
+       1. ÜST HEADER (Sadece Menülerde Görünür, Derste Gizlenir)
+       ======================================================== -->
+  <header class="app-header" id="globalAppHeader">
+    <div class="brand-group">
+      <div class="brand-icon">💎</div>
+      <div class="brand-title">
+        ERN AKADEMİ
+        <span class="sub">Öğrenci Mobil Masası</span>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <div id="topLiveStatusPill" class="live-status-pill offline" onclick="requestEnterLesson()" title="Canlı Ders Durumu">
+        <div class="pulse-dot"></div>
+        <span id="topLiveStatusText">🔴 Yayın Bekleniyor</span>
+      </div>
+      
+    </div>
+  </header>
+
+  <!-- ========================================================
+       2. ANA UYGULAMA İÇERİĞİ (SAYFALAR / TABLAR)
+       ======================================================== -->
+  <main class="app-main">
+
+    <!-- ====================================================
+         BÖLÜM 1: ANA MASA (KONTROL MERKEZİ & HUB)
+         ==================================================== -->
+    <section id="view-home" class="page-view active">
+      <div class="home-container">
+        
+        <!-- Karşılama Başlığı (Fazlalık buton kaldırıldı, sadece 1. kartta canlı ders var) -->
+        <div class="hero-banner" style="padding: 16px; margin-bottom: 14px;">
+          <div class="hero-badge">
+            <i class="fas fa-gem"></i> V.I.P EĞİTİM MASASI
+          </div>
+          <h2 class="hero-title" style="font-size: 1.25rem; margin-bottom: 6px;">Bilgisayarda Sadekârlık ve CAD</h2>
+          <p class="hero-desc" style="margin-bottom: 0;">
+            Özkan Tokalı ile canlı atölye dersleri, 1096 komutlu dijital kitap ve eğitim masası.
+          </p>
+        </div>
+
+        <!-- 4 Büyük Dokunmatik Menü Kartı -->
+        <div class="menu-cards-grid">
+
+          <!-- 30 Günlük Atölye Müfredatı Kartı -->
+          <div class="menu-hub-card" onclick="switchMobileTab('curriculum')">
+            <div class="hub-icon-box hub-icon-emerald">
+              <i class="fas fa-graduation-cap"></i>
+            </div>
+            <div class="hub-content">
+              <div class="hub-content-top">
+                <div class="hub-card-title">30 Günlük Atölye Müfredatı</div>
+                <span class="hub-card-tag tag-gold">Ustalık</span>
+              </div>
+              <div class="hub-card-desc">
+                Sadekar ve Taş Mıhlama Masterclass gün gün ders planı ve modelleme ödevleri.
+              </div>
+            </div>
+            <i class="fas fa-chevron-right hub-arrow"></i>
+          </div>
+
+        </div>
+
+                <!-- Arkadaşına WhatsApp ile Gönder & Davet Et Bölümü -->
+        <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(37, 211, 102, 0.4); border-radius: 18px; padding: 16px; margin-top: 14px; box-shadow: 0 4px 20px rgba(37, 211, 102, 0.12);">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 1.25rem; color: #25d366;"><i class="fab fa-whatsapp"></i></span>
+              <span style="font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 0.95rem; color: #fff;">Arkadaşına WhatsApp'tan Gönder</span>
+            </div>
+            <span style="background: rgba(37,211,102,0.15); color: #25d366; font-size: 0.68rem; font-weight: 800; padding: 3px 8px; border-radius: 8px; border: 1px solid rgba(37,211,102,0.3);">Hızlı Paylaş</span>
+          </div>
+
+          <p style="font-size: 0.74rem; color: #94a3b8; line-height: 1.4; margin-bottom: 12px;">
+            Kuyumcu CAD atölyesini ve canlı dersi meslektaşınla paylaş; cihazına göre tek tıkla doğrudan kurulum mesajı gitsin:
+          </p>
+          
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <!-- Android Arkadaşına Gönder Kartı -->
+            <div style="background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(52, 211, 153, 0.35); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <i class="fab fa-android" style="font-size: 1.15rem; color: #34d399;"></i>
+                  <span style="font-weight: 800; font-size: 0.82rem; color: #fff;">Android'e</span>
+                </div>
+                <i class="fab fa-whatsapp" style="color: #25d366; font-size: 0.95rem;"></i>
+              </div>
+              <p style="font-size: 0.68rem; color: #94a3b8; line-height: 1.35;">
+                Android kullanan arkadaşına tek tıkla <strong>APK indirme linkini</strong> WhatsApp'tan ilet.
+              </p>
+              <button type="button" onclick="shareToFriendWhatsApp('android')" class="btn-mobile" style="background: linear-gradient(135deg, #059669 0%, #047857 100%); color: #fff; border: 1px solid #10b981; padding: 9px 8px; font-size: 0.74rem; font-weight: 800; width: 100%; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 8px rgba(5,150,105,0.3);">
+                <i class="fab fa-whatsapp" style="font-size: 0.95rem;"></i> Arkadaşına Gönder
+              </button>
+            </div>
+
+            <!-- Apple iPhone Arkadaşına Gönder Kartı -->
+            <div style="background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(212, 175, 55, 0.35); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <i class="fab fa-apple" style="font-size: 1.15rem; color: #fff;"></i>
+                  <span style="font-weight: 800; font-size: 0.82rem; color: #fff;">iPhone'a</span>
+                </div>
+                <i class="fab fa-whatsapp" style="color: #25d366; font-size: 0.95rem;"></i>
+              </div>
+              <p style="font-size: 0.68rem; color: #94a3b8; line-height: 1.35;">
+                iPhone / iPad kullanan arkadaşına <strong>tam ekran iOS profil linkini</strong> ilet.
+              </p>
+              <button type="button" onclick="shareToFriendWhatsApp('ios')" class="btn-mobile" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #fde047; border: 1px solid var(--border-gold); padding: 9px 8px; font-size: 0.74rem; font-weight: 800; width: 100%; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 8px rgba(212,175,55,0.2);">
+                <i class="fab fa-whatsapp" style="font-size: 0.95rem; color: #25d366;"></i> Arkadaşına Gönder
+              </button>
+            </div>
+          </div>
+
+
+        </div>
+
+        <!-- Uygulamayı Kapat / Programdan Çık Butonu -->
+        
+
+        <!-- Usta Eğitmen Bilgi Rozeti -->
+        <div class="instructor-footer-pill">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="width: 38px; height: 38px; border-radius: 50%; background: #1e293b; border: 1px solid var(--border-gold); display: flex; align-items: center; justify-content: center; font-size: 1.1rem; color: var(--gold-light);">
+              👨‍🏫
+            </div>
+            <div>
+              <div style="font-size: 0.85rem; font-weight: 800; color: #fff;">Özkan Usta</div>
+              <div style="font-size: 0.7rem; color: #94a3b8;">Usta Eğitmen • Kuyumcu CAD Tasarım</div>
+            </div>
+          </div>
+          <a href="https://wa.me/905377217886" target="_blank" style="padding: 6px 12px; background: rgba(37,211,102,0.15); border: 1px solid rgba(37,211,102,0.4); border-radius: 10px; color: #25d366; font-size: 0.74rem; font-weight: 700; text-decoration: none; display: flex; align-items: center; gap: 5px;">
+            <i class="fab fa-whatsapp"></i> Danış
+          </a>
+        </div>
+
+      </div>
+    </section>
+
+
+    <!-- ====================================================
+         BÖLÜM 2: CANLI DERS ODASI (DEDICATED THEATER CLASSROOM)
+         "Canlı derse girdiğinde SADECE O SAYFA olacak!"
+         ==================================================== -->
+    <section id="view-lesson" class="page-view">
+      
+      <!-- Derse Özel Minimal Üst Bar (Video Üzerinde Yüzer, 3.5 sn sonra gizlenir) -->
+      <!-- 🎙️ BAS-KONUŞ MİKROFON BUTONU (Ekrana dokununca menülerle gelir, bırakınca/hareketsizlikte kaybolur) -->
+      <div id="mobilePttContainer" class="mobile-ptt-container">
+        <div id="mobilePttLabel" class="mobile-ptt-label">Basılı Tut & Konuş</div>
+        <button id="mobilePttBtn" class="mobile-ptt-btn" 
+          ontouchstart="handlePttStart(event)" 
+          ontouchend="handlePttEnd(event)" 
+          ontouchcancel="handlePttEnd(event)"
+          onmousedown="handlePttStart(event)" 
+          onmouseup="handlePttEnd(event)" 
+          onmouseleave="handlePttEnd(event)">
+          <div class="ptt-pulse-ring"></div>
+          <i class="fas fa-microphone"></i>
+        </button>
+      </div>
+
+      <div class="lesson-top-bar">
+        <button class="btn-lesson-back" onclick="switchMobileTab('home')" title="Ana Masaya Dön">
+          <i class="fas fa-arrow-left"></i>
+          <span>Masa</span>
+        </button>
+
+        <div class="lesson-live-indicator offline" id="lessonLiveIndicator">
+          <div class="lesson-live-dot"></div>
+          <span id="lessonRoomStatusText">BEKLENİYOR</span>
+        </div>
+
+        <div class="lesson-top-actions">
+          <button class="btn-icon-square" onclick="toggleCinemaMode()" title="Tam Ekran Sinema Modu" style="background: rgba(212, 175, 55, 0.2); border-color: rgba(212, 175, 55, 0.5); color: #fde047;">
+            <i class="fas fa-expand"></i>
+          </button>
+          <button class="btn-icon-square" onclick="openAudioDrawer()" title="Ses Ayarları (Açılır Menü)" style="background: rgba(212, 175, 55, 0.15); border-color: rgba(212, 175, 55, 0.4); color: #fde047;">
+            <i class="fas fa-volume-up"></i>
+          </button>
+          <button class="btn-icon-square" id="lessonChatBtn" onclick="openChatDrawer()" title="Canlı Sohbet (Açılır Menü)" style="background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">
+            <i class="fas fa-comments"></i>
+          </button>
+          <button class="btn-icon-square" onclick="reconnectStream()" title="Yenile">
+            <i class="fas fa-redo"></i>
+          </button>
+          <button class="btn-icon-square" onclick="switchMobileTab('home')" title="Dersten Çık" style="background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5;">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 100% Tam Ekran Sinema Video Kutusu -->
+      <div class="video-viewport" id="videoBox">
+        <video id="remoteVideo" poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" autoplay playsinline webkit-playsinline muted></video>
+        <audio id="remoteAudio" autoplay></audio>
+
+        <!-- Hoca Ekranını Hazırlarken Bekleme Uyarısı -->
+        <div id="streamConnectingOverlay" style="display: flex; position: absolute; inset: 0; background: rgba(10, 15, 29, 0.95); z-index: 5; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px;">
+          <div style="width: 44px; height: 44px; border: 3px solid rgba(212, 175, 55, 0.2); border-top-color: #d4af37; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 14px;"></div>
+          <div style="font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 1rem; color: #f8fafc; margin-bottom: 6px;">
+            🎓 Usta Eğitmen Ekranı Hazırlıyor
+          </div>
+          <p style="font-size: 0.78rem; color: #94a3b8; max-width: 280px; line-height: 1.45; margin: 0;">
+            Özkan Hoca stüdyoda <b>Ekranını veya CAD Programını</b> paylaştığı an canlı görüntü ekranınıza otomatik aktarılacaktır.
+          </p>
+        </div>
+
+        <!-- ☕ 15 DAKİKA ÇAY & KAHVE MOLASI PERDESİ -->
+        <div id="mobileBreakOverlay" style="display: none; position: absolute; inset: 0; background: radial-gradient(circle at center, #1e293b 0%, #0a0f1d 100%); z-index: 25; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18px; backdrop-filter: blur(10px);">
+          <div style="font-size: 3.2rem; margin-bottom: 8px; filter: drop-shadow(0 0 25px rgba(245, 158, 11, 0.6));">☕</div>
+          <div style="font-family: 'Outfit', sans-serif; font-size: 1.2rem; font-weight: 900; color: #f59e0b; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px;">
+            15 Dakika Çay & Kahve Molası
+          </div>
+          <div style="font-size: 0.76rem; color: #cbd5e1; max-width: 290px; line-height: 1.35; margin-bottom: 14px;">
+            Usta Eğitmen derse kısa bir ara verdi. Çayınızı, kahvenizi tazeleyiniz.
+          </div>
+          <div style="background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(245, 158, 11, 0.45); border-radius: 14px; padding: 10px 24px; margin-bottom: 16px; box-shadow: 0 0 20px rgba(245, 158, 11, 0.2);">
+            <div style="font-size: 0.65rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 2px;">Kalan Mola Süresi</div>
+            <div id="mobileBreakCountdown" style="font-family: 'Outfit', monospace, sans-serif; font-size: 1.85rem; font-weight: 900; color: #fef08a; letter-spacing: 2px;">
+              15:00
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px; width: 100%; max-width: 290px;">
+            <button type="button" onclick="switchMobileTab('book')" class="btn-mobile btn-gold" style="flex: 1; padding: 9px 8px; font-size: 0.74rem; font-weight: 800; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+              <i class="fas fa-book-open"></i> Kitaba Bak
+            </button>
+            <button type="button" onclick="switchMobileTab('games')" class="btn-mobile btn-secondary" style="flex: 1; padding: 9px 8px; font-size: 0.74rem; font-weight: 800; border-radius: 10px; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8; display: flex; align-items: center; justify-content: center; gap: 6px;">
+              <i class="fas fa-gamepad"></i> Tetris Oyna
+            </button>
+          </div>
+        </div>
+
+        <div id="mobileVideoLockOverlay" class="video-lock-overlay">
+          <span style="font-size: 2.2rem; margin-bottom: 8px;">📹</span>
+          <div style="font-family: 'Outfit', sans-serif; font-size: 1.05rem; font-weight: 800; color: #fff; margin-bottom: 6px;">
+            CANLI DERS & STÜDYO YAYINI
+          </div>
+          <p style="font-size: 0.78rem; color: #cbd5e1; max-width: 300px; line-height: 1.45; margin-bottom: 14px;">
+            Usta Eğitmen stüdyoda yayını başlattığında ekranınız otomatik bağlanır. Derse hemen katılmak için:
+          </p>
+          <button class="btn-mobile btn-gold" onclick="requestEnterLesson()" style="max-width: 280px;">
+            <i class="fas fa-gem"></i> Canlı Derse Katıl ➔
+          </button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ====================================================
+         BÖLÜM 3: MATRİXGOLD DİJİTAL KİTAP (DOĞRUDAN TAM SÜRÜM M-KİTAP)
+         ==================================================== -->
+    <section id="view-book" class="page-view">
+      <div class="book-top-bar">
+        <button type="button" class="btn-lesson-back" onclick="switchMobileTab('home')" title="Ana Masaya Dön">
+          <i class="fas fa-arrow-left"></i>
+          <span>Masa</span>
+        </button>
+
+        <div class="book-top-title">
+          <span>📖 MatrixGold 2026 M-Kitap</span>
+        </div>
+
+        <button type="button" class="btn-icon-square" onclick="reloadBookIframe()" title="Kitabı Yenile">
+          <i class="fas fa-redo"></i>
+        </button>
+      </div>
+
+      <div class="book-iframe-wrap">
+        <iframe id="bookIframe" src="about:blank" allowfullscreen></iframe>
+      </div>
+    </section>
+
+
+    <!-- ====================================================
+         BÖLÜM 4: CAD MOLASI OYUNLARI (KUYUMCU TETRİS)
+         ==================================================== -->
+    <section id="view-games" class="page-view">
+      <div class="games-container">
+        
+        <div style="text-align: center; margin-bottom: 12px;">
+          <div class="hero-badge">💎 KUYUMCU TETRİS</div>
+          <h3 style="font-family: 'Outfit', sans-serif; font-size: 1.15rem; font-weight: 800; color: #fff;">CAD Molası Zihin Egzersizi</h3>
+          <p style="font-size: 0.75rem; color: #94a3b8; margin-top: 2px;">Taşları ve kalıpları boşluk kalmayacak şekilde hizalayın!</p>
+        </div>
+
+        <!-- Skor Tablosu -->
+        <div class="tetris-score-bar">
+          <span style="color: #38bdf8;">Puan: <span id="tetrisScore">0</span></span>
+          <span style="color: var(--gold-light);">En Yüksek: <span id="tetrisHighScore">0</span></span>
+        </div>
+
+        <!-- Tetris Canvas -->
+        <canvas id="tetrisCanvas" width="240" height="400"></canvas>
+
+        <!-- Dokunmatik Arcade Tuşları -->
+        <div class="touch-arcade-controls">
+          <button class="arcade-btn" onclick="tetrisMoveLeft()"><i class="fas fa-arrow-left"></i></button>
+          <button class="arcade-btn" onclick="tetrisRotate()"><i class="fas fa-redo"></i></button>
+          <button class="arcade-btn" onclick="tetrisMoveDown()"><i class="fas fa-arrow-down"></i></button>
+          <button class="arcade-btn" onclick="tetrisMoveRight()"><i class="fas fa-arrow-right"></i></button>
+        </div>
+
+        <button class="btn-mobile btn-gold" onclick="startMobileTetris()" style="width: 100%; max-width: 320px;">
+          <i class="fas fa-play"></i> Yeni Oyun Başlat
+        </button>
+
+      </div>
+    </section>
+
+
+    <!-- ====================================================
+         BÖLÜM 5: 30 GÜNLÜK ATÖLYE MÜFREDATI
+         ==================================================== -->
+    <section id="view-curriculum" class="page-view">
+      <div class="curriculum-container">
+        
+        <div style="text-align: center; margin-bottom: 16px;">
+          <div class="hero-badge">📜 30 GÜNLÜK MÜFREDAT</div>
+          <h3 style="font-family: 'Outfit', sans-serif; font-size: 1.15rem; font-weight: 800; color: #fff;">Sadekar & CAD Ustalık Planı</h3>
+          <p style="font-size: 0.75rem; color: #94a3b8;">Sıfırdan ileri seviye mücevher tasarımcısı olma adımları.</p>
+        </div>
+
+        <div class="curriculum-day-card">
+          <span class="day-badge">1. - 5. GÜN</span>
+          <div style="font-weight: 800; font-size: 0.92rem; color: #fff; margin-bottom: 4px;">1. Modül: Temel Çizgi ve Curve Ustalığı</div>
+          <p style="font-size: 0.78rem; color: #94a3b8; line-height: 1.4;">2D Çizim prensipleri, parmak ölçüleri, tel ve astar et kalınlıkları hesaplama.</p>
+        </div>
+
+        <div class="curriculum-day-card">
+          <span class="day-badge">6. - 12. GÜN</span>
+          <div style="font-weight: 800; font-size: 0.92rem; color: #fff; margin-bottom: 4px;">2. Modül: Yüzey (Surface) & Katı Modelleme</div>
+          <p style="font-size: 0.78rem; color: #94a3b8; line-height: 1.4;">Sweep, Loft ve Revolve teknikleri ile klasik alyans, bombeli yüzük ve bilezik kasaları.</p>
+        </div>
+
+        <div class="curriculum-day-card">
+          <span class="day-badge">13. - 20. GÜN</span>
+          <div style="font-weight: 800; font-size: 0.92rem; color: #fff; margin-bottom: 4px;">3. Modül: Taş Yuvaları ve Mıhlama Çeşitleri</div>
+          <p style="font-size: 0.78rem; color: #94a3b8; line-height: 1.4;">Pave mıhlama, tırnaklı tektaş, kanal montür ve fantezi taş yuvaları hazırlama.</p>
+        </div>
+
+        <div class="curriculum-day-card">
+          <span class="day-badge">21. - 30. GÜN</span>
+          <div style="font-weight: 800; font-size: 0.92rem; color: #fff; margin-bottom: 4px;">4. Modül: Döküm Hazırlığı ve Fotogerçekçi Render</div>
+          <p style="font-size: 0.78rem; color: #94a3b8; line-height: 1.4;">Döküm yollukları (sprue), gramaj hesabı, 3D reçine baskı STL alma ve Cycles render.</p>
+        </div>
+
+        <button class="btn-mobile btn-secondary" onclick="switchMobileTab('home')" style="width: 100%; margin-top: 10px;">
+          <i class="fas fa-arrow-left"></i> Ana Masaya Dön
+        </button>
+
+      </div>
+    </section>
+
+  </main>
+
+
+  <!-- ========================================================
+       3. SABİT ALT NAVİGASYON (Derste Gizlenir)
+       ======================================================== -->
+  <nav class="bottom-tab-bar" id="globalBottomTabBar">
+    <button type="button" class="tab-item active" id="tab-btn-home" onclick="switchMobileTab('home')">
+      <i class="fas fa-home"></i>
+      <span>Masa</span>
+    </button>
+    <button type="button" class="tab-item" id="tab-btn-lesson" onclick="requestEnterLesson()">
+      <i class="fas fa-video"></i>
+      <span>Ders Odası</span>
+      <span class="live-badge-dot" id="tabLiveDot" style="display: none;"></span>
+    </button>
+    <button type="button" class="tab-item" id="tab-btn-book" onclick="switchMobileTab('book')">
+      <i class="fas fa-book-open"></i>
+      <span>Kitap</span>
+    </button>
+    <button type="button" class="tab-item" id="tab-btn-games" onclick="switchMobileTab('games')">
+      <i class="fas fa-gamepad"></i>
+      <span>Oyunlar</span>
+    </button>
+  </nav>
+
+
+  <!-- ========================================================
+       4. CANLI SOHBET ÇEKMECESİ (BOTTOM SHEET)
+       ======================================================== -->
+    <!-- ========================================================
+       4.1 AÇILIR MENÜ: AYRIK SES MİKSERİ (BOTTOM SHEET)
+       ======================================================== -->
+  <div class="chat-backdrop" id="audioBackdrop" onclick="closeAudioDrawer()"></div>
+  <div class="audio-drawer" id="audioDrawer">
+    <div class="chat-drawer-header">
+      <div class="drag-pill"></div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <i class="fas fa-sliders-h" style="color: var(--gold-light);"></i>
+        <span style="font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 0.95rem; color: #fff;">Ayrık Ses Mikseri</span>
+      </div>
+      <button onclick="closeAudioDrawer()" style="background: rgba(255,255,255,0.1); border: none; color: #fff; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div style="padding: 18px 20px 24px 20px; display: flex; flex-direction: column; gap: 16px;">
+      <!-- Hoca Mikrofonu -->
+      <div class="slider-row">
+        <div class="slider-label" style="font-size: 0.85rem; margin-bottom: 8px;">
+          <span style="font-weight: 700; color: #f8fafc;">🎤 Hoca Mikrofonu</span>
+          <span id="micVolVal" style="color: #fde047; font-weight: 800;">100%</span>
+        </div>
+        <input type="range" min="0" max="1" step="0.05" value="1" class="custom-range" oninput="setAudioVolume('mic', this.value)">
+      </div>
+
+      <!-- MatrixGold PC Sesi -->
+      <div class="slider-row">
+        <div class="slider-label" style="font-size: 0.85rem; margin-bottom: 8px;">
+          <span style="font-weight: 700; color: #f8fafc;">💻 MatrixGold / Bilgisayar Sesi</span>
+          <span id="pcVolVal" style="color: #38bdf8; font-weight: 800;">100%</span>
+        </div>
+        <input type="range" min="0" max="1" step="0.05" value="1" class="custom-range custom-range-cyan" oninput="setAudioVolume('pc', this.value)">
+      </div>
+
+      <!-- 🎙️ ÖĞRENCİ SORU SORMA MİKROFON İZNİ KARTI -->
+      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(212, 175, 55, 0.4); border-radius: 14px; padding: 14px 16px; margin-top: 4px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <i class="fas fa-microphone" style="color: #fde047; font-size: 1.1rem;"></i>
+            <span style="font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 0.88rem; color: #fff;">Soru Sorma Mikrofonu</span>
+          </div>
+          <span id="micPermissionStatusBadge" style="font-size: 0.7rem; font-weight: 700; padding: 4px 10px; border-radius: 12px; background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4);">
+            İzin Bekleniyor
+          </span>
+        </div>
+        <p style="font-size: 0.75rem; color: #94a3b8; line-height: 1.35; margin-bottom: 12px;">
+          Derste hocaya soru sormak ve ekrandaki mikrofonla bas-konuş yapabilmek için telefon mikrofon iznini buradan onaylayınız.
+        </p>
+        <button id="btnGrantMicPermission" type="button" onclick="enableStudentMicrophonePermission()" style="width: 100%; padding: 11px 14px; border-radius: 10px; background: linear-gradient(135deg, #eab308, #ca8a04); color: #000; font-weight: 800; font-size: 0.82rem; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 12px rgba(234, 179, 8, 0.35); transition: all 0.2s ease;">
+          <i class="fas fa-check-circle"></i> Mikrofon İznini Ver & Sesi Aç
+        </button>
+        <div id="micTestVuMeter" style="display: none; margin-top: 10px; align-items: center; gap: 8px; background: rgba(0,0,0,0.35); padding: 8px 12px; border-radius: 8px;">
+          <span style="font-size: 0.72rem; color: #4ade80; font-weight: 700; white-space: nowrap;">Canlı Ses:</span>
+          <div style="flex: 1; height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden;">
+            <div id="micVuFill" style="width: 0%; height: 100%; background: linear-gradient(90deg, #22c55e, #eab308); transition: width 0.08s ease;"></div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="btn-mobile btn-gold" onclick="closeAudioDrawer()" style="margin-top: 6px; padding: 12px; font-weight: 800;">
+        <i class="fas fa-check"></i> Tamam & Derse Dön
+      </button>
+    </div>
+  </div>
+
+  <div class="chat-backdrop" id="chatBackdrop" onclick="closeChatDrawer()"></div>
+  <div class="chat-drawer" id="chatDrawer">
+    <div class="chat-drawer-header">
+      <div class="drag-pill"></div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <i class="fas fa-comments" style="color: #38bdf8;"></i>
+        <span style="font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 0.95rem; color: #fff;">Canlı Soru & Sohbet</span>
+      </div>
+      <button onclick="closeChatDrawer()" style="background: rgba(255,255,255,0.1); border: none; color: #fff; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div class="chat-messages-scroll" id="chatMessagesScroll">
+      <div class="chat-bubble instructor">
+        <strong>Usta Eğitmen:</strong> Canlı yayına hoş geldiniz! Çizimle veya takıldığınız kısımla ilgili sorularınızı buradan sorabilirsiniz.
+      </div>
+    </div>
+
+    <div class="chat-input-bar">
+      <input type="text" id="chatMessageInput" class="chat-text-input" placeholder="Hocaya soru sor..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+      <button class="chat-send-btn" onclick="sendChatMessage()">
+        <i class="fas fa-paper-plane"></i>
+      </button>
+    </div>
+  </div>
+
+
+  <!-- ========================================================
+       5. MODAL: MOBİL ÖDEME & IBAN / KAYIT FORMU
+       ======================================================== -->
+  <div class="modal-overlay" id="paymentModal">
+    <div class="modal-card">
+      <button class="modal-close-btn" onclick="closePaymentModal()">&times;</button>
+      
+      <!-- ADIM 1: ÖĞRENCİ BİLGİ GİRİŞİ & IBAN TALEBİ -->
+      <div id="payStep1">
+        <div style="text-align: center; margin-bottom: 14px;">
+          <span style="font-size: 2rem;">💎</span>
+          <h3 style="font-family: 'Outfit', sans-serif; font-size: 1.15rem; font-weight: 800; color: #fff; margin-top: 4px;">
+            Canlı CAD Dersine Katıl
+          </h3>
+          <p style="font-size: 0.78rem; color: #cbd5e1; margin-top: 4px;">
+            Usta Eğitmen ile canlı derse bağlanmak için bilgilerinizi giriniz. Talebiniz iletilince eğitmen onaylayıp IBAN gönderecektir:
+          </p>
+        </div>
+
+        <div style="margin-bottom: 12px;">
+          <input type="text" id="studentNameInput" placeholder="Adınız Soyadınız" style="width: 100%; background: #1e293b; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 12px; color: #fff; font-size: 0.88rem; outline: none;">
+        </div>
+        <div style="margin-bottom: 16px;">
+          <input type="tel" id="studentPhoneInput" placeholder="WhatsApp Numaranız (05XX XXX XX XX)" style="width: 100%; background: #1e293b; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 12px; color: #fff; font-size: 0.88rem; outline: none;">
+        </div>
+
+        <button class="btn-mobile btn-gold" onclick="submitStudentRequest()" style="width: 100%;">
+          <i class="fas fa-paper-plane"></i> Katılım & IBAN Talebini Gönder ➔
+        </button>
+      </div>
+
+      <!-- ADIM 1.5: IBAN TALEBİ İLETİLDİ (HOCANIN IBAN GÖNDERMESİ BEKLENİYOR) -->
+      <div id="payIbanWaitState" style="display: none; text-align: center; padding: 12px 6px;">
+        <div style="width: 58px; height: 58px; border-radius: 50%; background: rgba(56,189,248,0.15); border: 2px solid #38bdf8; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-size: 1.6rem; color: #38bdf8;">
+          <i class="fas fa-hourglass-half fa-spin"></i>
+        </div>
+        <h4 style="font-family: 'Outfit', sans-serif; font-size: 1.15rem; font-weight: 800; color: #f8fafc; margin-bottom: 6px;">
+          IBAN Talebiniz Eğitmene İletildi!
+        </h4>
+        <p style="font-size: 0.8rem; color: #cbd5e1; line-height: 1.45; margin-bottom: 12px;">
+          Özkan Hoca talebinizi inceliyor. Eğitmen stüdyodan onaylayıp IBAN gönderdiğinde <strong>ödeme bilgileri telefonunuza otomatik gelecektir.</strong>
+        </p>
+        
+        <div style="background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; text-align: left; font-size: 0.78rem;">
+          <div style="color: #94a3b8;">Öğrenci: <strong id="waitStudentName" style="color: #fff;">-</strong></div>
+          <div style="margin-top: 4px; color: #94a3b8;">WhatsApp: <strong id="waitStudentPhone" style="color: #38bdf8;">-</strong></div>
+        </div>
+
+        <div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.45); padding: 8px 16px; border-radius: 20px; font-size: 0.78rem; color: #fde047; font-weight: 700; margin-bottom: 14px;">
+          <span class="pulse-dot" style="background: #f59e0b; width: 8px; height: 8px;"></span>
+          Hocanın IBAN Göndermesi Bekleniyor...
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <button class="btn-mobile btn-secondary" onclick="openWhatsAppDirect()" style="width: 100%; font-size: 0.78rem;">
+            <i class="fab fa-whatsapp" style="color: #25d366;"></i> WhatsApp ile Eğitmene Ulaş
+          </button>
+          <button onclick="backToStep1()" style="background: transparent; border: none; color: #94a3b8; font-size: 0.72rem; text-decoration: underline; cursor: pointer; padding: 4px;">
+            Bilgileri Değiştir / Geri Dön
+          </button>
+        </div>
+      </div>
+
+      <!-- ADIM 2: HOCA IBAN GÖNDERDİĞİNDE AÇILAN EKRAN (DEKONT & ÖDEME BİLDİRİMİ) -->
+      <div id="payStep2" style="display: none; text-align: center;">
+        <span style="font-size: 2rem;">🏦</span>
+        <h3 style="font-family: 'Outfit', sans-serif; font-size: 1.1rem; font-weight: 800; color: #fde047; margin-top: 6px;">
+          ERN Akademi Ödeme Bilgileri
+        </h3>
+        <p style="font-size: 0.78rem; color: #cbd5e1; margin-top: 4px;">
+          Özkan Hoca IBAN bilgilerini iletti. Lütfen ders ücretini aktarınız:
+        </p>
+
+        <div style="display: flex; justify-content: space-between; background: rgba(0,0,0,0.4); border: 1px solid rgba(212,175,55,0.4); border-radius: 12px; padding: 12px; margin: 14px 0;">
+          <div>
+            <div style="font-size: 0.7rem; color: #94a3b8;">Ders Ücreti (USD)</div>
+            <div style="font-size: 1.1rem; font-weight: 900; color: #fde047;" id="payPriceUsd">50 $</div>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 0.7rem; color: #94a3b8;">Canlı Kur TL Karşılığı</div>
+            <div style="font-size: 1.1rem; font-weight: 900; color: #34d399;" id="payPriceTry">~2.518 ₺</div>
+          </div>
+        </div>
+
+        <div style="background: #1e293b; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 10px; margin-bottom: 12px; text-align: left;">
+          <div style="font-size: 0.72rem; color: #94a3b8;">Alıcı: <strong id="accountHolderText">Özkan Tokalı</strong> (<span id="bankNameText">Garanti BBVA</span>)</div>
+          <div style="display: flex; align-items: center; justify-content: space-between; background: #000; padding: 8px 10px; border-radius: 8px; margin-top: 4px;">
+            <span style="font-family: monospace; font-size: 0.78rem; color: #fde047;" id="ibanText">TR67 0006 2000 1200 0006 6546 67</span>
+            <button onclick="copyIban()" style="background: #d4af37; color: #000; border: none; padding: 4px 8px; border-radius: 6px; font-weight: 800; font-size: 0.72rem; cursor: pointer;">Kopyala</button>
+          </div>
+        </div>
+
+        <button class="btn-mobile btn-secondary" onclick="openWhatsAppDekont()" style="margin-bottom: 8px; width: 100%;">
+          <i class="fab fa-whatsapp" style="color: #25d366;"></i> WhatsApp'tan Dekont Gönder
+        </button>
+
+        <button class="btn-mobile btn-gold" onclick="notifyPaymentSent()" style="width: 100%;">
+          <i class="fas fa-check-circle"></i> Ödemeyi Yaptım, Bildir
+        </button>
+      </div>
+
+      <!-- ADIM 3: ÖDEME BİLDİRİLDİ (HOCA DERSE ALINCA KENDİLİĞİNDEN KAPANIR) -->
+      <div id="payWaitingState" style="display: none; text-align: center; padding: 18px 8px;">
+        <div style="width: 58px; height: 58px; border-radius: 50%; background: rgba(212,175,55,0.15); border: 2px solid var(--gold-primary); display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-size: 1.6rem; color: var(--gold-light);">
+          <i class="fas fa-spinner fa-spin"></i>
+        </div>
+        <h4 style="font-family: 'Outfit', sans-serif; font-size: 1.1rem; font-weight: 800; color: #fff; margin-bottom: 6px;">
+          Ödeme Bildiriminiz İletildi!
+        </h4>
+        <p style="font-size: 0.8rem; color: #cbd5e1; line-height: 1.45; margin-bottom: 14px;">
+          Usta Eğitmen stüdyoda banka teyidini yapıp sizi derse aldığında <strong>bu ekran kendiliğinden kapanacak</strong> ve canlı dersiniz hemen başlayacaktır.
+        </p>
+        <div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); padding: 8px 16px; border-radius: 20px; font-size: 0.78rem; color: #34d399; font-weight: 700;">
+          <span class="pulse-dot" style="background: #10b981; width: 8px; height: 8px;"></span>
+          Hoca Onayı Bekleniyor...
+        </div>
+        <div style="margin-top: 16px;">
+          <button onclick="resetPaymentModal()" style="background: transparent; border: none; color: #94a3b8; font-size: 0.72rem; text-decoration: underline; cursor: pointer;">
+            Bilgileri Değiştir / Tekrar IBAN Gör
+          </button>
+        </div>
+      </div>
+      <!-- ADIM 4: BUGÜNKÜ ÖDEMESİ GEÇERLİ OLAN ÖĞRENCİ TEKRAR DERSE GİRİŞ TALEBİ -->
+      <div id="payRejoinState" style="display: none; text-align: center; padding: 14px 6px;">
+        <div style="width: 58px; height: 58px; border-radius: 50%; background: rgba(16,185,129,0.15); border: 2px solid #10b981; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-size: 1.6rem; color: #34d399;">
+          <i class="fas fa-hand-paper"></i>
+        </div>
+        <h4 style="font-family: 'Outfit', sans-serif; font-size: 1.15rem; font-weight: 800; color: #fff; margin-bottom: 6px;">
+          Özkan Hoca'dan Derse Katılma Onayı
+        </h4>
+        <p style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.45; margin-bottom: 12px;">
+          Bugünkü ders katılımınız kayıtlıdır. Canlı derse katılmak için eğitmeniniz Özkan Hoca'ya onay talebi gönderiniz:
+        </p>
+        
+        <div style="background: rgba(0,0,0,0.45); border: 1px solid rgba(16,185,129,0.3); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; text-align: left; font-size: 0.8rem;">
+          <div style="color: #94a3b8;">Öğrenci: <strong id="rejoinStudentName" style="color: #fff;">Değerli Öğrencimiz</strong></div>
+          <div style="margin-top: 4px; color: #94a3b8;">Durum: <strong style="color: #34d399;">✅ Bugünkü Katılım Onaylı</strong></div>
+        </div>
+
+        <button class="btn-mobile btn-gold" onclick="sendStudentRejoinRequest()" style="width: 100%; margin-bottom: 10px; font-size: 0.88rem; padding: 12px;">
+          <i class="fas fa-paper-plane"></i> Hocadan Derse Katılma Talebi Gönder ➔
+        </button>
+
+        <button onclick="resetPaymentModal()" style="background: transparent; border: none; color: #94a3b8; font-size: 0.72rem; text-decoration: underline; cursor: pointer; padding: 4px;">
+          Farklı Numara ile Giriş Yap
+        </button>
+      </div>
+
+      <!-- ADIM 4.5: DERSE KATILMA TALEBİ İLETİLDİ (HOCANIN ONAYLAMASI BEKLENİYOR) -->
+      <div id="payRejoinWaitState" style="display: none; text-align: center; padding: 18px 8px;">
+        <div style="width: 58px; height: 58px; border-radius: 50%; background: rgba(245,158,11,0.15); border: 2px solid #f59e0b; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-size: 1.6rem; color: #fde047;">
+          <i class="fas fa-hourglass-half fa-spin"></i>
+        </div>
+        <h4 style="font-family: 'Outfit', sans-serif; font-size: 1.15rem; font-weight: 800; color: #fff; margin-bottom: 6px;">
+          Katılma Talebiniz Eğitmene İletildi!
+        </h4>
+        <p style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.45; margin-bottom: 14px;">
+          Özkan Hoca stüdyoda onay verdiği anda ders ekranınız otomatik olarak açılacaktır. Lütfen bekleyiniz...
+        </p>
+
+        <div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.45); padding: 8px 16px; border-radius: 20px; font-size: 0.78rem; color: #fde047; font-weight: 700; margin-bottom: 14px;">
+          <span class="pulse-dot" style="background: #f59e0b; width: 8px; height: 8px;"></span>
+          Özkan Hoca Onayı Bekleniyor...
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <button class="btn-mobile btn-secondary" onclick="sendStudentRejoinRequest()" style="width: 100%; font-size: 0.78rem;">
+            <i class="fas fa-redo"></i> Talebi Tekrar İlet
+          </button>
+        </div>
+      </div>
+
+
+    </div>
+  </div>
+
+
+  <!-- ========================================================
+       6. CORE JAVASCRIPT MOTORU
+       ======================================================== -->
+  <script>
+    let isLive = false;
+    let peerConnection = null;
+    let studentName = localStorage.getItem('ern_student_name') || '';
+    let studentPhone = localStorage.getItem('ern_student_phone') || '';
+    let isCinema = false;
+
+    // 1. SEKME GEÇİŞİ (BÖLÜMLER MANTIĞI & GERİ TUŞU YÖNETİMİ)
+    let currentActiveTab = 'home';
+
+    function switchMobileTab(tab) {
+      if (!tab) tab = 'home';
+      const prevTab = currentActiveTab;
+
+      // GÜVENLİK KİLİDİ: Eğer derse girmeye çalışıyorsa ve henüz bu oturum için hoca onayı yoksa
+      if (tab === 'lesson' && !isLessonApproved) {
+        requestEnterLesson();
+        return;
+      }
+
+      // EĞER DERSTEN ÇIKILIYORSA (Öğrenci dersten ayrıldı):
+      if (prevTab === 'lesson' && tab !== 'lesson') {
+        leaveLessonSession();
+      }
+
+      currentActiveTab = tab;
+
+      // Açık modal veya çekmece varsa kapat
+      closePaymentModal();
+      if (typeof closeChatDrawer === 'function') closeChatDrawer();
+      if (typeof closeAudioDrawer === 'function') closeAudioDrawer();
+
+      // 1. in-lesson-mode ve sinema modunu sıfırla
+      document.body.classList.remove('cinema-mode');
+      document.body.classList.remove('lesson-ui-hidden');
+      isCinema = false;
+
+      // Tüm sayfaları gizle
+      document.querySelectorAll('.page-view').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-item').forEach(b => b.classList.remove('active'));
+
+      const targetView = document.getElementById('view-' + tab);
+      if (targetView) targetView.classList.add('active');
+
+      const targetBtn = document.getElementById('tab-btn-' + tab);
+      if (targetBtn) targetBtn.classList.add('active');
+
+      if (tab === 'lesson') {
+        document.body.classList.add('in-lesson-mode');
+        connectStreamIfNeeded();
+        wakeUpLessonUi();
+        const setOrient = (window.AndroidApp && typeof window.AndroidApp.setOrientation === 'function') ? window.AndroidApp.setOrientation.bind(window.AndroidApp) :
+                          (window.Android && typeof window.Android.setOrientation === 'function') ? window.Android.setOrientation.bind(window.Android) : null;
+        if (setOrient) {
+          try { setOrient('sensor'); } catch(e) {}
+        }
+      } else {
+        document.body.classList.remove('in-lesson-mode');
+        document.body.classList.remove('lesson-ui-hidden');
+        if (streamRetryTimer) {
+          clearInterval(streamRetryTimer);
+          streamRetryTimer = null;
+        }
+        if (uiHideTimer) {
+          clearTimeout(uiHideTimer);
+          uiHideTimer = null;
+        }
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+        const setOrient = (window.AndroidApp && typeof window.AndroidApp.setOrientation === 'function') ? window.AndroidApp.setOrientation.bind(window.AndroidApp) :
+                          (window.Android && typeof window.Android.setOrientation === 'function') ? window.Android.setOrientation.bind(window.Android) : null;
+        if (setOrient) {
+          try { setOrient('portrait'); } catch(e) {}
+        }
+      }
+
+      if (tab === 'book') {
+        document.body.classList.add('in-book-mode');
+        const iframe = document.getElementById('bookIframe');
+        if (iframe && (!iframe.src || iframe.src === 'about:blank' || iframe.src.indexOf('/kitap/matrixgold.html') === -1)) {
+          iframe.src = getBookUrl();
+        }
+      } else {
+        document.body.classList.remove('in-book-mode');
+      }
+
+      window.scrollTo(0, 0);
+    }
+
+    // Geri tuşu tarayıcıyı veya uygulamayı kilitlemesin, doğal çalışsın
+
+        function confirmExitApp() {
+      // Soru sormadan doğrudan kapat
+      if (window.Android && typeof window.Android.exitApp === 'function') {
+        window.Android.exitApp();
+        return;
+      }
+      try { window.close(); } catch(e) {}
+      switchMobileTab('home');
+    }
+
+    function returnToApp() {
+      switchMobileTab('home');
+    }
+
+    // 2. YATAY SİNEMA MODU
+    function toggleCinemaMode(force) {
+      if (typeof force === 'boolean') {
+        isCinema = force;
+      } else {
+        isCinema = !isCinema;
+      }
+      const setOrient = (window.AndroidApp && typeof window.AndroidApp.setOrientation === 'function') ? window.AndroidApp.setOrientation.bind(window.AndroidApp) :
+                        (window.Android && typeof window.Android.setOrientation === 'function') ? window.Android.setOrientation.bind(window.Android) : null;
+
+      if (isCinema) {
+        document.body.classList.add('cinema-mode');
+        document.body.classList.add('lesson-ui-hidden');
+        if (setOrient) {
+          try { setOrient('landscape'); } catch(e) {}
+        }
+        if (document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+      } else {
+        document.body.classList.remove('cinema-mode');
+        document.body.classList.remove('lesson-ui-hidden');
+        if (setOrient) {
+          try { setOrient('sensor'); } catch(e) {}
+        }
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+      wakeUpLessonUi();
+    }
+
+    // 3. CANLI YAYIN DURUMU KONTROLÜ
+    let _lastResolveRetryAt = 0;
+    async function checkLiveStatus() {
+      try {
+        const isDirectHost = (location.hostname === 'localhost' ||
+                              location.hostname === '127.0.0.1' ||
+                              location.hostname.endsWith('trycloudflare.com') ||
+                              location.port === '8000');
+        if (!isDirectHost && !backendBaseUrl) {
+          await resolveBackendBaseUrl();
+          if (backendBaseUrl) {
+            initMobileWebSocket();
+          } else {
+            return;
+          }
+        }
+        const res = await fetchWithTimeout(getApiUrl('/api/lesson/public-status'), 4000);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        isLive = !!data.is_live;
+        if (data.payment_settings) {
+          window.lastPaymentSettings = data.payment_settings;
+        }
+
+        const pill = document.getElementById('topLiveStatusPill');
+        const text = document.getElementById('topLiveStatusText');
+        const dot = document.getElementById('tabLiveDot');
+        const roomText = document.getElementById('lessonRoomStatusText');
+        const homeTag = document.getElementById('homeCardLiveTag');
+
+        // Mola Durumunu Canlı Senkronize Et
+        if (data.is_in_break === true) {
+          if (!isMobileInBreak) {
+            showMobileBreak(data.break_remaining_seconds || 900);
+          } else if (typeof data.break_remaining_seconds === 'number') {
+            mobileBreakRemaining = data.break_remaining_seconds;
+            updateMobileBreakDisplay();
+          }
+        } else {
+          if (isMobileInBreak) {
+            hideMobileBreak();
+          }
+        }
+
+        const roomIndicator = document.getElementById('lessonLiveIndicator');
+        if (isLive) {
+          pill.className = 'live-status-pill online';
+          text.textContent = '🟢 Canlı Yayında';
+          dot.style.display = 'block';
+          if (roomIndicator) roomIndicator.className = 'lesson-live-indicator online';
+          if (roomText) roomText.textContent = 'CANLI DERS';
+          if (homeTag) {
+            homeTag.className = 'hub-card-tag tag-live';
+            homeTag.textContent = '🟢 Canlı Yayında';
+          }
+        } else if (data.instructor_online) {
+          pill.className = 'live-status-pill online';
+          text.textContent = '🟢 Hoca Çevrimiçi';
+          dot.style.display = 'block';
+          if (roomIndicator) roomIndicator.className = 'lesson-live-indicator online';
+          if (roomText) roomText.textContent = 'HOCA ÇEVRİMİÇİ';
+          if (homeTag) {
+            homeTag.className = 'hub-card-tag tag-live';
+            homeTag.textContent = '🟢 Hoca Çevrimiçi';
+          }
+        } else {
+          pill.className = 'live-status-pill offline';
+          text.textContent = '🔴 Yayın Bekleniyor';
+          dot.style.display = 'none';
+          if (roomIndicator) roomIndicator.className = 'lesson-live-indicator offline';
+          if (roomText) roomText.textContent = 'BEKLENİYOR';
+          if (homeTag) {
+            homeTag.className = 'hub-card-tag tag-offline';
+            homeTag.textContent = '🔴 Yayın Bekleniyor';
+          }
+        }
+      } catch(e) {
+        // Tünel değiştiyse veya hoca yeni açtıysa arka planda yeni tüneli tekrar ara
+        const nowTs = Date.now();
+        if (nowTs - _lastResolveRetryAt > 6000) {
+          _lastResolveRetryAt = nowTs;
+          const prevUrl = backendBaseUrl;
+          backendBaseUrl = '';
+          const fresh = await resolveBackendBaseUrl();
+          if (fresh && fresh !== prevUrl) {
+            initMobileWebSocket();
+          }
+        }
+      }
+    }
+
+    // ========================================================
+    // 4. BULUT KÖPRÜSÜ, WEBSOCKET & WEBRTC CANLI YAYIN MOTORU
+    // ========================================================
+    let ws = null;
+    let approvalPollTimer = null;
+    let isLessonApproved = false;
+    let backendBaseUrl = '';
+    window.updateBackendBaseUrl = function(newUrl) {
+      if (newUrl && newUrl.startsWith('http')) {
+        const clean = newUrl.replace(/\/+$/, '');
+        if (backendBaseUrl !== clean) {
+          backendBaseUrl = clean;
+          console.log('✅ Android Native: Backend URL güncellendi:', backendBaseUrl);
+          initMobileWebSocket();
+          checkLiveStatus();
+        }
+      }
+    };
+
+    // iOS Safari (12-18+) ve Android tam uyumlu zaman aşımlı fetch
+    function fetchWithTimeout(url, timeoutMs = 2500) {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      return fetch(url, { cache: 'no-store', signal: controller.signal })
+        .finally(() => clearTimeout(id));
+    }
+
+    // Canlı tünel / Cloudflare köprüsünü çöz
+    async function resolveBackendBaseUrl() {
+      // Doğrudan yerel veya Cloudflare sunucusundaysak ekstra çözmeye gerek yok
+      const isDirect = (location.hostname === 'localhost' || 
+                        location.hostname === '127.0.0.1' || 
+                        location.hostname.endsWith('trycloudflare.com') ||
+                        location.port === '8000');
+      if (isDirect) {
+        backendBaseUrl = '';
+        return backendBaseUrl;
+      }
+
+      // 1. Android Native Köprüsü
+      if (window.AndroidApp && typeof window.AndroidApp.getLiveTunnelUrl === 'function') {
+        const aUrl = window.AndroidApp.getLiveTunnelUrl();
+        if (aUrl && aUrl.startsWith('http')) {
+          backendBaseUrl = aUrl.replace(/\/+$/, '');
+          console.log('✅ AndroidApp tüneli bağlandı:', backendBaseUrl);
+          return backendBaseUrl;
+        }
+      }
+
+      // 2. Halihazırda belirlenmiş backendBaseUrl erişilebilir mi hızlı kontrol
+      if (backendBaseUrl) {
+        try {
+          const chk = await fetchWithTimeout(backendBaseUrl + '/api/lesson/public-status', 2000);
+          if (chk.ok) return backendBaseUrl;
+        } catch(e) {}
+      }
+
+      const candidates = [];
+
+      // 3. ntfy Canlı Köprü Tüneli (Hem v2 hem 2026 kanallarını tam tarar)
+      for (const feed of ['https://ntfy.sh/ern_akademi_bridge_v2/raw?poll=1', 'https://ntfy.sh/ern_tasarim_live_bridge_2026/raw?poll=1']) {
+        try {
+          const ntfyRes = await fetchWithTimeout(feed, 3000);
+          if (ntfyRes.ok) {
+            const text = await ntfyRes.text();
+            const lines = text.trim().split('\n');
+            for (let i = lines.length - 1; i >= 0; i--) {
+              const line = lines[i].trim();
+              let candUrl = '';
+              if (line.startsWith('{')) {
+                try {
+                  const jsonPart = line.substring(0, line.lastIndexOf('}') + 1);
+                  const parsed = JSON.parse(jsonPart);
+                  if (parsed.event !== 'OFFLINE') {
+                    candUrl = parsed.tunnel_url || (parsed.stream_url ? parsed.stream_url.replace(/\/ogrenci.*$/, '') : '');
+                  }
+                } catch(e) {}
+              } else if ((line.startsWith('http://') || line.startsWith('https://')) && line.includes('trycloudflare.com')) {
+                candUrl = line.replace(/\/ogrenci.*$/, '');
+              }
+              if (candUrl && candUrl.startsWith('http')) {
+                candUrl = candUrl.replace(/\/+$/, '');
+                if (!candidates.includes(candUrl)) candidates.push(candUrl);
+                break;
+              }
+            }
+          }
+        } catch(e) {}
+      }
+
+      // 4. live_bridge.json yedeği
+      for (const bUrl of ['/live_bridge.json', 'https://www.erntasarim.com/live_bridge.json']) {
+        try {
+          const res = await fetchWithTimeout(bUrl + '?t=' + Date.now(), 2000);
+          if (res.ok) {
+            const bdata = await res.json();
+            if (bdata && bdata.tunnel_url && bdata.tunnel_url.startsWith('http')) {
+              const clean = bdata.tunnel_url.replace(/\/+$/, '');
+              if (!candidates.includes(clean)) candidates.push(clean);
+            }
+          }
+        } catch(e) {}
+      }
+
+      // 5. Bulunan bulut adaylarını canlılık testinden geçir (ölü linklere asla takılma)
+      for (const cand of candidates) {
+        try {
+          const res = await fetchWithTimeout(cand + '/api/lesson/public-status', 2500);
+          if (res.ok) {
+            backendBaseUrl = cand;
+            console.log('✅ Canlı bulut köprüsü doğrulandı:', backendBaseUrl);
+            return backendBaseUrl;
+          }
+        } catch(e) {}
+      }
+
+      // 6. Yerel Ağ IP Adayları (Aynı Wi-Fi - sadece http/file ise)
+      if (location.protocol !== 'https:') {
+        const lanCandidates = [
+          'http://192.168.1.176:8000',
+          'http://192.168.1.193:8000'
+        ];
+        for (const cand of lanCandidates) {
+          try {
+            const res = await fetchWithTimeout(cand + '/api/lesson/public-status', 1200);
+            if (res.ok) {
+              backendBaseUrl = cand;
+              console.log('✅ Yerel ağ sunucusu bağlandı:', backendBaseUrl);
+              return backendBaseUrl;
+            }
+          } catch(e) {}
+        }
+      }
+
+      backendBaseUrl = '';
+      return backendBaseUrl;
+    }
+
+    function getApiUrl(endpoint) {
+      if (backendBaseUrl) {
+        return backendBaseUrl + endpoint;
+      }
+      return endpoint;
+    }
+
+    function getWsUrl() {
+      if (backendBaseUrl) {
+        const tunnelHost = backendBaseUrl.replace(/^https?:\/\//, '');
+        const proto = backendBaseUrl.startsWith('https') ? 'wss:' : 'ws:';
+        return `${proto}//${tunnelHost}/ws`;
+      }
+      if (location.protocol === 'file:') {
+        return '';
+      }
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${proto}//${location.host}/ws`;
+    }
+
+    
+    function getStudentClientId() {
+      if (!window._studentClientId) {
+        let storedId = sessionStorage.getItem('ern_mobile_device_id');
+        if (!storedId) {
+          storedId = 'mobile_' + Math.random().toString(36).substring(2, 9);
+          sessionStorage.setItem('ern_mobile_device_id', storedId);
+        }
+        const p = (studentPhone || localStorage.getItem('ern_student_phone') || 'std').replace(/\D/g, '');
+        window._studentClientId = p + '_' + storedId;
+      }
+      return window._studentClientId;
+    }
+
+    function initMobileWebSocket() {
+      const wsUrl = getWsUrl();
+      if (!wsUrl) return;
+      try {
+        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+          return;
+        }
+        ws = new WebSocket(wsUrl);
+        window.ws = ws;
+
+        ws.onopen = () => {
+          console.log('Mobile WS Bağlandı:', wsUrl);
+          ws.send(JSON.stringify({ type: 'STUDENT_PREVIEW_CONNECT' }));
+          loadChatHistory();
+          const p = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+          const n = studentName || localStorage.getItem('ern_student_name') || 'Mobil Öğrenci';
+          if (p) {
+            ws.send(JSON.stringify({
+              type: 'STUDENT_VERIFY_CODE', phone: p, name: n, device: 'Mobil Telefon', client_id: getStudentClientId()
+            }));
+          }
+
+          // 🛡️ Cloudflare ve Mobil Ağ Bağlantı Kopmasını Engelleyen Ping (Her 15 sn)
+          if (window.mobilePingTimer) clearInterval(window.mobilePingTimer);
+          window.mobilePingTimer = setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'PING' }));
+            }
+          }, 15000);
+        };
+
+        ws.onmessage = async (e) => {
+          try {
+            const data = JSON.parse(e.data);
+            console.log('Mobile WS Mesajı:', data.type);
+
+            // 0. Hoca Çevrimiçi / Canlı Durum Bildirimi
+            if (data.type === 'INSTRUCTOR_ONLINE' || data.type === 'INITIAL_STATUS') {
+              const pill = document.getElementById('topLiveStatusPill');
+              const text = document.getElementById('topLiveStatusText');
+              const dot = document.getElementById('tabLiveDot');
+              const isInst = !!(data.is_live || data.instructor_online);
+              if (pill) { pill.className = isInst ? 'live-status-pill online' : 'live-status-pill offline'; }
+              if (text) {
+                if (data.is_live) {
+                  text.textContent = '🟢 Canlı Yayında';
+                } else if (data.instructor_online) {
+                  text.textContent = '🟢 Hoca Çevrimiçi';
+                } else {
+                  text.textContent = '🔴 Yayın Bekleniyor';
+                }
+              }
+              if (dot) { dot.style.display = isInst ? 'block' : 'none'; }
+            }
+            if (data.type === 'INSTRUCTOR_OFFLINE') {
+              const pill = document.getElementById('topLiveStatusPill');
+              const text = document.getElementById('topLiveStatusText');
+              const dot = document.getElementById('tabLiveDot');
+              if (pill) { pill.className = 'live-status-pill offline'; }
+              if (text) { text.textContent = '🔴 Yayın Bekleniyor'; }
+              if (dot) { dot.style.display = 'none'; }
+            }
+
+            // 1. Öğrenci Doğrulandığında (VERIFY_SUCCESS - Sonsuz döngü engellendi)
+            if (data.type === 'VERIFY_SUCCESS') {
+              console.log('WS üzerinden öğrenci doğrulandı:', data.name);
+              isLessonApproved = true;
+              stopApprovalPolling();
+              const lockOverlay = document.getElementById('mobileVideoLockOverlay');
+              if (lockOverlay) lockOverlay.style.display = 'none';
+              closePaymentModal();
+              if (currentActiveTab === 'lesson') {
+                connectStreamIfNeeded();
+              }
+            }
+
+            // 1.1 Hoca Onayladığında / Kod Dağıtıldığında (CODE_DISPATCHED / STUDENT_APPROVED)
+            if (data.type === 'CODE_DISPATCHED' || data.type === 'STUDENT_APPROVED' || data.stage === 'approved') {
+              const myP = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+              const targetP = (data.phone || '').replace(/\D/g, '');
+              if (!targetP || !myP || targetP === myP || targetP.endsWith(myP) || myP.endsWith(targetP)) {
+                console.log('WS üzerinden hoca onayı geldi!');
+                if (!isLessonApproved) {
+                  const pModal = document.getElementById('paymentModal');
+                  const wasModalOpen = pModal && (pModal.style.display === 'flex' || pModal.style.display === 'block');
+                  onLessonApproved(wasModalOpen);
+                }
+              }
+            }
+
+            // 1.2 Canlı Ders Başladığında veya Durdurulduğunda
+            if (data.type === 'LESSON_STARTED') {
+              console.log('🚀 Canlı ders başladı:', data.title);
+              isLive = true;
+              const roomIndicator = document.getElementById('lessonLiveIndicator');
+              const roomText = document.getElementById('lessonRoomStatusText');
+              if (roomIndicator) roomIndicator.className = 'lesson-live-indicator online';
+              if (roomText) roomText.textContent = 'CANLI DERS';
+              if (currentActiveTab === 'lesson') {
+                connectStreamIfNeeded();
+              }
+            } else if (data.type === 'LESSON_STOPPED') {
+              console.log('🛑 Canlı ders durduruldu.');
+              isLive = false;
+              const roomIndicator = document.getElementById('lessonLiveIndicator');
+              const roomText = document.getElementById('lessonRoomStatusText');
+              if (roomIndicator) roomIndicator.className = 'lesson-live-indicator offline';
+              if (roomText) roomText.textContent = 'BEKLENİYOR';
+              const waitNotice = document.getElementById('streamConnectingOverlay');
+              if (waitNotice) waitNotice.style.display = 'flex';
+            }
+
+            // 1.1 Hoca IBAN Gönderdiğinde (Öğrenci ekranında IBAN kutusu açılır!)
+            if (data.type === 'PAYMENT_INFO' || data.type === 'IBAN_DISPATCHED' || (data.stage === 'iban_sent' && data.iban)) {
+              const myP = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+              const targetP = (data.phone || '').replace(/\D/g, '');
+              if (!targetP || !myP || targetP === myP || targetP.endsWith(myP) || myP.endsWith(targetP)) {
+                console.log('💳 WS üzerinden IBAN bilgisi geldi:', data);
+                showIbanStep(data);
+              }
+            }
+
+            // 2. WebRTC Sinyalleşmesi: Offer Geldi
+            if (data.type === 'WEBRTC_OFFER' && data.offer) {
+              console.log('WebRTC Offer alındı, cevap üretiliyor...');
+              await handleMobileWebRTCOffer(data.offer);
+            } else if (data.type === 'WEBRTC_ICE' && data.candidate) {
+              if (peerConnection && peerConnection.remoteDescription) {
+                try {
+                  await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
+                } catch(err) {}
+              }
+            }
+
+            // 3. Sohbet Mesajı (NEW_CHAT ve chat_message uyumlu)
+            if (data.type === 'NEW_CHAT' && data.chat) {
+              const c = data.chat;
+              appendChatMessage(c.sender || 'Hoca', c.text, c.role || 'instructor', c.time || '');
+              notifyNewChatIfClosed(c);
+            } else if (data.type === 'chat_message' && data.text) {
+              appendChatMessage(data.sender || 'Hoca', data.text, data.role || 'instructor', data.time || '');
+              notifyNewChatIfClosed(data);
+            }
+
+            // 4. Başka Cihazdan Giriş (Tek Cihaz Koruması)
+            if (data.type === 'SESSION_DISPLACED') {
+              alert('Oturumunuz başka bir cihazdan açıldığı için yayın duraklatıldı.');
+            }
+
+            // 5. Usta Eğitmen Mola Başlattığında
+            if (data.type === 'BREAK_STARTED') {
+              console.log('☕ Hoca mola başlattı:', data);
+              const secs = (typeof data.duration_seconds === 'number') 
+                ? data.duration_seconds 
+                : (data.duration_minutes ? data.duration_minutes * 60 : 900);
+              showMobileBreak(secs);
+            } else if (data.type === 'BREAK_ENDED') {
+              console.log('▶️ Hoca molayı bitirdi:', data);
+              hideMobileBreak();
+            } else if (data.type === 'BREAK_WARNING') {
+              alert('☕ Usta Eğitmen Bilgilendirmesi: Ders bloğu tamamlanmak üzere, eğitmen 5 dakika içinde çay molasına hazırlanıyor.');
+            }
+          } catch(err) {
+            console.error('WS Parse Hatası:', err);
+          }
+        };
+
+        ws.onclose = () => {
+          setTimeout(initMobileWebSocket, 3000);
+        };
+      } catch(e) {
+        console.error('WS Bağlantı Hatası:', e);
+      }
+    }
+
+    function setupMobileWebRTC() {
+      if (peerConnection) {
+        try { peerConnection.close(); } catch(e) {}
+      }
+      peerConnection = new RTCPeerConnection({
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' }
+        ]
+      });
+
+      // 🎙️ Öğrenci sesinin hocaya iletilmesi için çift yönlü (sendrecv) ses alıcı-verici hazırla
+      try {
+        if (pttAudioTrack && studentMicStream) {
+          peerConnection.addTrack(pttAudioTrack, studentMicStream);
+        } else {
+          peerConnection.addTransceiver('audio', { direction: 'sendrecv' });
+        }
+      } catch(e) {}
+
+      peerConnection.onicecandidate = (event) => {
+        if (event.candidate && ws && ws.readyState === WebSocket.OPEN) {
+          const p = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+          ws.send(JSON.stringify({
+            type: 'WEBRTC_ICE', candidate: event.candidate, phone: p, sender_phone: p, client_id: getStudentClientId()
+          }));
+        }
+      };
+
+            peerConnection.ontrack = (event) => {
+        console.log('WebRTC Track Alındı:', event.track.kind);
+        const video = document.getElementById('remoteVideo');
+        const audio = document.getElementById('remoteAudio');
+        const waitNotice = document.getElementById('streamConnectingOverlay');
+
+        // 🚀 Yayın akmaya başladığı an tekrar talep döngüsünü kesinlikle durdur (titremeyi engelle!)
+        if (streamRetryTimer) {
+          clearInterval(streamRetryTimer);
+          streamRetryTimer = null;
+        }
+        if (waitNotice) waitNotice.style.display = 'none';
+
+        if (event.track.kind === 'video' && video) {
+          // 🛡️ Eğer aynı track zaten aktifse ekranın göz kırpar gibi titremesini engelle
+          if (video.srcObject && video.srcObject.getVideoTracks && video.srcObject.getVideoTracks().length > 0) {
+            const curTrack = video.srcObject.getVideoTracks()[0];
+            if (curTrack.id === event.track.id && curTrack.readyState === 'live') {
+              console.log('Video track zaten bağlı ve oynatılıyor.');
+              resetUiHideTimer();
+              return;
+            }
+          }
+          const stream = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream([event.track]);
+          video.srcObject = stream;
+          video.muted = true;
+          video.defaultMuted = true;
+          video.playsInline = true;
+          video.setAttribute('playsinline', '');
+          video.setAttribute('webkit-playsinline', '');
+          video.setAttribute('muted', '');
+          
+          video.onloadedmetadata = () => {
+            if (waitNotice) waitNotice.style.display = 'none';
+          };
+          video.onplaying = () => {
+            if (waitNotice) waitNotice.style.display = 'none';
+          };
+
+          const p = video.play();
+          if (p && p.catch) {
+            p.catch(err => {
+              console.warn('Video autoplay uyarısı (dokunulduğunda başlayacak):', err);
+            });
+          }
+          resetUiHideTimer();
+        } else if (event.track.kind === 'audio' && audio) {
+          // Ses kanalını ayrı ve bağımsız oynat
+          try {
+            audio.srcObject = new MediaStream([event.track]);
+          } catch(e) {
+            audio.srcObject = event.streams[0];
+          }
+          const p = audio.play();
+          if (p && p.catch) {
+            p.catch(err => console.warn('Ses autoplay uyarısı:', err));
+          }
+        }
+      };
+    }
+
+    async function handleMobileWebRTCOffer(offer) {
+      if (streamRetryTimer) {
+        clearInterval(streamRetryTimer);
+        streamRetryTimer = null;
+      }
+      const video = document.getElementById('remoteVideo');
+      // Zaten bağlıysa ve canlı video akıyorsa bağlantıyı koparıp ekranı titretme
+      if (peerConnection && (peerConnection.connectionState === 'connected' || peerConnection.iceConnectionState === 'connected')) {
+        if (video && video.srcObject && video.srcObject.active) {
+          const tracks = video.srcObject.getVideoTracks();
+          if (tracks.length > 0 && tracks[0].readyState === 'live') {
+            console.log('WebRTC zaten bağlı ve canlı akıyor, mükerrer offer pas geçildi.');
+            return;
+          }
+        }
+      }
+
+      setupMobileWebRTC();
+      if (pttAudioTrack && studentMicStream && peerConnection) {
+        try { peerConnection.addTrack(pttAudioTrack, studentMicStream); } catch(e) {}
+      }
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+      const answer = await peerConnection.createAnswer();
+      await peerConnection.setLocalDescription(answer);
+
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        const p = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+        ws.send(JSON.stringify({
+          type: 'WEBRTC_ANSWER', answer: peerConnection.localDescription || answer, phone: p, sender_phone: p, client_id: getStudentClientId()
+        }));
+      }
+    }
+
+    let streamRetryTimer = null;
+    let streamRetryCount = 0;
+    function connectStreamIfNeeded() {
+      const video = document.getElementById('remoteVideo');
+      if (video && video.srcObject && (video.readyState >= 2 || (video.srcObject.active && video.srcObject.getVideoTracks && video.srcObject.getVideoTracks().length > 0 && video.srcObject.getVideoTracks()[0].readyState === 'live'))) {
+        if (streamRetryTimer) { clearInterval(streamRetryTimer); streamRetryTimer = null; }
+        const waitNotice = document.getElementById('streamConnectingOverlay');
+        if (waitNotice) waitNotice.style.display = 'none';
+        resetUiHideTimer();
+        return;
+      }
+
+      if (!peerConnection || peerConnection.signalingState === 'closed') {
+        setupMobileWebRTC();
+      }
+
+      const waitNotice = document.getElementById('streamConnectingOverlay');
+      if (waitNotice && (!video || !video.srcObject)) {
+        waitNotice.style.display = 'flex';
+      }
+
+      const p = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+      const cid = getStudentClientId();
+
+      streamRetryCount = 0;
+
+      function sendStreamRequest() {
+        const v = document.getElementById('remoteVideo');
+        if (v && v.srcObject && (v.readyState >= 2 || (v.srcObject.active && v.srcObject.getVideoTracks && v.srcObject.getVideoTracks().length > 0 && v.srcObject.getVideoTracks()[0].readyState === 'live'))) {
+          if (streamRetryTimer) { clearInterval(streamRetryTimer); streamRetryTimer = null; }
+          const wn = document.getElementById('streamConnectingOverlay');
+          if (wn) wn.style.display = 'none';
+          resetUiHideTimer();
+          return;
+        }
+
+        streamRetryCount++;
+        if (streamRetryCount > 15) {
+          if (streamRetryTimer) { clearInterval(streamRetryTimer); streamRetryTimer = null; }
+          return;
+        }
+
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          console.log('WebRTC akışı talep ediliyor... cid:', cid, 'deneme:', streamRetryCount);
+          ws.send(JSON.stringify({
+            type: 'REQUEST_WEBRTC_STREAM',
+            phone: p,
+            sender_phone: p,
+            client_id: cid
+          }));
+        }
+      }
+
+      if (streamRetryTimer) clearInterval(streamRetryTimer);
+      sendStreamRequest();
+      streamRetryTimer = setInterval(sendStreamRequest, 3000);
+    }
+
+    
+    // ========================================================
+    // 5. 3.5 SANİYE HAREKETSİZLİKTE EKRAN KONTROLLERİNİ GİZLEME (İMMERSİVE)
+    // "Ekranda yazı kalmasın, ders çalışılacak, dokununca gelsin"
+    // ========================================================
+    let uiHideTimer = null;
+
+    let studentMicStream = null;
+    let isPttActive = false;
+    let pttAudioTrack = null;
+    let isMicPermissionGranted = false;
+    let micAudioContext = null;
+    let micAnalyser = null;
+    let micVuAnimFrame = null;
+
+    async function enableStudentMicrophonePermission() {
+      const btn = document.getElementById('btnGrantMicPermission');
+      const badge = document.getElementById('micPermissionStatusBadge');
+      const meter = document.getElementById('micTestVuMeter');
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> İzin İsteniyor...';
+      }
+
+      try {
+        if (window.AndroidApp && typeof window.AndroidApp.requestAudioPermission === 'function') {
+          try { window.AndroidApp.requestAudioPermission(); } catch(e) {}
+        }
+
+        studentMicStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          }
+        });
+
+        pttAudioTrack = studentMicStream.getAudioTracks()[0];
+        if (pttAudioTrack) {
+          pttAudioTrack.enabled = false;
+          isMicPermissionGranted = true;
+          try { localStorage.setItem('ern_mic_permission_granted', '1'); } catch(e) {}
+
+          attachMicTrackToWebRTC();
+          startMicVuMeterTest(studentMicStream);
+
+          if (badge) {
+            badge.style.background = 'rgba(34, 197, 94, 0.2)';
+            badge.style.color = '#4ade80';
+            badge.style.borderColor = 'rgba(34, 197, 94, 0.4)';
+            badge.textContent = '🟢 Mikrofon Hazır & Bağlı';
+          }
+          if (btn) {
+            btn.style.background = 'rgba(34, 197, 94, 0.15)';
+            btn.style.color = '#4ade80';
+            btn.style.border = '1px solid #22c55e';
+            btn.style.boxShadow = 'none';
+            btn.innerHTML = '<i class="fas fa-check"></i> İzin Verildi - Mikrofon Aktif';
+            btn.disabled = false;
+          }
+          if (meter) meter.style.display = 'flex';
+          console.log('✅ Öğrenci mikrofon izni verildi ve WebRTC akışına bağlandı.');
+
+          // 🚀 KRİTİK: İlk kez izin verildiğinde akışı otomatik yenile (Öğrencinin manuel 'Yenile' butonuna basmasına gerek kalmaz!)
+          if (currentActiveTab === 'lesson' && peerConnection) {
+            console.log('🔄 Mikrofon izni alındı, WebRTC akışı otomatik yenileniyor (Ses hattı bağlanıyor)...');
+            setTimeout(reconnectStream, 300);
+          }
+        }
+      } catch (err) {
+        console.warn('Mikrofon izni alma hatası:', err);
+        if (badge) {
+          badge.style.background = 'rgba(239, 68, 68, 0.2)';
+          badge.style.color = '#f87171';
+          badge.textContent = 'İzin Verilemedi';
+        }
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i> İzin Verilemedi - Tekrar Dene';
+        }
+        alert('Mikrofon izni alınamadı. Lütfen cihazınızın ayarlarından mikrofon kullanımına izin veriniz.');
+      }
+    }
+
+    function attachMicTrackToWebRTC() {
+      if (!peerConnection || !pttAudioTrack) return;
+      try {
+        const transceivers = peerConnection.getTransceivers();
+        const aTrans = transceivers.find(t => 
+          (t.sender && t.sender.track && t.sender.track.kind === 'audio') ||
+          (t.receiver && t.receiver.track && t.receiver.track.kind === 'audio')
+        );
+        if (aTrans && aTrans.sender) {
+          aTrans.sender.replaceTrack(pttAudioTrack).catch(e => console.warn('replaceTrack err:', e));
+          aTrans.direction = 'sendrecv';
+        } else {
+          try {
+            peerConnection.addTrack(pttAudioTrack, studentMicStream);
+          } catch(e) {}
+        }
+      } catch(e) {
+        console.warn('attachMicTrackToWebRTC err:', e);
+      }
+    }
+
+    function startMicVuMeterTest(stream) {
+      try {
+        if (!micAudioContext) {
+          micAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (micAudioContext.state === 'suspended') {
+          micAudioContext.resume().catch(() => {});
+        }
+        const src = micAudioContext.createMediaStreamSource(stream);
+        micAnalyser = micAudioContext.createAnalyser();
+        micAnalyser.fftSize = 64;
+        src.connect(micAnalyser);
+
+        const dataArray = new Uint8Array(micAnalyser.frequencyBinCount);
+        const fill = document.getElementById('micVuFill');
+
+        function updateVu() {
+          if (!micAnalyser) return;
+          micAnalyser.getByteFrequencyData(dataArray);
+          let sum = 0;
+          for (let i = 0; i < dataArray.length; i++) {
+            sum += dataArray[i];
+          }
+          const avg = sum / dataArray.length;
+          const pct = Math.min(100, Math.round((avg / 128) * 100));
+          if (fill) fill.style.width = pct + '%';
+          micVuAnimFrame = requestAnimationFrame(updateVu);
+        }
+        updateVu();
+      } catch(e) {
+        console.warn('VU meter başlatılamadı:', e);
+      }
+    }
+
+    async function initStudentMicTrack() {
+      if (studentMicStream && pttAudioTrack && pttAudioTrack.readyState === 'live') {
+        return pttAudioTrack;
+      }
+      await enableStudentMicrophonePermission();
+      return pttAudioTrack;
+    }
+
+    let pttPressStartTime = 0;
+    let pttLockedMode = false;
+    let lastPttTouchHandled = false;
+
+    async function handlePttStart(e) {
+      if (e) {
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+      }
+
+      // Eğer zaten kilitli konuşma modundaysa tekrar basıldığında konuşmayı kapatır
+      if (pttLockedMode) {
+        stopPttAudio();
+        return;
+      }
+
+      // Mikrofon izni kontrolü
+      if (!pttAudioTrack || !studentMicStream || !isMicPermissionGranted) {
+        openAudioDrawer();
+        alert('Hocaya ses gönderebilmek için lütfen önce açılan menüden "Mikrofon İznini Ver & Sesi Aç" butonuna basınız.');
+        return;
+      }
+
+      pttPressStartTime = Date.now();
+      startPttAudio(false);
+    }
+
+    function handlePttEnd(e) {
+      if (e) {
+        e.stopPropagation();
+      }
+      if (pttLockedMode) return; // Kilitli moddaysa elini kaldırsa da konuşmaya devam eder!
+      if (!isPttActive) return;
+
+      const duration = Date.now() - pttPressStartTime;
+      if (duration < 450) {
+        // Kısa dokunuş yapıldı: Tek tıkla konuşma kilidi aktif edilir!
+        pttLockedMode = true;
+        startPttAudio(true);
+        return;
+      }
+
+      // 450ms'den uzun basılı tutuldu: Bırakınca kapanır (Bas-Konuş modu)
+      stopPttAudio();
+    }
+
+    function startPttAudio(isLocked) {
+      isPttActive = true;
+      if (uiHideTimer) {
+        clearTimeout(uiHideTimer);
+        uiHideTimer = null;
+      }
+
+      const btn = document.getElementById('mobilePttBtn');
+      const lbl = document.getElementById('mobilePttLabel');
+      const container = document.getElementById('mobilePttContainer');
+      if (btn) btn.classList.add('talking');
+      if (container) container.classList.add('talking');
+      if (lbl) {
+        lbl.textContent = isLocked ? '🔴 Konuşuyorsunuz (Kapatmak İçin Dokunun)' : '🔴 Canlı Konuşuyorsunuz...';
+      }
+
+      if (navigator.vibrate) {
+        try { navigator.vibrate(isLocked ? [40, 40, 40] : 50); } catch(ex) {}
+      }
+
+      if (pttAudioTrack) {
+        pttAudioTrack.enabled = true;
+      }
+      attachMicTrackToWebRTC();
+
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        const p = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+        const n = studentName || localStorage.getItem('ern_student_name') || 'Öğrenci';
+        ws.send(JSON.stringify({
+          type: 'STUDENT_VOICE_ACTIVE',
+          phone: p,
+          name: n,
+          active: true
+        }));
+      }
+    }
+
+    function stopPttAudio() {
+      isPttActive = false;
+      pttLockedMode = false;
+
+      const btn = document.getElementById('mobilePttBtn');
+      const lbl = document.getElementById('mobilePttLabel');
+      const container = document.getElementById('mobilePttContainer');
+      if (btn) btn.classList.remove('talking');
+      if (container) container.classList.remove('talking');
+      if (lbl) lbl.textContent = 'Basılı Tut veya Dokun & Konuş';
+
+      if (pttAudioTrack) {
+        pttAudioTrack.enabled = false;
+      }
+
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        const p = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+        const n = studentName || localStorage.getItem('ern_student_name') || 'Öğrenci';
+        ws.send(JSON.stringify({
+          type: 'STUDENT_VOICE_ACTIVE',
+          phone: p,
+          name: n,
+          active: false
+        }));
+      }
+
+      wakeUpLessonUi();
+    }
+
+    function wakeUpLessonUi() {
+      const lessonView = document.getElementById('view-lesson');
+      if (lessonView) {
+        lessonView.classList.remove('ui-hidden');
+      }
+      document.body.classList.remove('lesson-ui-hidden');
+
+      if (uiHideTimer) {
+        clearTimeout(uiHideTimer);
+        uiHideTimer = null;
+      }
+
+      // Açılır menüler (Ses Mikseri veya Canlı Sohbet) açıkken kontrolleri gizleme
+      const audioDrawer = document.getElementById('audioDrawer');
+      const chatDrawer = document.getElementById('chatDrawer');
+      if ((audioDrawer && audioDrawer.classList.contains('open')) ||
+          (chatDrawer && chatDrawer.classList.contains('open'))) {
+        return;
+      }
+
+      // Kilit ekranı aktifken gizleme sayacı çalıştırma
+      const lockOverlay = document.getElementById('mobileVideoLockOverlay');
+      const isLocked = lockOverlay && lockOverlay.style.display !== 'none' && getComputedStyle(lockOverlay).display !== 'none';
+      if (isLocked) return;
+
+      // Konuşma aktifken kontroller kesinlikle gizlenmez!
+      if (isPttActive || (typeof pttLockedMode !== 'undefined' && pttLockedMode)) {
+        return;
+      }
+
+      // Canlı ders ekranındayken veya sinema modundayken kontrolleri ve alt menüyü 3.5 saniye sonra pürüzsüzce gizle
+      if (currentActiveTab === 'lesson' || isCinema) {
+        uiHideTimer = setTimeout(() => {
+          if (isPttActive || (typeof pttLockedMode !== 'undefined' && pttLockedMode)) return;
+          const lv = document.getElementById('view-lesson');
+          if (lv && (currentActiveTab === 'lesson' || isCinema)) {
+            lv.classList.add('ui-hidden');
+            document.body.classList.add('lesson-ui-hidden');
+          }
+        }, 3500);
+      }
+    }
+
+    function resetUiHideTimer() {
+      wakeUpLessonUi();
+    }
+
+    function toggleLessonUi() {
+      wakeUpLessonUi();
+    }
+
+    function wakeUpUiAndPlay() {
+      const video = document.getElementById('remoteVideo');
+      const audio = document.getElementById('remoteAudio');
+      if (video && video.srcObject && video.srcObject.getVideoTracks && video.srcObject.getVideoTracks().length > 0) {
+        video.muted = true;
+        video.play().catch(() => {});
+      }
+      if (audio && audio.srcObject && audio.srcObject.getAudioTracks && audio.srcObject.getAudioTracks().length > 0) {
+        audio.play().catch(() => {});
+      }
+      wakeUpLessonUi();
+    }
+
+    function reconnectStream() {
+      if (peerConnection) {
+        try { peerConnection.close(); } catch(e) {}
+        peerConnection = null;
+      }
+      const video = document.getElementById('remoteVideo');
+      if (video) video.srcObject = null;
+
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        initMobileWebSocket();
+        setTimeout(connectStreamIfNeeded, 600);
+      } else {
+        connectStreamIfNeeded();
+      }
+    }
+
+    // 5. AYRIK SES KONTROLÜ
+        function openAudioDrawer() {
+      const bd = document.getElementById('audioBackdrop');
+      const dr = document.getElementById('audioDrawer');
+      if (bd) bd.classList.add('active');
+      if (dr) dr.classList.add('open');
+    }
+
+    function closeAudioDrawer() {
+      const bd = document.getElementById('audioBackdrop');
+      const dr = document.getElementById('audioDrawer');
+      if (bd) bd.classList.remove('active');
+      if (dr) dr.classList.remove('open');
+    }
+
+    function setAudioVolume(channel, val) {
+      const audio = document.getElementById('remoteAudio');
+      if (channel === 'mic') {
+        document.getElementById('micVolVal').textContent = Math.round(val * 100) + '%';
+        if (audio) audio.volume = Math.max(0, Math.min(1, val));
+      } else if (channel === 'pc') {
+        document.getElementById('pcVolVal').textContent = Math.round(val * 100) + '%';
+      }
+    }
+
+    // 6. CANLI SOHBET ÇEKMECESİ & MESAJLAŞMA MOTORU
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/[&<>"']/g, function(m) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+      });
+    }
+
+    const renderedChatKeys = new Set();
+
+    function notifyNewChatIfClosed(msg) {
+      const drawer = document.getElementById('chatDrawer');
+      const isDrawerOpen = drawer && drawer.classList.contains('open');
+      if (!isDrawerOpen && msg && (msg.role === 'instructor' || String(msg.sender).toLowerCase().includes('usta') || String(msg.sender).toLowerCase().includes('egitmen') || String(msg.sender).toLowerCase().includes('eğitmen'))) {
+        const chatBtn = document.getElementById('lessonChatBtn');
+        if (chatBtn) {
+          chatBtn.style.animation = 'pulse-gold 1.2s infinite alternate';
+          chatBtn.style.borderColor = '#f59e0b';
+        }
+      }
+    }
+
+    let isChatHistoryLoading = false;
+    async function loadChatHistory() {
+      if (isChatHistoryLoading) return;
+      isChatHistoryLoading = true;
+      try {
+        const res = await fetch(getApiUrl('/api/chat/history'));
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.status === 'success' && Array.isArray(data.chat)) {
+            data.chat.forEach(msg => {
+              appendChatMessage(msg.sender, msg.text, msg.role, msg.time);
+            });
+          }
+        }
+      } catch (err) {
+        console.warn('Chat history yüklenemedi:', err);
+      } finally {
+        isChatHistoryLoading = false;
+      }
+    }
+
+    function openChatDrawer(pushState = true) {
+      const chatBtn = document.getElementById('lessonChatBtn');
+      if (chatBtn) {
+        chatBtn.style.animation = '';
+        chatBtn.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+      }
+      document.getElementById('chatBackdrop').classList.add('active');
+      document.getElementById('chatDrawer').classList.add('open');
+      loadChatHistory();
+      setTimeout(() => {
+        const inp = document.getElementById('chatMessageInput');
+        if (inp) inp.focus();
+      }, 300);
+    }
+
+    function closeChatDrawer(popHistory = true) {
+      document.getElementById('chatBackdrop').classList.remove('active');
+      document.getElementById('chatDrawer').classList.remove('open');
+    }
+
+    function sendChatMessage() {
+      const input = document.getElementById('chatMessageInput');
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+
+      const sName = (studentName || localStorage.getItem('ern_student_name') || 'Öğrenci').trim();
+      const sPhone = (studentPhone || localStorage.getItem('ern_student_phone') || '').trim();
+
+      const d = new Date();
+      const timeStr = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+
+      appendChatMessage(sName, text, 'student', timeStr);
+      input.value = '';
+
+      let sentViaWs = false;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.send(JSON.stringify({
+            type: 'SEND_CHAT',
+            sender: sName,
+            text: text,
+            phone: sPhone,
+            role: 'student'
+          }));
+          sentViaWs = true;
+        } catch(e) {
+          console.warn('Chat WS send hatası:', e);
+        }
+      }
+
+      if (!sentViaWs) {
+        try {
+          const params = new URLSearchParams();
+          params.append('text', text);
+          params.append('sender', sName);
+          params.append('role', 'student');
+          params.append('phone', sPhone);
+          fetch(getApiUrl('/api/chat/send'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params.toString()
+          }).catch(err => console.warn('Chat HTTP fallback hatası:', err));
+        } catch(err) {
+          console.warn('Chat fetch hatası:', err);
+        }
+      }
+    }
+
+    function appendChatMessage(sender, text, role, timeStr) {
+      if (!text) return;
+      const cleanSender = (sender || (role === 'instructor' ? 'Usta Eğitmen' : 'Öğrenci')).trim();
+      const cleanText = text.trim();
+      const time = timeStr || '';
+
+      const key = `${time}_${cleanSender}_${cleanText}`;
+      if (renderedChatKeys.has(key)) return;
+      renderedChatKeys.add(key);
+
+      const scrollBox = document.getElementById('chatMessagesScroll');
+      if (!scrollBox) return;
+
+      const myName = (studentName || localStorage.getItem('ern_student_name') || 'Öğrenci').trim();
+      const isInstructor = (role === 'instructor' || cleanSender.toLowerCase().includes('eğitmen') || cleanSender.toLowerCase().includes('egitmen') || cleanSender.toLowerCase().includes('usta'));
+      const isMe = !isInstructor && (cleanSender === myName || cleanSender === 'Öğrenci');
+
+      const bubbleClass = isInstructor ? 'instructor' : (isMe ? 'student' : 'other');
+      const roleColor = isInstructor ? 'var(--gold-primary, #d4af37)' : (isMe ? '#38bdf8' : '#94a3b8');
+      const roleBadge = isInstructor ? ' <span style="font-size:0.68rem; background:rgba(212,175,55,0.25); color:#ffd700; border:1px solid rgba(212,175,55,0.4); padding:1px 5px; border-radius:4px; margin-left:4px;">Usta</span>' : '';
+      const timeBadge = time ? `<span style="font-size:0.68rem; opacity:0.65; margin-left:6px; font-weight:normal;">${escapeHtml(time)}</span>` : '';
+
+      const div = document.createElement('div');
+      div.className = 'chat-bubble ' + bubbleClass;
+      div.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:3px; font-size:0.8rem;">
+          <span style="font-weight:700; color:${roleColor};">${escapeHtml(cleanSender)}${roleBadge}</span>
+          ${timeBadge}
+        </div>
+        <div style="word-break:break-word; font-size:0.88rem; line-height:1.4;">${escapeHtml(cleanText)}</div>
+      `;
+
+      scrollBox.appendChild(div);
+      scrollBox.scrollTop = scrollBox.scrollHeight;
+    }
+
+    // 7. ÖDEME, BİLDİRİM & OTOMATİK HOCA ONAY MOTORU
+    
+    // --- ÖĞRENCİ DERSTEN AYRILMA & TEKRAR KATILMA ONAY MOTORU ---
+    function leaveLessonSession() {
+      isLessonApproved = false;
+      const curPhone = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+      const curName = studentName || localStorage.getItem('ern_student_name') || 'Öğrenci';
+      const cid = getStudentClientId();
+
+      // 1. WebRTC video ve ses alıcısını kapat
+      if (peerConnection) {
+        try { peerConnection.close(); } catch(e) {}
+        peerConnection = null;
+      }
+      const vid = document.getElementById('remoteVideo');
+      if (vid) { try { vid.srcObject = null; } catch(e) {} }
+      const aud = document.getElementById('remoteAudio');
+      if (aud) { try { aud.srcObject = null; } catch(e) {} }
+      const overlay = document.getElementById('streamConnectingOverlay');
+      if (overlay) overlay.style.display = 'flex';
+
+      // 2. WebSocket üzerinden hocaya 'Öğrenci dersten ayrıldı' sinyali yolla
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.send(JSON.stringify({
+            type: 'STUDENT_LEAVE_LESSON',
+            phone: curPhone,
+            name: curName,
+            client_id: cid
+          }));
+        } catch(e) {}
+      }
+
+      // 3. HTTP üzerinden de dersten ayrılmayı garanti altına al
+      const payload = JSON.stringify({ phone: curPhone, name: curName, client_id: cid });
+      try {
+        if (navigator.sendBeacon) {
+          const blob = new Blob([payload], { type: 'application/json' });
+          navigator.sendBeacon(getApiUrl('/api/student/leave'), blob);
+        } else {
+          fetch(getApiUrl('/api/student/leave'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+            keepalive: true
+          }).catch(() => {});
+        }
+      } catch(e) {}
+    }
+
+    function requestEnterLesson() {
+      if (isLessonApproved) {
+        switchMobileTab('lesson');
+        return;
+      }
+
+      const curPhone = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+      const isDailyPaid = localStorage.getItem('ern_student_daily_paid') === 'true';
+
+      // Eğer öğrencinin bugünkü ödemesi daha önce onaylandıysa veya DB'de kayıtlıysa:
+      if (curPhone && isDailyPaid) {
+        showRejoinStep();
+      } else {
+        openPaymentModal();
+      }
+    }
+
+    function showRejoinStep() {
+      const pm = document.getElementById('paymentModal');
+      if (pm) pm.style.display = 'flex';
+
+      const s1 = document.getElementById('payStep1');
+      const waitIban = document.getElementById('payIbanWaitState');
+      const s2 = document.getElementById('payStep2');
+      const waitPay = document.getElementById('payWaitingState');
+      const rejoinState = document.getElementById('payRejoinState');
+      const rejoinWait = document.getElementById('payRejoinWaitState');
+
+      if (s1) s1.style.display = 'none';
+      if (waitIban) waitIban.style.display = 'none';
+      if (s2) s2.style.display = 'none';
+      if (waitPay) waitPay.style.display = 'none';
+      if (rejoinWait) rejoinWait.style.display = 'none';
+      if (rejoinState) rejoinState.style.display = 'block';
+
+      const nameEl = document.getElementById('rejoinStudentName');
+      if (nameEl) nameEl.textContent = studentName || localStorage.getItem('ern_student_name') || 'Değerli Öğrencimiz';
+    }
+
+    function showRejoinWaitStep() {
+      const pm = document.getElementById('paymentModal');
+      if (pm) pm.style.display = 'flex';
+
+      const s1 = document.getElementById('payStep1');
+      const waitIban = document.getElementById('payIbanWaitState');
+      const s2 = document.getElementById('payStep2');
+      const waitPay = document.getElementById('payWaitingState');
+      const rejoinState = document.getElementById('payRejoinState');
+      const rejoinWait = document.getElementById('payRejoinWaitState');
+
+      if (s1) s1.style.display = 'none';
+      if (waitIban) waitIban.style.display = 'none';
+      if (s2) s2.style.display = 'none';
+      if (waitPay) waitPay.style.display = 'none';
+      if (rejoinState) rejoinState.style.display = 'none';
+      if (rejoinWait) rejoinWait.style.display = 'block';
+
+      startApprovalPolling();
+    }
+
+    async function sendStudentRejoinRequest() {
+      const p = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+      const n = studentName || localStorage.getItem('ern_student_name') || 'Öğrenci';
+
+      showRejoinWaitStep();
+
+      // WS üzerinden hocaya fırlat
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.send(JSON.stringify({
+            type: 'STUDENT_REQUEST_REJOIN',
+            phone: p,
+            name: n,
+            client_id: getStudentClientId()
+          }));
+        } catch(e) {}
+      }
+
+      // HTTP endpoint'ine fırlat
+      try {
+        await fetch(getApiUrl('/api/student/request-rejoin'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: p, name: n })
+        });
+      } catch(e) {}
+
+      startApprovalPolling();
+    }
+
+
+    function openPaymentModal() {
+      if (isLessonApproved) {
+        onLessonApproved(true);
+        return;
+      }
+      document.getElementById('paymentModal').style.display = 'flex';
+
+      const step1 = document.getElementById('payStep1');
+      const waitIban = document.getElementById('payIbanWaitState');
+      const step2 = document.getElementById('payStep2');
+      const waitPay = document.getElementById('payWaitingState');
+
+      const savedName = studentName || localStorage.getItem('ern_student_name') || '';
+      const savedPhone = studentPhone || localStorage.getItem('ern_student_phone') || '';
+      if (savedName) document.getElementById('studentNameInput').value = savedName;
+      if (savedPhone) document.getElementById('studentPhoneInput').value = savedPhone;
+
+      if (waitPay && waitPay.style.display === 'block') {
+        // Zaten ödeme teyidi bekliyor
+      } else if (step2 && step2.style.display === 'block') {
+        // Zaten IBAN ekranında
+      } else if (waitIban && waitIban.style.display === 'block') {
+        // Zaten hocanın IBAN göndermesi bekleniyor
+      } else {
+        if (step1) step1.style.display = 'block';
+        if (waitIban) waitIban.style.display = 'none';
+        if (step2) step2.style.display = 'none';
+        if (waitPay) waitPay.style.display = 'none';
+      }
+
+      startApprovalPolling();
+    }
+
+    function closePaymentModal() {
+      const pm = document.getElementById('paymentModal');
+      if (pm) pm.style.display = 'none';
+    }
+
+    function backToStep1() {
+      const waitIban = document.getElementById('payIbanWaitState');
+      const step1 = document.getElementById('payStep1');
+      if (waitIban) waitIban.style.display = 'none';
+      if (step1) step1.style.display = 'block';
+    }
+
+    function resetPaymentModal() {
+      const waitIban = document.getElementById('payIbanWaitState');
+      const waitPay = document.getElementById('payWaitingState');
+      const step1 = document.getElementById('payStep1');
+      const step2 = document.getElementById('payStep2');
+      if (waitIban) waitIban.style.display = 'none';
+      if (waitPay) waitPay.style.display = 'none';
+      if (step1) step1.style.display = 'block';
+      if (step2) step2.style.display = 'none';
+      stopApprovalPolling();
+    }
+
+    async function submitStudentRequest() {
+      const name = document.getElementById('studentNameInput').value.trim();
+      const phone = document.getElementById('studentPhoneInput').value.trim();
+      if (!name || !phone) {
+        alert('Lütfen adınızı ve telefon numaranızı yazınız.');
+        return;
+      }
+
+      studentName = name;
+      studentPhone = phone;
+      localStorage.setItem('ern_student_name', name);
+      localStorage.setItem('ern_student_phone', phone);
+
+      const cleanP = phone.replace(/\D/g, '');
+      const lowerName = (name || '').toLowerCase();
+
+      await resolveBackendBaseUrl();
+      initMobileWebSocket();
+
+      // Sunucuya IBAN talebini fırlat
+      let ibanReceived = false;
+      try {
+        const resp = await fetch(getApiUrl('/api/student/request-iban'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ name: name, phone: phone, device: 'Mobil Telefon' })
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.status === 'already_approved' || data.stage === 'approved') {
+            onLessonApproved(true);
+            return;
+          }
+          // Başvuru yapıldığında hoca onaylayana kadar bekleme ekranında kal
+          if (data.status === 'iban_requested' || data.stage === 'iban_requested') {
+            showWaitIbanStep(name, phone);
+          }
+        }
+      } catch(e) {
+        console.warn('request-iban fetch hatası:', e);
+      }
+
+      // WS üzerinden hocaya anlık bildirim fırlat
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: 'STUDENT_REQUEST_IBAN',
+          phone: phone,
+          name: name,
+          device: 'Mobil Telefon'
+        }));
+      }
+
+      // 🔒 Hoca IBAN göndermeden öğrenciye IBAN gösterilmez; talebin hocaya iletildiği bekleme ekranını göster
+      showWaitIbanStep(name, phone);
+
+      // Hoca derse alana kadar arka planda onay kontrolü yap
+      startApprovalPolling();
+    }
+
+    function showWaitIbanStep(name, phone) {
+      const step1 = document.getElementById('payStep1');
+      const waitIban = document.getElementById('payIbanWaitState');
+      const step2 = document.getElementById('payStep2');
+      const waitPay = document.getElementById('payWaitingState');
+      if (step1) step1.style.display = 'none';
+      if (waitIban) waitIban.style.display = 'block';
+      if (step2) step2.style.display = 'none';
+      if (waitPay) waitPay.style.display = 'none';
+
+      const nEl = document.getElementById('waitStudentName');
+      const pEl = document.getElementById('waitStudentPhone');
+      if (nEl) nEl.textContent = name || studentName || 'Öğrenci';
+      if (pEl) pEl.textContent = phone || studentPhone || '-';
+    }
+
+    function showIbanStep(data) {
+      const step1 = document.getElementById('payStep1');
+      const waitIban = document.getElementById('payIbanWaitState');
+      const step2 = document.getElementById('payStep2');
+      const waitPay = document.getElementById('payWaitingState');
+
+      if (step1) step1.style.display = 'none';
+      if (waitIban) waitIban.style.display = 'none';
+
+      // Öğrenci dekont bildirmişse bekleme durumunu koru
+      if (waitPay && waitPay.style.display === 'block') {
+        // waitPay kalır
+      } else {
+        if (step2) step2.style.display = 'block';
+      }
+
+      if (data) {
+        if (data.iban) {
+          const el = document.getElementById('ibanText');
+          if (el) el.textContent = data.iban;
+        }
+        if (data.bank_name) {
+          const el = document.getElementById('bankNameText');
+          if (el) el.textContent = data.bank_name;
+        }
+        if (data.account_holder) {
+          const el = document.getElementById('accountHolderText');
+          if (el) el.textContent = data.account_holder;
+        }
+        if (data.price_usd) {
+          const el = document.getElementById('payPriceUsd');
+          if (el) el.textContent = data.price_usd + ' $';
+        }
+        if (data.price_try) {
+          const el = document.getElementById('payPriceTry');
+          if (el) el.textContent = '~' + data.price_try + ' ₺';
+        }
+      }
+
+      // Hafif titreşim uyarısı
+      try {
+        if (window.navigator && window.navigator.vibrate) {
+          window.navigator.vibrate([200, 100, 200]);
+        }
+      } catch(e) {}
+
+      startApprovalPolling();
+    }
+
+    function copyIban() {
+      const iban = document.getElementById('ibanText').textContent;
+      navigator.clipboard.writeText(iban).then(() => {
+        alert('IBAN Kopyalandı: ' + iban);
+      });
+    }
+
+    function openWhatsAppDirect() {
+      const phone = "905377217886"; // Usta Eğitmen Özkan Tokalı
+      const sName = studentName || localStorage.getItem('ern_student_name') || 'Öğrenci';
+      const text = encodeURIComponent(`Merhaba Özkan Hocam, canlı CAD dersine katılmak için IBAN talep etmiştim. İsmim: ${sName}`);
+      window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
+    }
+
+    function openWhatsAppDekont() {
+      const phone = "905377217886"; // Usta Eğitmen Özkan Tokalı
+      const sName = studentName || localStorage.getItem('ern_student_name') || 'Öğrenci';
+      const text = encodeURIComponent(`Merhaba Özkan Hocam, canlı CAD dersine katılmak için ödememi yaptım. Dekontu iletiyorum. İsmim: ${sName}`);
+      window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
+    }
+
+    // 📲 ARKADAŞINA WHATSAPP İLE GÖNDER / DAVET ET
+    
+    // ☕ 15 DAKİKA ÇAY VE KAHVE MOLASI YÖNETİMİ
+    let mobileBreakRemaining = 0;
+    let mobileBreakTimer = null;
+    let isMobileInBreak = false;
+
+    function showMobileBreak(durationSeconds = 900) {
+      isMobileInBreak = true;
+      mobileBreakRemaining = Math.max(0, parseInt(durationSeconds) || 900);
+      
+      const overlay = document.getElementById("mobileBreakOverlay");
+      if (overlay) overlay.style.display = "flex";
+      
+      const statusText = document.getElementById("lessonRoomStatusText");
+      if (statusText) statusText.textContent = "ÇAY MOLASI";
+      
+      updateMobileBreakDisplay();
+      
+      if (mobileBreakTimer) clearInterval(mobileBreakTimer);
+      mobileBreakTimer = setInterval(() => {
+        if (mobileBreakRemaining > 0) {
+          mobileBreakRemaining--;
+          updateMobileBreakDisplay();
+        } else {
+          clearInterval(mobileBreakTimer);
+          mobileBreakTimer = null;
+        }
+      }, 1000);
+      
+      try {
+        const audio = document.getElementById("remoteAudio");
+        if (audio) audio.muted = true;
+      } catch(e) {}
+    }
+
+    function updateMobileBreakDisplay() {
+      const el = document.getElementById("mobileBreakCountdown");
+      if (!el) return;
+      const m = Math.floor(mobileBreakRemaining / 60);
+      const s = mobileBreakRemaining % 60;
+      el.textContent = `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function hideMobileBreak() {
+      isMobileInBreak = false;
+      if (mobileBreakTimer) {
+        clearInterval(mobileBreakTimer);
+        mobileBreakTimer = null;
+      }
+      const overlay = document.getElementById("mobileBreakOverlay");
+      if (overlay) overlay.style.display = "none";
+      
+      const statusText = document.getElementById("lessonRoomStatusText");
+      if (statusText) statusText.textContent = "CANLI DERS AKTİF";
+      
+      try {
+        const audio = document.getElementById("remoteAudio");
+        if (audio) {
+          audio.muted = false;
+          audio.play().catch(e => {});
+        }
+      } catch(e) {}
+      
+      setTimeout(connectStreamIfNeeded, 500);
+    }
+
+    function shareToFriendWhatsApp(platform) {
+      let text = "";
+      if (platform === "android") {
+        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n📲 Android telefonuna resmi öğrenci uygulamasını indirmek için:\n👉 https://www.erntasarim.com/indir/ogrenci-apk`;
+      } else if (platform === "ios") {
+        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n🍏 iPhone veya iPad'ine resmi akademi uygulamasını kurmak için:\n👉 https://www.erntasarim.com/indir/ios`;
+      } else {
+        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n📲 Resmi uygulamayı indirmek için:\n👉 https://www.erntasarim.com/indir/ogrenci-apk`;
+      }
+      const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank');
+    }
+
+    function startApprovalPolling() {
+      if (approvalPollTimer) clearInterval(approvalPollTimer);
+
+      const checkApprovalOnce = async () => {
+        if (isLessonApproved) {
+          stopApprovalPolling();
+          return;
+        }
+        const curPhone = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+        if (!curPhone || curPhone.length < 3) return;
+
+        try {
+          const res = await fetch(getApiUrl(`/api/student/lookup?phone=${curPhone}&t=${Date.now()}`));
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.found) {
+              // Eğer öğrencinin ödemesi varsa localStorage'a kaydet
+              if (data.paid === true || data.is_daily_paid === true) {
+                localStorage.setItem('ern_student_daily_paid', 'true');
+              }
+
+              // 1. EĞİTMEN ONAYLAYIP DERSE ALDIĞINDA (YALNIZCA STAGE === 'approved' İSE!)
+              if (data.stage === 'approved') {
+                console.log('✅ Hoca derse aldı (Onay Polling ile yakalandı)!');
+                onLessonApproved(true);
+                return;
+              }
+
+              // 2. Yeniden katılım bekleme durumu
+              if (data.stage === 'rejoin_requested') {
+                const waitRejoin = document.getElementById('payRejoinWaitState');
+                if (waitRejoin && waitRejoin.style.display !== 'block') {
+                  showRejoinWaitStep();
+                }
+              }
+              // 2. Eğitmen IBAN gönderdiğinde (Henüz IBAN kutusunu görmüyorsak)
+              if ((data.stage === 'iban_sent' || data.stage === 'payment_sent') && data.iban) {
+                const waitIban = document.getElementById('payIbanWaitState');
+                if (waitIban && waitIban.style.display === 'block') {
+                  console.log('💳 Hoca IBAN gönderdi (Polling ile yakalandı)!');
+                  showIbanStep(data);
+                }
+              }
+            }
+          }
+        } catch(e) {}
+      };
+
+      // İlk kontrolü gecikmesiz derhal yap, sonra her 1 saniyede bir tekrarla
+      checkApprovalOnce();
+      approvalPollTimer = setInterval(checkApprovalOnce, 1000);
+    }
+
+    function stopApprovalPolling() {
+      if (approvalPollTimer) {
+        clearInterval(approvalPollTimer);
+        approvalPollTimer = null;
+      }
+    }
+
+    async function notifyPaymentSent() {
+      const p = (studentPhone || localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+      const n = studentName || localStorage.getItem('ern_student_name') || 'Öğrenci';
+
+      // 1. Ekranı hemen 'Hoca Onayı Bekleniyor' durumuna geçir
+      const step2 = document.getElementById('payStep2');
+      const waitBox = document.getElementById('payWaitingState');
+      if (step2) step2.style.display = 'none';
+      if (waitBox) waitBox.style.display = 'block';
+
+      // 2. HTTP POST ile hocaya bildirim gönder
+      try {
+        await fetch(getApiUrl('/api/student/notify-payment-sent'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ phone: p, name: n })
+        });
+      } catch(e) {}
+
+      // 3. WebSocket ile hocaya anlık fırlat
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: 'STUDENT_PAYMENT_SENT',
+          phone: p,
+          name: n,
+          stage: 'payment_sent'
+        }));
+      }
+
+      // 4. Onay yoklamasını (polling) başlat!
+      startApprovalPolling();
+    }
+
+    function onLessonApproved(shouldSwitchTab = false) {
+      isLessonApproved = true;
+      localStorage.setItem('ern_student_daily_paid', 'true');
+      stopApprovalPolling();
+
+      const pModal = document.getElementById('paymentModal');
+      const wasModalOpen = pModal && (pModal.style.display === 'flex' || pModal.style.display === 'block');
+      closePaymentModal();
+      if (pModal) pModal.style.display = 'none';
+
+      const lockOverlay = document.getElementById('mobileVideoLockOverlay');
+      if (lockOverlay) {
+        lockOverlay.style.display = 'none';
+      }
+
+      // Yalnızca kullanıcı ödeme kutusunda beklerken onay geldiyse derse geçir!
+      // Normal açılışta KESİNLİKLE zorla derse fırlatma, Ana Masa'da kalsın!
+      if (shouldSwitchTab && wasModalOpen) {
+        switchMobileTab('lesson');
+      }
+
+      // 4. Canlı ders sekmesindeysek yayını talep et
+      if (currentActiveTab === 'lesson') {
+        connectStreamIfNeeded();
+      }
+
+      // 5. Üst başlığı canlı yap
+      const statusText = document.getElementById('lessonRoomStatusText');
+      if (statusText) statusText.textContent = 'CANLI DERS';
+      const ind = document.getElementById('lessonLiveIndicator');
+      if (ind) ind.className = 'lesson-live-indicator online';
+    }
+
+    // 8. MATRİXGOLD DİJİTAL KİTAP YÖNETİMİ
+    function getBookUrl() {
+      if (location.protocol === 'file:') {
+        return 'kitap/matrixgold.html?key=ERN-VIP-MASTER';
+      }
+      if (backendBaseUrl) {
+        return backendBaseUrl + '/kitap/matrixgold.html?key=ERN-VIP-MASTER';
+      }
+      if (location.hostname.includes('erntasarim.com')) {
+        return '/kitap?key=ERN-VIP-MASTER';
+      }
+      return '/kitap/matrixgold.html?key=ERN-VIP-MASTER';
+    }
+
+    function reloadBookIframe() {
+      const iframe = document.getElementById('bookIframe');
+      if (iframe) {
+        iframe.src = getBookUrl() + (getBookUrl().indexOf('?') === -1 ? '?' : '&') + 't=' + Date.now();
+      }
+    }
+
+    // Dijital kitaptaki "Öğrenci Paneline Dön" butonu tıklandığında Ana Masa'ya dön
+    window.closeBookModal = function() {
+      switchMobileTab('home');
+    };
+    window.closeStudentDigitalBookModal = window.closeBookModal;
+
+    // 9. KUYUMCU TETRİS OYUNU
+    const canvas = document.getElementById('tetrisCanvas');
+    const ctx = canvas.getContext('2d');
+    const ROWS = 20;
+    const COLS = 12;
+    const BLOCK_SIZE = 20;
+    let board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+    let currentPiece = null;
+    let tetrisTimer = null;
+    let tetrisScore = 0;
+    let tetrisHighScore = parseInt(localStorage.getItem('kuyumcu_tetris_high') || '0', 10);
+    document.getElementById('tetrisHighScore').textContent = tetrisHighScore;
+
+    const PIECES = [
+      { shape: [[1, 1, 1, 1]], color: '#38bdf8' }, // Zümrüt / Elmas çizgisi
+      { shape: [[1, 1], [1, 1]], color: '#fde047' }, // 24K Altın Külçe
+      { shape: [[0, 1, 0], [1, 1, 1]], color: '#c084fc' }, // Ametist Taç
+      { shape: [[1, 0, 0], [1, 1, 1]], color: '#f97316' }, // Kehribar
+      { shape: [[0, 0, 1], [1, 1, 1]], color: '#10b981' }  // Zümrüt
+    ];
+
+    function startMobileTetris() {
+      board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+      tetrisScore = 0;
+      updateTetrisScore(0);
+      spawnTetrisPiece();
+      if (tetrisTimer) clearInterval(tetrisTimer);
+      tetrisTimer = setInterval(tetrisTick, 500);
+    }
+
+    function spawnTetrisPiece() {
+      const p = PIECES[Math.floor(Math.random() * PIECES.length)];
+      currentPiece = {
+        shape: p.shape,
+        color: p.color,
+        x: Math.floor(COLS / 2) - Math.floor(p.shape[0].length / 2),
+        y: 0
+      };
+      if (checkCollision(currentPiece.x, currentPiece.y, currentPiece.shape)) {
+        clearInterval(tetrisTimer);
+        alert('Oyun Bitti! Puanınız: ' + tetrisScore);
+      }
+    }
+
+    function checkCollision(x, y, shape) {
+      for (let r = 0; r < shape.length; r++) {
+        for (let c = 0; c < shape[r].length; c++) {
+          if (shape[r][c]) {
+            let newX = x + c;
+            let newY = y + r;
+            if (newX < 0 || newX >= COLS || newY >= ROWS) return true;
+            if (newY >= 0 && board[newY][newX]) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function tetrisTick() {
+      if (!currentPiece) return;
+      if (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.shape)) {
+        currentPiece.y++;
+      } else {
+        lockPiece();
+        clearLines();
+        spawnTetrisPiece();
+      }
+      drawTetris();
+    }
+
+    function lockPiece() {
+      for (let r = 0; r < currentPiece.shape.length; r++) {
+        for (let c = 0; c < currentPiece.shape[r].length; c++) {
+          if (currentPiece.shape[r][c]) {
+            board[currentPiece.y + r][currentPiece.x + c] = currentPiece.color;
+          }
+        }
+      }
+    }
+
+    function clearLines() {
+      let lines = 0;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (board[r].every(cell => cell !== 0)) {
+          board.splice(r, 1);
+          board.unshift(Array(COLS).fill(0));
+          lines++;
+          r++;
+        }
+      }
+      if (lines > 0) {
+        updateTetrisScore(tetrisScore + lines * 100);
+      }
+    }
+
+    function updateTetrisScore(val) {
+      tetrisScore = val;
+      document.getElementById('tetrisScore').textContent = tetrisScore;
+      if (tetrisScore > tetrisHighScore) {
+        tetrisHighScore = tetrisScore;
+        document.getElementById('tetrisHighScore').textContent = tetrisHighScore;
+        localStorage.setItem('kuyumcu_tetris_high', tetrisHighScore);
+      }
+    }
+
+    function drawTetris() {
+      ctx.fillStyle = '#050811';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (board[r][c]) {
+            ctx.fillStyle = board[r][c];
+            ctx.fillRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE - 1, BLOCK_SIZE - 1);
+          }
+        }
+      }
+
+      if (currentPiece) {
+        ctx.fillStyle = currentPiece.color;
+        for (let r = 0; r < currentPiece.shape.length; r++) {
+          for (let c = 0; c < currentPiece.shape[r].length; c++) {
+            if (currentPiece.shape[r][c]) {
+              ctx.fillRect((currentPiece.x + c) * BLOCK_SIZE, (currentPiece.y + r) * BLOCK_SIZE, BLOCK_SIZE - 1, BLOCK_SIZE - 1);
+            }
+          }
+        }
+      }
+    }
+
+    function tetrisMoveLeft() {
+      if (currentPiece && !checkCollision(currentPiece.x - 1, currentPiece.y, currentPiece.shape)) {
+        currentPiece.x--;
+        drawTetris();
+      }
+    }
+
+    function tetrisMoveRight() {
+      if (currentPiece && !checkCollision(currentPiece.x + 1, currentPiece.y, currentPiece.shape)) {
+        currentPiece.x++;
+        drawTetris();
+      }
+    }
+
+    function tetrisMoveDown() {
+      if (currentPiece && !checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.shape)) {
+        currentPiece.y++;
+        drawTetris();
+      }
+    }
+
+    function tetrisRotate() {
+      if (!currentPiece) return;
+      const rotated = currentPiece.shape[0].map((_, i) => currentPiece.shape.map(row => row[i]).reverse());
+      if (!checkCollision(currentPiece.x, currentPiece.y, rotated)) {
+        currentPiece.shape = rotated;
+        drawTetris();
+      }
+    }
+
+    // 10. İLK AÇILIŞ DÖNGÜSÜ
+    document.addEventListener('DOMContentLoaded', async () => {
+      // 1. Sayfa parametresine göre başlangıç sekmesine ve öğrenci numarasına ANINDA geç (hiç beklemeden!)
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tabParam = urlParams.get('tab') || window.location.hash.replace('#', '');
+        const phoneParam = urlParams.get('phone') || urlParams.get('tel');
+        if (phoneParam) {
+          studentPhone = phoneParam.replace(/\D/g, '');
+          localStorage.setItem('ern_student_phone', studentPhone);
+        }
+        if (tabParam && ['home', 'lesson', 'book', 'games', 'curriculum'].includes(tabParam)) {
+          switchMobileTab(tabParam);
+        }
+      } catch(e) {}
+
+      await resolveBackendBaseUrl();
+      initMobileWebSocket();
+      checkLiveStatus();
+      setInterval(checkLiveStatus, 4000);
+
+      if (studentPhone || localStorage.getItem('ern_student_phone')) {
+        startApprovalPolling();
+      }
+
+      // Slider ve butonlara dokunulduğunda gizlenmeyi durdurup sayacı yenile
+      document.querySelectorAll('.custom-range, .btn-lesson-back, .btn-open-chat, .btn-icon-square').forEach(el => {
+        el.addEventListener('input', (e) => { e.stopPropagation(); resetUiHideTimer(); });
+        el.addEventListener('touchstart', (e) => { e.stopPropagation(); resetUiHideTimer(); }, { passive: true });
+        el.addEventListener('click', (e) => { e.stopPropagation(); resetUiHideTimer(); });
+      });
+
+      // Alt Tab Bar butonları mobil dokunmatik anında tepki (çakışma ve gecikmeyi önler)
+      document.querySelectorAll('.tab-item').forEach(btn => {
+        btn.addEventListener('touchend', function(e) {
+          const tab = this.id.replace('tab-btn-', '');
+          if (tab) {
+            e.preventDefault();
+            switchMobileTab(tab);
+          }
+        }, { passive: false });
+      });
+
+      // Canlı ders ekranına dokunulduğunda kontrolleri göster ve 3.5 sn sayacını yenile (sıfır titreme)
+      let lastScreenWakeTime = 0;
+      function handleLessonScreenWake(e) {
+        const now = Date.now();
+        if (now - lastScreenWakeTime < 250) return; // touchstart + click çift tetiklemeyi önle
+        lastScreenWakeTime = now;
+        wakeUpLessonUi();
+      }
+
+      const lessonScreen = document.getElementById('view-lesson');
+      if (lessonScreen) {
+        lessonScreen.addEventListener('touchstart', handleLessonScreenWake, { passive: true });
+        lessonScreen.addEventListener('click', handleLessonScreenWake);
+        lessonScreen.addEventListener('mousemove', () => wakeUpLessonUi(), { passive: true });
+      }
+
+      // Sayfa linki ile doğrudan sekmeye geçiş (?tab=lesson, ?tab=book)
+      const urlParams = new URLSearchParams(window.location.search);
+      const tabParam = urlParams.get('tab') || window.location.hash.replace('#', '');
+      if (tabParam && ['home', 'lesson', 'book', 'games', 'curriculum'].includes(tabParam)) {
+        switchMobileTab(tabParam);
+      }
+
+      // Tam ekran değişimlerini ve ekran yönü dönüşlerini yakala
+      document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && isCinema) {
+          toggleCinemaMode(false);
+        }
+      });
+      function handleOrientationUpdate() {
+        const isLandscape = window.innerWidth > window.innerHeight;
+        if (isLandscape && currentActiveTab === 'lesson' && !isCinema) {
+          toggleCinemaMode(true);
+        } else if (!isLandscape && isCinema) {
+          toggleCinemaMode(false);
+        }
+      }
+      window.addEventListener('orientationchange', () => setTimeout(handleOrientationUpdate, 200));
+      window.addEventListener('resize', () => {
+        if (currentActiveTab === 'lesson') {
+          setTimeout(handleOrientationUpdate, 150);
+        }
+      });
+      if (window.screen && window.screen.orientation && window.screen.orientation.addEventListener) {
+        window.screen.orientation.addEventListener('change', () => setTimeout(handleOrientationUpdate, 150));
+      }
+
+      // Videoya çift tıklama/dokunma ile sinema tam ekran moduna geç / çık
+      let lastVideoTapTime = 0;
+      const videoElem = document.getElementById('remoteVideo');
+      if (videoElem) {
+        videoElem.addEventListener('click', (e) => {
+          const now = Date.now();
+          if (now - lastVideoTapTime < 350) {
+            e.preventDefault();
+            toggleCinemaMode();
+          }
+          lastVideoTapTime = now;
+        });
+      }
+      drawTetris();
+
+      // Önceden onaylı öğrenci ise kilidi sessizce kaldır (kullanıcıyı zorla derse fırlatmadan)
+      const savedPhone = (localStorage.getItem('ern_student_phone') || '').replace(/\D/g, '');
+      if (savedPhone) {
+        fetch(getApiUrl(`/api/student/lookup?phone=${savedPhone}`))
+          .then(r => r.json())
+          .then(data => {
+            if (data && data.found && (data.stage === 'approved' || data.paid || data.is_daily_paid)) {
+              console.log('Kullanıcı zaten onaylı, ders kilidi kaldırıldı.');
+              onLessonApproved(false);
+            }
+          }).catch(() => {});
+      }
+    });
+  
+    window.addEventListener('beforeunload', () => {
+      if (currentActiveTab === 'lesson' || isLessonApproved) {
+        leaveLessonSession();
+      }
+    });
+
+
+</script>
+  
+
+    </body>
+</html>
