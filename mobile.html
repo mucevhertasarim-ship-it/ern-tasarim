@@ -2235,6 +2235,7 @@
         const isDirectHost = (location.hostname === 'localhost' ||
                               location.hostname === '127.0.0.1' ||
                               location.hostname.endsWith('trycloudflare.com') ||
+                              location.hostname.startsWith('canli') ||
                               location.port === '8000');
         if (!isDirectHost && !backendBaseUrl) {
           await resolveBackendBaseUrl();
@@ -2352,6 +2353,7 @@
       const isDirect = (location.hostname === 'localhost' || 
                         location.hostname === '127.0.0.1' || 
                         location.hostname.endsWith('trycloudflare.com') ||
+                        location.hostname.startsWith('canli') ||
                         location.port === '8000');
       if (isDirect) {
         backendBaseUrl = '';
@@ -2376,7 +2378,7 @@
         } catch(e) {}
       }
 
-      const candidates = [];
+      const candidates = ['https://canli-akademi.erntasarim.com'];
 
       // 3. ntfy Canlı Köprü Tüneli (Hem v2 hem 2026 kanallarını tam tarar)
       for (const feed of ['https://ntfy.sh/ern_akademi_bridge_v2/raw?poll=1', 'https://ntfy.sh/ern_tasarim_live_bridge_2026/raw?poll=1']) {

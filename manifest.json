@@ -2,7 +2,7 @@
   "name": "ERN Tasarım Akademi",
   "short_name": "ERN Akademi",
   "description": "Bilgisayar Destekli Mücevher ve Kuyumcu CAD Canlı Eğitim Atölyesi",
-  "start_url": "/mobil",
+  "start_url": "/mobile",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

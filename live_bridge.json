@@ -1,6 +1,6 @@
 {
-  "tunnel_url": "",
-  "stream_url": "",
-  "status": "auto_ntfy",
-  "note": "Canli tunel ntfy.sh bulut koprusunden otomatik cozulur."
+  "tunnel_url": "https://canli-akademi.erntasarim.com",
+  "stream_url": "https://canli-akademi.erntasarim.com/ogrenci",
+  "status": "online",
+  "updated_at": "2026-12-01 22:10:00"
 }

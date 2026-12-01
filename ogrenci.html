@@ -6,8 +6,8 @@
         (function () {
             var ua = navigator.userAgent || '';
             var isMob = /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-            if (isMob && location.pathname.indexOf('/mobil') === -1) {
-                location.replace('/mobil' + location.search + location.hash);
+            if (isMob && location.pathname.indexOf('/mobile') === -1) {
+                location.replace('/mobile' + location.search + location.hash);
             }
         })();
     </script>
