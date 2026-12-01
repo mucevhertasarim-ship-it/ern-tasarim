@@ -2,12 +2,12 @@
   "name": "ERN Tasarım Akademi",
   "short_name": "ERN Akademi",
   "description": "Bilgisayar Destekli Mücevher ve Kuyumcu CAD Canlı Eğitim Atölyesi",
-  "start_url": "/ogrenci",
+  "start_url": "/mobil",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#090d16",
-  "theme_color": "#d4af37",
+  "background_color": "#050811",
+  "theme_color": "#050811",
   "icons": [
     {
       "src": "/apple-touch-icon.png",
