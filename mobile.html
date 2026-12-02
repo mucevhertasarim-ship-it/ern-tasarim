@@ -1979,7 +1979,7 @@
           <input type="text" id="studentNameInput" placeholder="Adınız Soyadınız" style="width: 100%; background: #1e293b; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 12px; color: #fff; font-size: 0.88rem; outline: none;">
         </div>
         <div style="margin-bottom: 16px;">
-          <input type="tel" id="studentPhoneInput" placeholder="WhatsApp Numaranız (05XX XXX XX XX)" style="width: 100%; background: #1e293b; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 12px; color: #fff; font-size: 0.88rem; outline: none;">
+          <input type="tel" inputmode="numeric" maxlength="14" id="studentPhoneInput" oninput="formatMobilePhoneInput(this)" placeholder="WhatsApp Numaranız (05XX XXX XX XX)" style="width: 100%; background: #1e293b; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 12px; color: #fff; font-size: 0.88rem; outline: none;">
         </div>
 
         <button class="btn-mobile btn-gold" onclick="submitStudentRequest()" style="width: 100%;">
@@ -4080,10 +4080,14 @@
       if (location.protocol === 'file:') {
         return 'kitap/matrixgold.html?key=ERN-VIP-MASTER';
       }
-      if (backendBaseUrl) {
-        return backendBaseUrl + '/kitap/matrixgold.html?key=ERN-VIP-MASTER';
+      // Vercel (erntasarim.com) uzerinden acildiysa 7/24 CDN kitabini kullan (Hoca PC kapali olsa bile calisir)
+      if (location.hostname && location.hostname.indexOf('erntasarim.com') !== -1 && location.hostname.indexOf('canli-akademi') === -1) {
+        return '/kitap/matrixgold?key=ERN-VIP-MASTER';
       }
-      return '/kitap/matrixgold.html?key=ERN-VIP-MASTER';
+      if (location.origin && location.origin !== 'null' && location.protocol.indexOf('http') === 0) {
+        return location.origin + '/kitap/matrixgold.html?key=ERN-VIP-MASTER';
+      }
+      return 'https://www.erntasarim.com/kitap/matrixgold?key=ERN-VIP-MASTER';
     }
 
     function reloadBookIframe() {
@@ -4621,6 +4625,28 @@
       } catch (e) {
         box.innerHTML = '<div style="color:#f87171; text-align:center; padding:20px;">Videolar yüklenemedi.</div>';
       }
+    }
+
+    function formatMobilePhoneInput(input) {
+      if (!input) return;
+      let digits = input.value.replace(/\D/g, '');
+      const maxLen = digits.startsWith('0') ? 11 : 10;
+      if (digits.length > maxLen) digits = digits.substring(0, maxLen);
+      let formatted = '';
+      if (digits.length > 0) {
+        if (digits.startsWith('0')) {
+          formatted = digits.substring(0, 4);
+          if (digits.length > 4) formatted += ' ' + digits.substring(4, 7);
+          if (digits.length > 7) formatted += ' ' + digits.substring(7, 9);
+          if (digits.length > 9) formatted += ' ' + digits.substring(9, 11);
+        } else {
+          formatted = digits.substring(0, 3);
+          if (digits.length > 3) formatted += ' ' + digits.substring(3, 6);
+          if (digits.length > 6) formatted += ' ' + digits.substring(6, 8);
+          if (digits.length > 8) formatted += ' ' + digits.substring(8, 10);
+        }
+      }
+      input.value = formatted;
     }
 
     window.addEventListener('beforeunload', stopMobileStudentCamera);
