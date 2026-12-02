@@ -3934,11 +3934,11 @@
     function shareToFriendWhatsApp(platform) {
       let text = "";
       if (platform === "android") {
-        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n📲 Android öğrenci uygulamasını indir (APK):\n👉 https://www.erntasarim.com/indir/ogrenci-apk\n\n🌐 İndirmeden anında bağlan:\n👉 https://www.erntasarim.com/mobile`;
+        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n📲 Android öğrenci uygulamasını indir (APK):\n👉 https://www.erntasarim.com/ERN_Tasarim_Ogrenci.apk\n\n🌐 İndirmeden anında bağlan:\n👉 https://www.erntasarim.com/mobile`;
       } else if (platform === "ios") {
         text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n🍏 iPhone / iPad tam ekran uygulamasını kur:\n👉 https://www.erntasarim.com/ERN_Akademi_iOS_Kurulum.mobileconfig\n\n🌐 Safari'den anında aç:\n👉 https://www.erntasarim.com/mobile`;
       } else {
-        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n📲 Android (APK): https://www.erntasarim.com/indir/ogrenci-apk\n🍏 iPhone / Web: https://www.erntasarim.com/mobile`;
+        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n📲 Android (APK): https://www.erntasarim.com/ERN_Tasarim_Ogrenci.apk\n🍏 iPhone / Web: https://www.erntasarim.com/mobile`;
       }
       const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
       const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
