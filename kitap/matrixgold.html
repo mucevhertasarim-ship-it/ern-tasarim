@@ -33862,7 +33862,16 @@ hydrateAllEmbeddedIcons();
     async function speakNatural(text, highlightRowId = null) {
       if (!text || typeof text !== "string" || !text.trim()) return;
 
-      stopSpeaking();
+      const _isIOSNow = /iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (_isIOSNow) {
+        _ttsSessionId++;
+        if (window._ttsResumeTimer) { clearInterval(window._ttsResumeTimer); window._ttsResumeTimer = null; }
+        if (window.speechSynthesis && window.speechSynthesis.speaking) {
+          try { window.speechSynthesis.cancel(); } catch(e) {}
+        }
+      } else {
+        stopSpeaking();
+      }
       const currentSession = _ttsSessionId;
 
       try {
@@ -33907,19 +33916,23 @@ hydrateAllEmbeddedIcons();
           stopSpeaking();
         }
 
-        // 0. Öncelik: Web Audio GainNode & Compressor destekli Yüksek Sesli Stüdyo Sentezleyici (0% - 300% Gerçek Zamanlı Ses Kontrolü)
-        const playedBoosted = await tryPlayBoostedServerTTS(cleaned, shortLang, rateVal, currentSession, finishSpeaking);
-        if (playedBoosted) {
-          return;
+        // iPhone / iPad (iOS Safari & WebApp): await öncesi SENKRON speechSynthesis şarttır (yoksa iOS autoplay kilidi sesi engeller!)
+        const isIOSDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        if (!isIOSDevice) {
+          // 0. Öncelik: Web Audio GainNode & Compressor destekli Yüksek Sesli Stüdyo Sentezleyici (0% - 300% Gerçek Zamanlı Ses Kontrolü)
+          const playedBoosted = await tryPlayBoostedServerTTS(cleaned, shortLang, rateVal, currentSession, finishSpeaking);
+          if (playedBoosted) {
+            return;
+          }
         }
 
-        // 1. Yedek: Tarayıcı Doğal SpeechSynthesis Motoru
+        // 1. iOS Birincil & Yedek: Tarayıcı Doğal SpeechSynthesis Motoru
         if ("speechSynthesis" in window) {
           try {
             if (window.speechSynthesis.paused) {
               window.speechSynthesis.resume();
             }
-            if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            if (!isIOSDevice && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
               window.speechSynthesis.cancel();
             }
 
@@ -33977,14 +33990,16 @@ hydrateAllEmbeddedIcons();
               return;
             }
 
-            // 650ms içinde tarayıcı ses sentezi başlamadıysa (mobil WebView kısıtlaması) anında Cloud Audio TTS'e devret
-            setTimeout(() => {
-              if (_ttsSessionId !== currentSession) return;
-              if (!speechStarted && !window.speechSynthesis.speaking) {
-                try { window.speechSynthesis.cancel(); } catch(e) {}
-                speakWithCloudAudio(cleaned, shortLang, finishSpeaking);
-              }
-            }, 650);
+            // 650ms içinde tarayıcı ses sentezi başlamadıysa (Android WebView kısıtlaması) Cloud Audio TTS'e devret (iOS'ta doğal sesi kesme!)
+            if (!isIOSDevice) {
+              setTimeout(() => {
+                if (_ttsSessionId !== currentSession) return;
+                if (!speechStarted && !window.speechSynthesis.speaking) {
+                  try { window.speechSynthesis.cancel(); } catch(e) {}
+                  speakWithCloudAudio(cleaned, shortLang, finishSpeaking);
+                }
+              }, 650);
+            }
 
             if (_ttsResumeTimer) clearInterval(_ttsResumeTimer);
             _ttsResumeTimer = setInterval(() => {

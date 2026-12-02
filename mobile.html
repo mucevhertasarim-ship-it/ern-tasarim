@@ -968,8 +968,7 @@
     .chat-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.6);
-      backdrop-filter: blur(4px);
+      background: rgba(0, 0, 0, 0.14);
       z-index: 200;
       opacity: 0;
       pointer-events: none;
@@ -986,11 +985,13 @@
       bottom: 0;
       left: 0;
       right: 0;
-      height: 75vh;
-      max-height: 550px;
-      background: #0c1222;
-      border-top: 1px solid rgba(212, 175, 55, 0.4);
-      border-radius: 24px 24px 0 0;
+      height: 48vh;
+      max-height: 380px;
+      background: rgba(8, 13, 28, 0.58);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-top: 1px solid rgba(212, 175, 55, 0.45);
+      border-radius: 22px 22px 0 0;
       z-index: 201;
       display: flex;
       flex-direction: column;
@@ -1477,6 +1478,23 @@
         <!-- 4 Büyük Dokunmatik Menü Kartı -->
         <div class="menu-cards-grid">
 
+          <!-- 🎬 YouTube Ders Videoları Kartı -->
+          <div class="menu-hub-card" onclick="openMobileYoutubeVideosModal()">
+            <div class="hub-icon-box" style="background: rgba(239,68,68,0.16); color: #ef4444; border: 1px solid rgba(239,68,68,0.35);">
+              <i class="fab fa-youtube"></i>
+            </div>
+            <div class="hub-content">
+              <div class="hub-content-top">
+                <div class="hub-card-title">Ders Videoları & Tekrarlar</div>
+                <span class="hub-card-tag tag-gold">YouTube</span>
+              </div>
+              <div class="hub-card-desc">
+                Özkan Hoca'nın onaylı öğrencilere özel paylaştığı canlı ders tekrar videoları.
+              </div>
+            </div>
+            <i class="fas fa-chevron-right hub-arrow"></i>
+          </div>
+
           <!-- 30 Günlük Atölye Müfredatı Kartı -->
           <div class="menu-hub-card" onclick="switchMobileTab('curriculum')">
             <div class="hub-icon-box hub-icon-emerald">
@@ -1612,6 +1630,9 @@
           <button class="btn-icon-square" onclick="openAudioDrawer()" title="Ses Ayarları (Açılır Menü)" style="background: rgba(212, 175, 55, 0.15); border-color: rgba(212, 175, 55, 0.4); color: #fde047;">
             <i class="fas fa-volume-up"></i>
           </button>
+          <button class="btn-icon-square" id="btnMobileStudentCam" onclick="toggleMobileStudentCamera()" title="Kameramı Aç / Kapat (İsteğe Bağlı)" style="background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.4); color: #7dd3fc;">
+            <i class="fas fa-video"></i>
+          </button>
           <button class="btn-icon-square" id="lessonChatBtn" onclick="openChatDrawer()" title="Canlı Sohbet (Açılır Menü)" style="background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">
             <i class="fas fa-comments"></i>
           </button>
@@ -1628,6 +1649,22 @@
       <div class="video-viewport" id="videoBox">
         <video id="remoteVideo" poster="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" autoplay playsinline webkit-playsinline muted></video>
         <audio id="remoteAudio" autoplay></audio>
+
+        <!-- 📹 HOCA CANLI PiP KAMERA (Sağ Alt Köşe, Doğal Çerçevesiz - Hoca açınca görünür) -->
+        <div id="mobileInstructorPip" style="display: none; position: absolute; right: 10px; bottom: 10px; width: 132px; aspect-ratio: 4/3; border-radius: 8px; overflow: hidden; border: none; box-shadow: 0 6px 20px rgba(0,0,0,0.45); background: #000; z-index: 30; pointer-events: none;">
+          <img id="mobileInstructorPipImg" style="width: 100%; height: 100%; object-fit: cover; display: block;" alt="Hoca Kamerası" />
+        </div>
+
+        <!-- 📹 ÖĞRENCİ KENDİ SEÇMELİ KAMERA ÖNİZLEMESİ (Sol Üst Köşe - Sadece öğrenci açarsa görünür) -->
+        <div id="mobileStudentSelfPip" style="display: none; position: absolute; left: 10px; top: 10px; width: 96px; aspect-ratio: 4/3; border-radius: 10px; overflow: hidden; border: 2px solid #10b981; box-shadow: 0 6px 18px rgba(0,0,0,0.75); background: #000; z-index: 30;">
+          <video id="mobileStudentCamVideo" autoplay playsinline webkit-playsinline muted style="width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1);"></video>
+          <div style="position: absolute; left: 4px; bottom: 3px; background: rgba(6,10,20,0.82); color: #34d399; font-size: 0.55rem; font-weight: 800; padding: 1px 5px; border-radius: 999px;">BEN</div>
+        </div>
+
+        <!-- 💬 DERS İÇİ ŞEFFAF HIZLI SOHBET BUTONU (Dokununca açılır, yazdıktan 4 sn sonra otomatik kapanır) -->
+        <button type="button" id="floatingLessonChatBtn" onclick="toggleTransparentChatDrawer()" title="Şeffaf Sohbeti Aç / Kapat" style="position: absolute; left: 12px; bottom: 14px; z-index: 32; padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(56,189,248,0.5); background: rgba(8,13,28,0.52); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #e0f2fe; font-weight: 800; font-size: 0.78rem; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.45); cursor: pointer;">
+          <i class="fas fa-comments" style="color: #38bdf8;"></i> Sohbet
+        </button>
 
         <!-- Hoca Ekranını Hazırlarken Bekleme Uyarısı -->
         <div id="streamConnectingOverlay" style="display: flex; position: absolute; inset: 0; background: rgba(10, 15, 29, 0.95); z-index: 5; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px;">
@@ -1806,9 +1843,13 @@
       <i class="fas fa-book-open"></i>
       <span>Kitap</span>
     </button>
+    <button type="button" class="tab-item" id="tab-btn-videos" onclick="openMobileYoutubeVideosModal()">
+      <i class="fab fa-youtube" style="color:#ef4444;"></i>
+      <span>Videolar</span>
+    </button>
     <button type="button" class="tab-item" id="tab-btn-games" onclick="switchMobileTab('games')">
       <i class="fas fa-gamepad"></i>
-      <span>Oyunlar</span>
+      <span>Oyun</span>
     </button>
   </nav>
 
@@ -1832,14 +1873,19 @@
       </button>
     </div>
 
-    <div style="padding: 18px 20px 24px 20px; display: flex; flex-direction: column; gap: 16px;">
+    <div style="padding: 16px 20px 24px 20px; display: flex; flex-direction: column; gap: 14px;">
+      <!-- 🔇 TEK TIKLA TÜM SESİ KAPAT / AÇ -->
+      <button type="button" id="btnMobileMasterMute" onclick="toggleMobileMasterMute()" style="width: 100%; padding: 11px 14px; border-radius: 12px; background: rgba(16, 185, 129, 0.16); border: 1.5px solid rgba(16, 185, 129, 0.55); color: #6ee7b7; font-weight: 800; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+        <i class="fas fa-volume-up"></i> 🔊 Yayın Sesi AÇIK (Kapatmak İçin Dokun)
+      </button>
+
       <!-- Hoca Mikrofonu -->
       <div class="slider-row">
         <div class="slider-label" style="font-size: 0.85rem; margin-bottom: 8px;">
           <span style="font-weight: 700; color: #f8fafc;">🎤 Hoca Mikrofonu</span>
           <span id="micVolVal" style="color: #fde047; font-weight: 800;">100%</span>
         </div>
-        <input type="range" min="0" max="1" step="0.05" value="1" class="custom-range" oninput="setAudioVolume('mic', this.value)">
+        <input id="mobileMicSlider" type="range" min="0" max="1" step="0.05" value="1" class="custom-range" oninput="setAudioVolume('mic', this.value)" onchange="setAudioVolume('mic', this.value)">
       </div>
 
       <!-- MatrixGold PC Sesi -->
@@ -1848,7 +1894,7 @@
           <span style="font-weight: 700; color: #f8fafc;">💻 MatrixGold / Bilgisayar Sesi</span>
           <span id="pcVolVal" style="color: #38bdf8; font-weight: 800;">100%</span>
         </div>
-        <input type="range" min="0" max="1" step="0.05" value="1" class="custom-range custom-range-cyan" oninput="setAudioVolume('pc', this.value)">
+        <input id="mobilePcSlider" type="range" min="0" max="1" step="0.05" value="1" class="custom-range custom-range-cyan" oninput="setAudioVolume('pc', this.value)" onchange="setAudioVolume('pc', this.value)">
       </div>
 
       <!-- 🎙️ ÖĞRENCİ SORU SORMA MİKROFON İZNİ KARTI -->
@@ -2627,6 +2673,16 @@
               }
             }
 
+            // 2.5 Hoca Canlı PiP Kamera
+            if (data.type === 'INSTRUCTOR_CAM_FRAME') {
+              if (typeof window.showMobileInstructorPip === 'function') window.showMobileInstructorPip(data.frame, data.size);
+              return;
+            }
+            if (data.type === 'INSTRUCTOR_CAM_OFF') {
+              if (typeof window.hideMobileInstructorPip === 'function') window.hideMobileInstructorPip();
+              return;
+            }
+
             // 3. Sohbet Mesajı (NEW_CHAT ve chat_message uyumlu)
             if (data.type === 'NEW_CHAT' && data.chat) {
               const c = data.chat;
@@ -2750,6 +2806,9 @@
             audio.srcObject = new MediaStream([event.track]);
           } catch(e) {
             audio.srcObject = event.streams[0];
+          }
+          if (_mobMasterMuted || _mobMicVol < 0.98 || _mobPcVol < 0.98) {
+            setTimeout(() => { try { applyMobileAudioLevels(); } catch(e) {} }, 150);
           }
           const p = audio.play();
           if (p && p.catch) {
@@ -3190,12 +3249,74 @@
       }
     }
 
-    // 5. AYRIK SES KONTROLÜ
-        function openAudioDrawer() {
+    // 5. AYRIK SES KONTROLÜ (WebRTC Sesini Kesmeyen %100 Güvenli Mobil Ses Motoru)
+    let _mobMicVol = 1.0;
+    let _mobPcVol = 1.0;
+    let _mobMasterMuted = false;
+
+    function applyMobileAudioLevels() {
+      const audio = document.getElementById('remoteAudio');
+      const video = document.getElementById('remoteVideo');
+      if (video) { video.muted = true; }
+
+      const allSilent = _mobMasterMuted || (_mobMicVol <= 0.02 && _mobPcVol <= 0.02);
+      const effVol = allSilent ? 0.0 : Math.max(0.0, Math.min(1.0, Math.max(_mobMicVol, _mobPcVol)));
+
+      // 1. Track seviyesinde kesin aç/kapa (iOS Safari + Android'de %100 sessize alır ve açınca hemen geri getirir!)
+      if (audio && audio.srcObject && audio.srcObject.getAudioTracks) {
+        audio.srcObject.getAudioTracks().forEach(t => {
+          try { t.enabled = !allSilent; } catch(e) {}
+        });
+      }
+
+      // 2. Doğrudan <audio> elementine uygula (Chromium WebRTC AudioContext sessizlik bug'ına asla yakalanmaz!)
+      if (audio) {
+        audio.muted = allSilent;
+        try { audio.volume = effVol; } catch(e) {}
+        if (!allSilent && audio.paused && audio.srcObject) {
+          audio.play().catch(() => {});
+        }
+      }
+
+      const btn = document.getElementById('btnMobileMasterMute');
+      if (btn) {
+        if (allSilent) {
+          btn.innerHTML = '<i class="fas fa-volume-mute"></i> 🔇 Yayın Sesi KAPALI (Açmak İçin Dokun)';
+          btn.style.background = 'rgba(239, 68, 68, 0.2)';
+          btn.style.borderColor = 'rgba(239, 68, 68, 0.6)';
+          btn.style.color = '#fca5a5';
+        } else {
+          btn.innerHTML = '<i class="fas fa-volume-up"></i> 🔊 Yayın Sesi AÇIK (Kapatmak İçin Dokun)';
+          btn.style.background = 'rgba(16, 185, 129, 0.16)';
+          btn.style.borderColor = 'rgba(16, 185, 129, 0.55)';
+          btn.style.color = '#6ee7b7';
+        }
+      }
+    }
+
+    function toggleMobileMasterMute() {
+      _mobMasterMuted = !_mobMasterMuted;
+      if (!_mobMasterMuted && _mobMicVol <= 0.02 && _mobPcVol <= 0.02) {
+        _mobMicVol = 1.0;
+        _mobPcVol = 1.0;
+        const ms = document.getElementById('mobileMicSlider');
+        const ps = document.getElementById('mobilePcSlider');
+        if (ms) ms.value = '1';
+        if (ps) ps.value = '1';
+        const mv = document.getElementById('micVolVal');
+        const pv = document.getElementById('pcVolVal');
+        if (mv) mv.textContent = '100%';
+        if (pv) pv.textContent = '100%';
+      }
+      applyMobileAudioLevels();
+    }
+
+    function openAudioDrawer() {
       const bd = document.getElementById('audioBackdrop');
       const dr = document.getElementById('audioDrawer');
       if (bd) bd.classList.add('active');
       if (dr) dr.classList.add('open');
+      applyMobileAudioLevels();
     }
 
     function closeAudioDrawer() {
@@ -3206,13 +3327,20 @@
     }
 
     function setAudioVolume(channel, val) {
-      const audio = document.getElementById('remoteAudio');
+      const numVal = Math.max(0, Math.min(1, parseFloat(val) || 0));
       if (channel === 'mic') {
-        document.getElementById('micVolVal').textContent = Math.round(val * 100) + '%';
-        if (audio) audio.volume = Math.max(0, Math.min(1, val));
+        _mobMicVol = numVal;
+        const el = document.getElementById('micVolVal');
+        if (el) el.textContent = Math.round(numVal * 100) + '%';
       } else if (channel === 'pc') {
-        document.getElementById('pcVolVal').textContent = Math.round(val * 100) + '%';
+        _mobPcVol = numVal;
+        const el = document.getElementById('pcVolVal');
+        if (el) el.textContent = Math.round(numVal * 100) + '%';
       }
+      if (numVal > 0.02 && _mobMasterMuted) {
+        _mobMasterMuted = false;
+      }
+      applyMobileAudioLevels();
     }
 
     // 6. CANLI SOHBET ÇEKMECESİ & MESAJLAŞMA MOTORU
@@ -3258,7 +3386,29 @@
       }
     }
 
+    let _chatAutoHideTimer = null;
+    function scheduleChatAutoHide(delayMs = 4000) {
+      if (_chatAutoHideTimer) clearTimeout(_chatAutoHideTimer);
+      _chatAutoHideTimer = setTimeout(() => {
+        const inp = document.getElementById('chatMessageInput');
+        if (inp && inp.value.trim().length > 0) return;
+        closeChatDrawer();
+      }, delayMs);
+    }
+    function cancelChatAutoHide() {
+      if (_chatAutoHideTimer) { clearTimeout(_chatAutoHideTimer); _chatAutoHideTimer = null; }
+    }
+    function toggleTransparentChatDrawer() {
+      const drw = document.getElementById('chatDrawer');
+      if (drw && drw.classList.contains('open')) {
+        closeChatDrawer();
+      } else {
+        openChatDrawer();
+      }
+    }
+
     function openChatDrawer(pushState = true) {
+      cancelChatAutoHide();
       const chatBtn = document.getElementById('lessonChatBtn');
       if (chatBtn) {
         chatBtn.style.animation = '';
@@ -3269,11 +3419,15 @@
       loadChatHistory();
       setTimeout(() => {
         const inp = document.getElementById('chatMessageInput');
-        if (inp) inp.focus();
+        if (inp) {
+          inp.oninput = cancelChatAutoHide;
+          inp.focus();
+        }
       }, 300);
     }
 
     function closeChatDrawer(popHistory = true) {
+      cancelChatAutoHide();
       document.getElementById('chatBackdrop').classList.remove('active');
       document.getElementById('chatDrawer').classList.remove('open');
     }
@@ -3292,6 +3446,8 @@
 
       appendChatMessage(sName, text, 'student', timeStr);
       input.value = '';
+      // Yazdıktan 4 saniye sonra şeffaf sohbet otomatik kapanır (ders ekranı engellenmez)
+      scheduleChatAutoHide(4000);
 
       let sentViaWs = false;
       if (ws && ws.readyState === WebSocket.OPEN) {
@@ -3351,12 +3507,14 @@
 
       const div = document.createElement('div');
       div.className = 'chat-bubble ' + bubbleClass;
+      div.style.padding = '5px 8px';
       div.innerHTML = `
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:3px; font-size:0.8rem;">
-          <span style="font-weight:700; color:${roleColor};">${escapeHtml(cleanSender)}${roleBadge}</span>
+        <div style="display:flex; align-items:baseline; justify-content:space-between; gap:6px; line-height:1.35;">
+          <div style="word-break:break-word; font-size:0.83rem; flex:1; min-width:0;">
+            <span style="font-weight:800; color:${roleColor}; margin-right:4px;">${escapeHtml(cleanSender)}${roleBadge}:</span><span>${escapeHtml(cleanText)}</span>
+          </div>
           ${timeBadge}
         </div>
-        <div style="word-break:break-word; font-size:0.88rem; line-height:1.4;">${escapeHtml(cleanText)}</div>
       `;
 
       scrollBox.appendChild(div);
@@ -3776,14 +3934,19 @@
     function shareToFriendWhatsApp(platform) {
       let text = "";
       if (platform === "android") {
-        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n📲 Android telefonuna resmi öğrenci uygulamasını indirmek için:\n👉 https://www.erntasarim.com/indir/ogrenci-apk`;
+        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n📲 Android öğrenci uygulamasını indir (APK):\n👉 https://www.erntasarim.com/indir/ogrenci-apk\n\n🌐 İndirmeden anında bağlan:\n👉 https://www.erntasarim.com/mobile`;
       } else if (platform === "ios") {
-        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n🍏 iPhone veya iPad'ine resmi akademi uygulamasını kurmak için:\n👉 https://www.erntasarim.com/indir/ios`;
+        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n🍏 iPhone / iPad tam ekran uygulamasını kur:\n👉 https://www.erntasarim.com/ERN_Akademi_iOS_Kurulum.mobileconfig\n\n🌐 Safari'den anında aç:\n👉 https://www.erntasarim.com/mobile`;
       } else {
-        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n📲 Resmi uygulamayı indirmek için:\n👉 https://www.erntasarim.com/indir/ogrenci-apk`;
+        text = `Selam! 👋 Özkan Usta'nın Kuyumcu CAD Tasarım & MatrixGold Canlı Akademi Atölyesini mutlaka incelemelisin! 💍✨\n\n📲 Android (APK): https://www.erntasarim.com/indir/ogrenci-apk\n🍏 iPhone / Web: https://www.erntasarim.com/mobile`;
       }
-      const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-      window.open(url, '_blank');
+      const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (isIOS) {
+        window.location.href = url;
+      } else {
+        window.open(url, '_blank');
+      }
     }
 
     function startApprovalPolling() {
@@ -4225,5 +4388,242 @@
 </script>
   
 
-    </body>
+      <script>
+    // =========================================================================
+    // 📹 MOBİL (iPhone + Android) HOCA PiP & SEÇMELİ ÖĞRENCİ KAMERA MOTORU
+    // =========================================================================
+    let _mobCamStream = null;
+    let _mobCamTimer = null;
+    let _mobCamCanvas = null;
+    let _mobInstrPipLastAt = 0;
+
+    window.showMobileInstructorPip = function(frame, size) {
+      if (typeof isLessonApproved !== 'undefined' && !isLessonApproved) {
+        window.hideMobileInstructorPip();
+        return;
+      }
+      _mobInstrPipLastAt = Date.now();
+      const box = document.getElementById('mobileInstructorPip');
+      const img = document.getElementById('mobileInstructorPipImg');
+      if (box && img && frame) {
+        if (size === 'full') {
+          box.style.left = '0px';
+          box.style.top = '0px';
+          box.style.right = '0px';
+          box.style.bottom = '0px';
+          box.style.width = '100%';
+          box.style.height = '100%';
+          box.style.aspectRatio = 'auto';
+          box.style.borderRadius = '0px';
+        } else {
+          box.style.left = 'auto';
+          box.style.top = 'auto';
+          box.style.right = '10px';
+          box.style.bottom = '10px';
+          box.style.height = 'auto';
+          box.style.aspectRatio = '4/3';
+          box.style.borderRadius = '12px';
+          box.style.width = size === 'lg' ? '170px' : (size === 'md' ? '130px' : '96px');
+        }
+        img.src = frame;
+        box.style.display = 'block';
+      }
+    };
+
+    window.hideMobileInstructorPip = function() {
+      const box = document.getElementById('mobileInstructorPip');
+      if (box) box.style.display = 'none';
+    };
+
+    setInterval(() => {
+      if (_mobInstrPipLastAt > 0 && (Date.now() - _mobInstrPipLastAt) > 8000) {
+        _mobInstrPipLastAt = 0;
+        window.hideMobileInstructorPip();
+      }
+    }, 3500);
+
+    async function toggleMobileStudentCamera() {
+      if (_mobCamStream) {
+        stopMobileStudentCamera();
+      } else {
+        await startMobileStudentCamera();
+      }
+    }
+
+    async function startMobileStudentCamera() {
+      try {
+        _mobCamStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 240 }, height: { ideal: 180 }, frameRate: { ideal: 12 } },
+          audio: false
+        });
+        const vid = document.getElementById('mobileStudentCamVideo');
+        const box = document.getElementById('mobileStudentSelfPip');
+        if (vid) {
+          vid.srcObject = _mobCamStream;
+          vid.play().catch(() => {});
+        }
+        if (box) box.style.display = 'block';
+
+        const btn = document.getElementById('btnMobileStudentCam');
+        if (btn) {
+          btn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+          btn.style.borderColor = '#34d399';
+          btn.style.color = '#fff';
+          btn.innerHTML = '<i class="fas fa-video-slash"></i>';
+        }
+
+        if (!_mobCamCanvas) {
+          _mobCamCanvas = document.createElement('canvas');
+          _mobCamCanvas.width = 220;
+          _mobCamCanvas.height = 165;
+        }
+        const ctx = _mobCamCanvas.getContext('2d');
+
+        if (_mobCamTimer) clearInterval(_mobCamTimer);
+        _mobCamTimer = setInterval(() => {
+          try {
+            const sock = (typeof ws !== 'undefined' && ws && ws.readyState === WebSocket.OPEN) ? ws : (window.ws && window.ws.readyState === WebSocket.OPEN ? window.ws : null);
+            if (!_mobCamStream || !vid || vid.readyState < 2 || !sock) return;
+            ctx.save();
+            ctx.translate(_mobCamCanvas.width, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(vid, 0, 0, _mobCamCanvas.width, _mobCamCanvas.height);
+            ctx.restore();
+            const frame = _mobCamCanvas.toDataURL('image/jpeg', 0.50);
+            const p = (typeof studentPhone !== 'undefined' && studentPhone) || localStorage.getItem('ern_student_phone') || 'mobil_ogrenci';
+            const n = (typeof studentName !== 'undefined' && studentName) || localStorage.getItem('ern_student_name') || 'Mobil Öğrenci';
+            sock.send(JSON.stringify({ type: 'STUDENT_CAM_FRAME', phone: p, name: n, frame }));
+          } catch (e) {}
+        }, 180); // ~5.5 FPS mobil dostu kamera
+      } catch (err) {
+        alert('Kamera açılamadı: ' + (err.message || 'Lütfen telefonunuzdan kamera izni veriniz.'));
+        stopMobileStudentCamera();
+      }
+    }
+
+    function stopMobileStudentCamera() {
+      if (_mobCamTimer) { clearInterval(_mobCamTimer); _mobCamTimer = null; }
+      if (_mobCamStream) {
+        try { _mobCamStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        _mobCamStream = null;
+      }
+      const vid = document.getElementById('mobileStudentCamVideo');
+      const box = document.getElementById('mobileStudentSelfPip');
+      if (vid) vid.srcObject = null;
+      if (box) box.style.display = 'none';
+      const btn = document.getElementById('btnMobileStudentCam');
+      if (btn) {
+        btn.style.background = 'rgba(56, 189, 248, 0.15)';
+        btn.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+        btn.style.color = '#7dd3fc';
+        btn.innerHTML = '<i class="fas fa-video"></i>';
+      }
+      try {
+        const sock = (typeof ws !== 'undefined' && ws && ws.readyState === WebSocket.OPEN) ? ws : (window.ws && window.ws.readyState === WebSocket.OPEN ? window.ws : null);
+        if (sock) {
+          const p = (typeof studentPhone !== 'undefined' && studentPhone) || localStorage.getItem('ern_student_phone') || 'mobil_ogrenci';
+          sock.send(JSON.stringify({ type: 'STUDENT_CAM_OFF', phone: p }));
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 🎬 MOBİL YOUTUBE DERS VİDEOLARI ODASI (Onaylı Öğrencilere Özel)
+    // =========================================================================
+    function openMobileYoutubeVideosModal() {
+      let modal = document.getElementById('mobileYoutubeVideosModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'mobileYoutubeVideosModal';
+        modal.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(2,6,23,0.92); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); z-index:99999; flex-direction:column; padding:env(safe-area-inset-top, 12px) 12px 16px 12px;';
+        modal.innerHTML = `
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 4px 12px 4px; border-bottom:1px solid rgba(245,185,66,0.3); flex-shrink:0;">
+            <div style="font-size:0.96rem; font-weight:900; color:#fff; display:flex; align-items:center; gap:8px;">
+              <i class="fab fa-youtube" style="color:#ef4444; font-size:1.15rem;"></i> Ders Videoları
+            </div>
+            <button type="button" onclick="closeMobileYoutubeVideosModal()" style="background:rgba(239,68,68,0.22); border:1px solid rgba(239,68,68,0.5); color:#fca5a5; padding:5px 12px; border-radius:8px; font-weight:800; font-size:0.78rem; cursor:pointer;">Kapat ✕</button>
+          </div>
+          <div id="mobYtPlayerWrap" style="display:none; margin-top:10px; flex-shrink:0;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+              <span id="mobYtNowTitle" style="font-size:0.8rem; font-weight:800; color:#fde047; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+              <button type="button" onclick="stopMobileYoutubePlayer()" style="background:rgba(255,255,255,0.12); border:none; color:#e2e8f0; padding:3px 9px; border-radius:6px; font-size:0.7rem;">Durdur</button>
+            </div>
+            <div style="width:100%; aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:#000; border:1px solid rgba(245,185,66,0.4);">
+              <iframe id="mobYtIframe" src="" style="width:100%; height:100%; border:none;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
+            </div>
+          </div>
+          <div id="mobYtListBody" style="flex:1; overflow-y:auto; margin-top:12px; display:flex; flex-direction:column; gap:10px; padding-bottom:20px;">
+            <div style="color:#94a3b8; text-align:center; padding:24px;">Yükleniyor...</div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+      }
+      modal.style.display = 'flex';
+      loadMobileYoutubeVideos();
+    }
+
+    function stopMobileYoutubePlayer() {
+      const wrap = document.getElementById('mobYtPlayerWrap');
+      const ifr = document.getElementById('mobYtIframe');
+      if (ifr) ifr.src = '';
+      if (wrap) wrap.style.display = 'none';
+    }
+
+    function closeMobileYoutubeVideosModal() {
+      stopMobileYoutubePlayer();
+      const modal = document.getElementById('mobileYoutubeVideosModal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function playMobileYoutubeVideo(embedUrl, title) {
+      const wrap = document.getElementById('mobYtPlayerWrap');
+      const ifr = document.getElementById('mobYtIframe');
+      const t = document.getElementById('mobYtNowTitle');
+      if (t) t.textContent = '▶ ' + (title || 'Ders Videosu');
+      if (ifr) ifr.src = embedUrl + (embedUrl.includes('?') ? '&autoplay=1' : '?autoplay=1');
+      if (wrap) wrap.style.display = 'block';
+    }
+
+    async function loadMobileYoutubeVideos() {
+      const box = document.getElementById('mobYtListBody');
+      if (!box) return;
+      const phone = (typeof studentPhone !== 'undefined' && studentPhone) || localStorage.getItem('ern_student_phone') || '';
+      try {
+        const res = await fetchWithTimeout(getApiUrl('/api/youtube-videos?phone=' + encodeURIComponent(phone)), 5000);
+        const data = await res.json();
+        if (!data.authorized) {
+          box.innerHTML = '<div style="text-align:center; padding:28px 16px; border:1px solid rgba(245,185,66,0.35); border-radius:14px; background:rgba(245,185,66,0.06);"><div style="font-size:1.5rem; margin-bottom:6px;">🔒</div><div style="color:#fde047; font-weight:800; font-size:0.9rem;">Kayıtlı & Onaylı Öğrencilere Özel</div><div style="color:#94a3b8; font-size:0.78rem; margin-top:4px;">Ders videolarını izlemek için kayıtlı ve onaylı öğrenci olmanız gerekir.</div></div>';
+          return;
+        }
+        const list = data.videos || [];
+        if (list.length === 0) {
+          box.innerHTML = '<div style="text-align:center; padding:28px 16px; color:#94a3b8; font-size:0.84rem;">Henüz yayınlanmış YouTube ders videosu yok. Özkan Hoca ekledikçe burada anında görünecektir.</div>';
+          return;
+        }
+        box.innerHTML = list.map(v => `
+          <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(148,163,184,0.22); border-radius:14px; overflow:hidden;">
+            <div style="position:relative; aspect-ratio:16/9; background:#000;" onclick="playMobileYoutubeVideo('${v.embed_url}', '${String(v.title || '').replace(/'/g, '')}')">
+              <img src="${v.thumbnail}" alt="thumb" style="width:100%; height:100%; object-fit:cover; display:block;" />
+              <div style="position:absolute; inset:0; background:rgba(0,0,0,0.25); display:flex; align-items:center; justify-content:center;">
+                <span style="width:46px; height:46px; border-radius:50%; background:rgba(239,68,68,0.92); color:#fff; display:flex; align-items:center; justify-content:center; font-size:1.1rem; box-shadow:0 4px 14px rgba(0,0,0,0.5);">▶</span>
+              </div>
+            </div>
+            <div style="padding:10px 12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <span style="font-size:0.65rem; font-weight:800; color:#34d399; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.35); padding:1px 7px; border-radius:999px;">${v.category || 'Ders'}</span>
+                <span style="font-size:0.66rem; color:#94a3b8;">${v.created_at || ''}</span>
+              </div>
+              <div style="font-size:0.86rem; font-weight:800; color:#fde047; margin-bottom:6px;">${v.title}</div>
+              <button type="button" onclick="playMobileYoutubeVideo('${v.embed_url}', '${String(v.title || '').replace(/'/g, '')}')" style="width:100%; padding:8px; border-radius:8px; border:none; background:linear-gradient(135deg,#f5b942,#d4af37); color:#000; font-weight:900; font-size:0.8rem;">▶ Videoyu İzle / Başlat</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        box.innerHTML = '<div style="color:#f87171; text-align:center; padding:20px;">Videolar yüklenemedi.</div>';
+      }
+    }
+
+    window.addEventListener('beforeunload', stopMobileStudentCamera);
+  </script>
+</body>
 </html>
