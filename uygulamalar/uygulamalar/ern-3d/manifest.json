@@ -1,0 +1,19 @@
+{
+  "name": "ERN Tasarım 3D STL & Gram",
+  "short_name": "ERN 3D",
+  "description": "ERN Tasarım Kuyumcu 3D STL Görüntüleyici, Altın/Gümüş/Mum Gram Hesaplayıcı ve Render",
+  "start_url": "/uygulamalar/ern-3d/",
+  "scope": "/uygulamalar/ern-3d/",
+  "display": "standalone",
+  "background_color": "#10131a",
+  "theme_color": "#10131a",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/uygulamalar/ern-3d/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
