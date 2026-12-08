@@ -27,6 +27,22 @@
       "destination": "/uygulamalar/ern-3d/index.html"
     },
     {
+      "source": "/uygulamalar/dijital-saglik",
+      "destination": "/uygulamalar/dijital-saglik/index.html"
+    },
+    {
+      "source": "/uygulamalar/dijital-saglik/",
+      "destination": "/uygulamalar/dijital-saglik/index.html"
+    },
+    {
+      "source": "/saglik",
+      "destination": "/saglik.html"
+    },
+    {
+      "source": "/saglik/",
+      "destination": "/saglik.html"
+    },
+    {
       "source": "/dijital-kitap",
       "destination": "/kitap/matrixgold.html"
     },
