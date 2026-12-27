@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <title>Uygulamalar - ERN Tasarım Stüdyo</title>
-    <meta name="description" content="ERN Tasarım tarafından geliştirilen kuyumculuk, 3D STL ve atölye uygulamaları. iPhone (iOS) ve tarayıcı üzerinden anında kurup kullanın.">
+    <meta name="description" content="ERN Tasarım tarafından geliştirilen Android APK, iPhone (iOS) ve Windows PC uygulamaları indirme merkezi.">
     <meta name="theme-color" content="#0a0d14">
 
     <script>
@@ -54,7 +54,7 @@
 
         .apps-hero p {
             color: #94a3b8;
-            max-width: 640px;
+            max-width: 660px;
             margin: 0 auto;
             font-size: 1rem;
             line-height: 1.65;
@@ -106,6 +106,10 @@
             box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
             flex-shrink: 0;
             background: #10131a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
         }
 
         .app-title {
@@ -147,6 +151,18 @@
             color: #fde047;
         }
 
+        .app-badge.android {
+            background: rgba(16, 185, 129, 0.16);
+            border-color: rgba(52, 211, 153, 0.42);
+            color: #6ee7b7;
+        }
+
+        .app-badge.win {
+            background: rgba(59, 130, 246, 0.16);
+            border-color: rgba(96, 165, 250, 0.42);
+            color: #93c5fd;
+        }
+
         .app-desc {
             color: #94a3b8;
             font-size: 0.93rem;
@@ -180,6 +196,48 @@
             transform: translateY(-1px);
         }
 
+        .app-btn-android {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.55rem;
+            padding: 0.85rem 1.2rem;
+            border-radius: 13px;
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            border: 1px solid #34d399;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 0.95rem;
+            text-decoration: none;
+            transition: transform 0.15s ease, filter 0.15s ease;
+        }
+
+        .app-btn-android:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+
+        .app-btn-win {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.74rem 1rem;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+            border: 1px solid #60a5fa;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 0.86rem;
+            text-decoration: none;
+            transition: transform 0.15s ease, filter 0.15s ease;
+        }
+
+        .app-btn-win:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+
         .app-btn-secondary {
             display: flex;
             align-items: center;
@@ -203,7 +261,7 @@
         }
 
         .ios-guide-box {
-            margin-top: 3rem;
+            margin-top: 2.2rem;
             background: linear-gradient(135deg, rgba(18, 24, 38, 0.92) 0%, rgba(12, 16, 26, 0.96) 100%);
             border: 1px solid rgba(212, 175, 55, 0.3);
             border-radius: 22px;
@@ -211,7 +269,7 @@
         }
 
         .ios-guide-box h2 {
-            font-size: 1.35rem;
+            font-size: 1.3rem;
             font-weight: 800;
             color: #fde047;
             margin: 0 0 0.5rem;
@@ -223,7 +281,7 @@
         .ios-guide-box > p {
             color: #94a3b8;
             font-size: 0.92rem;
-            margin-bottom: 1.5rem;
+            margin-bottom: 1.4rem;
         }
 
         .ios-steps {
@@ -311,12 +369,12 @@
     <!-- Hero -->
     <section class="apps-hero">
         <div class="apps-hero-tag">
-            <i class="fa-brands fa-apple"></i> iOS & Web Uygulama Merkezi
+            <i class="fa-solid fa-mobile-screen-button"></i> Android APK, iOS &amp; PC Uygulama Merkezi
         </div>
         <h1>ERN Tasarım Uygulamaları</h1>
         <p>
-            Kuyumcu atölyeleri ve tasarımcılar için geliştirdiğimiz özel araçlar.
-            iPhone'unuzda Safari üzerinden açıp tek dokunuşla ana ekranınıza uygulama olarak kurabilirsiniz.
+            ERN Tasarım tarafından geliştirilen tüm Android (.apk), iPhone (iOS) ve Windows PC uygulamalarını
+            tek merkezden ücretsiz ve güvenle indirip kurabilirsiniz.
         </p>
     </section>
 
@@ -324,14 +382,90 @@
     <main class="apps-section">
         <div class="apps-grid">
 
-            <!-- UYGULAMA 1: ERN Tasarım 3D -->
+            <!-- UYGULAMA 1: NAMAZ HATIRLATICI PRO -->
+            <article class="app-card" style="border-color: rgba(52, 211, 153, 0.45);">
+                <div>
+                    <div class="app-card-head">
+                        <div class="app-icon" style="background: rgba(16, 185, 129, 0.16); border-color: #10b981;">🕌</div>
+                        <div>
+                            <h2 class="app-title">Namaz Hatırlatıcı Pro</h2>
+                            <div class="app-subtitle" style="color: #34d399;">v2.2.2 • Ezan, Widget &amp; Sesli Kütüphane</div>
+                        </div>
+                    </div>
+
+                    <div class="app-badges">
+                        <span class="app-badge android"><i class="fa-brands fa-android"></i> Android APK</span>
+                        <span class="app-badge win"><i class="fa-brands fa-windows"></i> Windows PC</span>
+                        <span class="app-badge"><i class="fa-solid fa-book-quran"></i> 4 PDF + Sesli</span>
+                    </div>
+
+                    <p class="app-desc">
+                        81 il Diyanet vakitleri, GPS konum, 22 sesli arka plan ezan &amp; erken uyarı alarmları, ana ekran widget'ı,
+                        canlı Kıble pusulası ve 3D sayfa çevirmeli 4 çevrimdışı İslam kitabı (okuma kayıt &amp; sesli okuma) hepsi bir arada.
+                    </p>
+                </div>
+
+                <div class="app-actions">
+                    <a href="/indir/namaz-apk" onclick="trackAppDownload('namaz_apk','Android')" class="app-btn-android">
+                        <i class="fa-brands fa-android"></i>
+                        <span>Android APK İndir (v2.2.2)</span>
+                    </a>
+                    <a href="/indir/namaz-pc" onclick="trackAppDownload('namaz_pc','Windows')" class="app-btn-win">
+                        <i class="fa-brands fa-windows"></i>
+                        <span>Windows PC Kurulum İndir (.exe)</span>
+                    </a>
+                </div>
+            </article>
+
+            <!-- UYGULAMA 2: ERN AKADEMİ ÖĞRENCİ -->
+            <article class="app-card">
+                <div>
+                    <div class="app-card-head">
+                        <div class="app-icon" style="background: rgba(212, 175, 55, 0.15); border-color: #d4af37; color: #fde047;">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                        </div>
+                        <div>
+                            <h2 class="app-title">ERN Akademi Öğrenci</h2>
+                            <div class="app-subtitle">Canlı CAD Dersleri &amp; Dijital Kitap</div>
+                        </div>
+                    </div>
+
+                    <div class="app-badges">
+                        <span class="app-badge android"><i class="fa-brands fa-android"></i> Android APK</span>
+                        <span class="app-badge ios"><i class="fa-brands fa-apple"></i> iOS Profil</span>
+                        <span class="app-badge win"><i class="fa-brands fa-windows"></i> PC Atölye</span>
+                    </div>
+
+                    <p class="app-desc">
+                        MatrixGold &amp; Rhino canlı kuyumcu CAD derslerine katılın, 26 bölümlük dijital kitabı ve sesli ders
+                        bildirimlerini telefonunuzdan veya bilgisayarınızdan kesintisiz takip edin.
+                    </p>
+                </div>
+
+                <div class="app-actions">
+                    <a href="/indir/ogrenci-apk" onclick="trackAppDownload('ogrenci_apk','Android')" class="app-btn-android">
+                        <i class="fa-brands fa-android"></i>
+                        <span>Android APK İndir (.apk)</span>
+                    </a>
+                    <a href="/indir/ios" class="app-btn-primary">
+                        <i class="fa-brands fa-apple"></i>
+                        <span>iPhone / iPad Kur (.mobileconfig)</span>
+                    </a>
+                    <a href="/indir/ogrenci-atolyesi" class="app-btn-secondary">
+                        <i class="fa-brands fa-windows"></i>
+                        <span>PC Öğrenci Atölyesi İndir (.zip)</span>
+                    </a>
+                </div>
+            </article>
+
+            <!-- UYGULAMA 3: ERN Tasarım 3D -->
             <article class="app-card">
                 <div>
                     <div class="app-card-head">
                         <img src="./ern-3d/logo.png" alt="ERN Tasarım 3D" class="app-icon">
                         <div>
                             <h2 class="app-title">ERN Tasarım 3D</h2>
-                            <div class="app-subtitle">Kuyumcu STL Görüntüleyici & Gram</div>
+                            <div class="app-subtitle">Kuyumcu STL Görüntüleyici &amp; Gram</div>
                         </div>
                     </div>
 
@@ -359,7 +493,7 @@
                 </div>
             </article>
 
-            <!-- UYGULAMA 2: Dijital Sağlık Asistanı -->
+            <!-- UYGULAMA 4: Dijital Sağlık Asistanı -->
             <article class="app-card">
                 <div>
                     <div class="app-card-head">
@@ -395,37 +529,30 @@
                 </div>
             </article>
 
-            <!--
-            ============================================================
-            YENİ UYGULAMA EKLEMEK İÇİN:
-            1) Yeni uygulamanızın klasörünü /uygulamalar/yeni-uygulama/ içine koyun.
-            2) Aşağıdaki kart şablonunu kopyalayıp yorum satırından çıkarın.
-            ============================================================
-            <article class="app-card">
-                <div>
-                    <div class="app-card-head">
-                        <img src="./yeni-uygulama/logo.png" alt="Uygulama Adı" class="app-icon">
-                        <div>
-                            <h2 class="app-title">Uygulama Adı</h2>
-                            <div class="app-subtitle">Kısa Alt Başlık</div>
-                        </div>
-                    </div>
-                    <div class="app-badges">
-                        <span class="app-badge ios"><i class="fa-brands fa-apple"></i> iPhone / iPad</span>
-                        <span class="app-badge"><i class="fa-solid fa-bolt"></i> Hızlı Araç</span>
-                    </div>
-                    <p class="app-desc">Uygulamanın kısa açıklaması buraya gelecek.</p>
-                </div>
-                <div class="app-actions">
-                    <a href="./yeni-uygulama/" class="app-btn-primary">
-                        <i class="fa-solid fa-rocket"></i>
-                        <span>Uygulamayı Aç</span>
-                    </a>
-                </div>
-            </article>
-            -->
-
         </div>
+
+        <!-- Android APK Kurulum Rehberi -->
+        <section id="android-kurulum" class="ios-guide-box" style="border-color: rgba(52, 211, 153, 0.35);">
+            <h2 style="color: #34d399;"><i class="fa-brands fa-android"></i> Android APK Nasıl Kurulur? (3 Adım)</h2>
+            <p>Play Store gerekmeden, doğrudan indirip telefonunuza kurabilirsiniz:</p>
+            <div class="ios-steps">
+                <div class="ios-step">
+                    <div class="ios-step-num" style="background: rgba(16,185,129,0.18); border-color: #34d399; color: #6ee7b7;">1</div>
+                    <h3>APK'yı İndirin</h3>
+                    <p>Yukarıdaki <strong>"Android APK İndir"</strong> butonuna dokunun ve dosyanın tamamen inmesini bekleyin.</p>
+                </div>
+                <div class="ios-step">
+                    <div class="ios-step-num" style="background: rgba(16,185,129,0.18); border-color: #34d399; color: #6ee7b7;">2</div>
+                    <h3>Dosyalarım'dan Açın</h3>
+                    <p>Telefonunuzun <strong>Dosyalarım → İndirilenler</strong> klasörüne girip indirdiğiniz <code>.apk</code> dosyasına dokunun.</p>
+                </div>
+                <div class="ios-step">
+                    <div class="ios-step-num" style="background: rgba(16,185,129,0.18); border-color: #34d399; color: #6ee7b7;">3</div>
+                    <h3>İzin Verip Yükleyin</h3>
+                    <p><strong>Bilinmeyen uygulamalara izin ver</strong> seçeneğini açıp <strong>Yükle</strong> deyin (Play Protect çıkarsa <em>Diğer ayrıntılar → Yine de yükle</em>).</p>
+                </div>
+            </div>
+        </section>
 
         <!-- iPhone Kurulum Rehberi -->
         <section id="ios-kurulum" class="ios-guide-box">
@@ -450,6 +577,31 @@
             </div>
         </section>
     </main>
+
+    <footer style="text-align: center; padding: 2rem 1rem; border-top: 1px solid rgba(255,255,255,0.08); color: #64748b; font-size: 0.85rem;">
+        © 2026 ERN Tasarım Stüdyo — Tüm Hakları Saklıdır.
+    </footer>
+
+    <script>
+        let _ernTelemetryUrl = "https://script.google.com/macros/s/AKfycbwMyTOLGg-IVgydNXwcAU2yXYqihb-KYp1br1QXx1I0ukxSXhKyzQs3MkE-GNpw712uNg/exec";
+        fetch('/data/reklamlar.json')
+            .then(r => r.ok ? r.json() : null)
+            .then(d => { if (d && d.telemetri_api_url) _ernTelemetryUrl = d.telemetri_api_url; })
+            .catch(() => {});
+
+        function trackAppDownload(target, platform) {
+            if (!_ernTelemetryUrl || !_ernTelemetryUrl.startsWith('http')) return;
+            try {
+                fetch(_ernTelemetryUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    keepalive: true,
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'download', target: target, platform: platform })
+                });
+            } catch (e) {}
+        }
+    </script>
 
 </body>
 </html>
