@@ -2,39 +2,42 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
-    <title>Uygulamalar (APK & PC) - ERN Tasarım</title>
-    <meta name="description" content="ERN Tasarım resmi Android APK ve Windows PC uygulamaları indirme merkezi. Namaz Hatırlatıcı Pro ve ERN Akademi uygulamalarını ücretsiz indirin.">
+    <title>Uygulamalar - ERN Tasarım Stüdyo</title>
+    <meta name="description" content="ERN Tasarım tarafından geliştirilen Android APK, iPhone (iOS) ve Windows PC uygulamaları indirme merkezi.">
+    <meta name="theme-color" content="#0a0d14">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="/style.css">
+
     <style>
         .apps-hero {
-            padding: 7.5rem 1.5rem 2.5rem 1.5rem;
+            padding: 8.5rem 1.5rem 3rem;
             text-align: center;
-            background: radial-gradient(circle at top center, rgba(212, 175, 55, 0.14), transparent 65%);
+            background: radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.14) 0%, rgba(10, 13, 20, 0) 65%);
         }
-        .apps-badge {
+        .apps-hero-tag {
             display: inline-flex;
             align-items: center;
-            gap: 8px;
-            padding: 6px 16px;
+            gap: 0.5rem;
+            padding: 0.4rem 1rem;
             border-radius: 999px;
-            background: rgba(16, 185, 129, 0.14);
-            border: 1px solid rgba(52, 211, 153, 0.45);
-            color: #6ee7b7;
+            background: rgba(212, 175, 55, 0.12);
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            color: #f3d27a;
             font-size: 0.8rem;
             font-weight: 700;
-            letter-spacing: 1px;
+            letter-spacing: 1.4px;
             text-transform: uppercase;
-            margin-bottom: 1rem;
+            margin-bottom: 1.1rem;
         }
         .apps-hero h1 {
-            font-size: clamp(2rem, 4.5vw, 3rem);
+            font-size: clamp(2rem, 5vw, 3rem);
             font-weight: 800;
-            margin: 0 0 0.8rem 0;
-            background: linear-gradient(135deg, #ffffff 0%, #d4af37 100%);
+            line-height: 1.15;
+            margin-bottom: 1rem;
+            background: linear-gradient(135deg, #ffffff 0%, #f3d27a 60%, #d4af37 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
@@ -45,149 +48,226 @@
             font-size: 1rem;
             line-height: 1.65;
         }
+        .apps-section {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 1rem 1.5rem 4rem;
+        }
         .apps-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
-            gap: 2rem;
-            margin-top: 2.5rem;
-            margin-bottom: 3.5rem;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1.75rem;
         }
         .app-card {
-            background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(7, 10, 18, 0.98) 100%);
-            border: 1px solid rgba(212, 175, 55, 0.3);
+            background: linear-gradient(180deg, rgba(18, 24, 38, 0.92) 0%, rgba(9, 12, 20, 0.98) 100%);
+            border: 1px solid rgba(212, 175, 55, 0.28);
             border-radius: 22px;
-            padding: 2rem;
+            padding: 1.75rem;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            gap: 1.4rem;
             box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-            transition: transform 0.25s ease, border-color 0.25s ease;
+            transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
         }
         .app-card:hover {
             transform: translateY(-4px);
-            border-color: rgba(212, 175, 55, 0.65);
+            border-color: rgba(212, 175, 55, 0.6);
+            box-shadow: 0 24px 50px rgba(0, 0, 0, 0.6);
         }
         .app-card-head {
             display: flex;
             align-items: center;
             gap: 1rem;
-            margin-bottom: 1.2rem;
         }
-        .app-icon-box {
-            width: 64px;
-            height: 64px;
+        .app-icon {
+            width: 68px;
+            height: 68px;
             border-radius: 18px;
+            object-fit: cover;
+            border: 1px solid rgba(212, 175, 55, 0.45);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+            flex-shrink: 0;
+            background: #10131a;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.9rem;
-            flex-shrink: 0;
-        }
-        .app-version {
-            display: inline-block;
-            font-size: 0.72rem;
-            font-weight: 800;
-            padding: 3px 10px;
-            border-radius: 999px;
-            background: rgba(56, 189, 248, 0.15);
-            color: #38bdf8;
-            border: 1px solid rgba(56, 189, 248, 0.35);
-            margin-bottom: 4px;
+            font-size: 2rem;
         }
         .app-title {
-            font-size: 1.45rem;
+            font-size: 1.3rem;
             font-weight: 800;
             color: #ffffff;
-            margin: 0;
+            margin: 0 0 0.25rem;
+        }
+        .app-subtitle {
+            font-size: 0.84rem;
+            color: #d4af37;
+            font-weight: 600;
+        }
+        .app-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            margin-top: 0.9rem;
+        }
+        .app-badge {
+            font-size: 0.74rem;
+            font-weight: 700;
+            padding: 0.28rem 0.65rem;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #e2e8f0;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+        .app-badge.ios {
+            background: rgba(212, 175, 55, 0.14);
+            border-color: rgba(212, 175, 55, 0.38);
+            color: #fde047;
+        }
+        .app-badge.android {
+            background: rgba(16, 185, 129, 0.16);
+            border-color: rgba(52, 211, 153, 0.42);
+            color: #6ee7b7;
+        }
+        .app-badge.win {
+            background: rgba(59, 130, 246, 0.16);
+            border-color: rgba(96, 165, 250, 0.42);
+            color: #93c5fd;
         }
         .app-desc {
             color: #94a3b8;
-            font-size: 0.92rem;
+            font-size: 0.93rem;
             line-height: 1.6;
-            margin-bottom: 1.2rem;
+            margin-top: 0.85rem;
         }
-        .feature-list {
-            list-style: none;
-            padding: 0;
-            margin: 0 0 1.5rem 0;
-            display: grid;
-            gap: 0.55rem;
-        }
-        .feature-list li {
-            color: #e2e8f0;
-            font-size: 0.88rem;
-            display: flex;
-            align-items: flex-start;
-            gap: 8px;
-        }
-        .feature-list li i {
-            color: #34d399;
-            margin-top: 3px;
-            flex-shrink: 0;
-        }
-        .dl-stack {
+        .app-actions {
             display: flex;
             flex-direction: column;
-            gap: 0.75rem;
+            gap: 0.65rem;
         }
-        .dl-btn {
+        .app-btn-primary {
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 10px;
-            padding: 13px 18px;
-            border-radius: 14px;
+            gap: 0.55rem;
+            padding: 0.85rem 1.2rem;
+            border-radius: 13px;
+            background: linear-gradient(135deg, #f59e0b 0%, #fde047 50%, #d97706 100%);
+            color: #111827;
             font-weight: 800;
             font-size: 0.95rem;
             text-decoration: none;
-            color: #ffffff;
-            transition: transform 0.2s ease, filter 0.2s ease;
+            transition: transform 0.15s ease, filter 0.15s ease;
         }
-        .dl-btn:hover {
-            transform: translateY(-1px);
-            filter: brightness(1.08);
-        }
-        .dl-apk {
-            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
-            border: 1px solid #34d399;
-            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.3);
-        }
-        .dl-pc {
-            background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
-            border: 1px solid #60a5fa;
-            box-shadow: 0 6px 20px rgba(37, 99, 235, 0.28);
-        }
-        .dl-ios {
-            background: linear-gradient(135deg, #334155 0%, #1e293b 100%);
-            border: 1px solid #64748b;
-        }
-        .dl-meta {
-            text-align: center;
-            color: #64748b;
-            font-size: 0.78rem;
-            margin-top: 0.3rem;
-        }
-        .install-guide {
-            background: rgba(15, 23, 42, 0.85);
-            border: 1px solid rgba(56, 189, 248, 0.3);
-            border-radius: 18px;
-            padding: 1.6rem 1.8rem;
-            margin-bottom: 4rem;
-        }
-        .install-guide h3 {
-            color: #38bdf8;
-            font-size: 1.15rem;
-            margin: 0 0 0.8rem 0;
+        .app-btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+        .app-btn-android {
             display: flex;
             align-items: center;
-            gap: 8px;
+            justify-content: center;
+            gap: 0.55rem;
+            padding: 0.85rem 1.2rem;
+            border-radius: 13px;
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            border: 1px solid #34d399;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 0.95rem;
+            text-decoration: none;
+            transition: transform 0.15s ease, filter 0.15s ease;
         }
-        .install-guide ol {
-            color: #cbd5e1;
-            font-size: 0.9rem;
-            line-height: 1.75;
-            padding-left: 1.3rem;
-            margin: 0;
+        .app-btn-android:hover { filter: brightness(1.08); transform: translateY(-1px); }
+        .app-btn-win {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.74rem 1rem;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+            border: 1px solid #60a5fa;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 0.86rem;
+            text-decoration: none;
+            transition: transform 0.15s ease, filter 0.15s ease;
+        }
+        .app-btn-win:hover { filter: brightness(1.08); transform: translateY(-1px); }
+        .app-btn-secondary {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.72rem 1rem;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #e2e8f0;
+            font-weight: 700;
+            font-size: 0.85rem;
+            text-decoration: none;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+        .app-btn-secondary:hover {
+            background: rgba(212, 175, 55, 0.14);
+            border-color: rgba(212, 175, 55, 0.45);
+            color: #fde047;
+        }
+        .ios-guide-box {
+            margin-top: 2.2rem;
+            background: linear-gradient(135deg, rgba(18, 24, 38, 0.92) 0%, rgba(12, 16, 26, 0.96) 100%);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            border-radius: 22px;
+            padding: 2rem;
+        }
+        .ios-guide-box h2 {
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: #fde047;
+            margin: 0 0 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+        .ios-guide-box > p {
+            color: #94a3b8;
+            font-size: 0.92rem;
+            margin-bottom: 1.4rem;
+        }
+        .ios-steps {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1rem;
+        }
+        .ios-step {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 15px;
+            padding: 1.15rem;
+        }
+        .ios-step-num {
+            width: 30px;
+            height: 30px;
+            border-radius: 10px;
+            background: rgba(212, 175, 55, 0.18);
+            border: 1px solid rgba(212, 175, 55, 0.45);
+            color: #fde047;
+            font-weight: 800;
+            font-size: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 0.7rem;
+        }
+        .ios-step h3 { font-size: 0.98rem; font-weight: 700; color: #ffffff; margin: 0 0 0.35rem; }
+        .ios-step p { font-size: 0.86rem; color: #94a3b8; line-height: 1.55; margin: 0; }
+        @media (max-width: 768px) {
+            .apps-hero { padding-top: 6.5rem; }
+            .apps-grid { grid-template-columns: 1fr; }
+            .ios-guide-box { padding: 1.4rem; }
         }
     </style>
 </head>
@@ -195,129 +275,221 @@
 
     <header>
         <div class="nav-container">
-            <a href="index.html" class="logo">
+            <a href="/index.html" class="logo">
                 ERN TASARIM <span>Stüdyo</span>
             </a>
             <nav class="nav-links">
-                <a href="index.html" class="nav-link">Ana Sayfa</a>
-                <a href="akademi.html" class="nav-link" style="color: #d4af37;"><i class="fa-solid fa-graduation-cap"></i> Akademi</a>
-                <a href="portfoy.html" class="nav-link"><i class="fa-solid fa-film"></i> Yaptıklarımız</a>
-                <a href="3d_vitrin.html" class="nav-link" style="color: #d4af37;"><i class="fa-solid fa-cube"></i> 3D Vitrin</a>
-                <a href="magaza.html" class="nav-link"><i class="fa-solid fa-cart-shopping"></i> STL Mağazası</a>
-                <a href="siparis.html" class="nav-link"><i class="fa-solid fa-pen-nib"></i> Özel Sipariş</a>
-                <a href="iletisim.html" class="nav-link"><i class="fa-solid fa-phone"></i> İletişim</a>
-                <a href="/kitap" class="nav-link"><i class="fa-solid fa-book-open"></i> Kitap Köşesi</a>
+                <a href="/index.html" class="nav-link">Ana Sayfa</a>
+                <a href="/akademi.html" class="nav-link" style="color: #d4af37;"><i class="fa-solid fa-graduation-cap"></i> Akademi</a>
+                <a href="/portfoy.html" class="nav-link"><i class="fa-solid fa-film"></i> Yaptıklarımız</a>
+                <a href="/3d_vitrin.html" class="nav-link" style="color: #d4af37;"><i class="fa-solid fa-cube"></i> 3D Vitrin</a>
+                <a href="/magaza.html" class="nav-link"><i class="fa-solid fa-cart-shopping"></i> STL Mağazası</a>
+                <a href="/uygulamalar" class="nav-link active" style="color: #fde047;"><i class="fa-solid fa-mobile-screen-button"></i> Uygulamalar</a>
+                <a href="/siparis.html" class="nav-link"><i class="fa-solid fa-pen-nib"></i> Özel Sipariş</a>
+                <a href="/iletisim.html" class="nav-link"><i class="fa-solid fa-phone"></i> İletişim</a>
             </nav>
             <div class="header-actions">
-                <a href="siparis.html" class="btn-gold">
-                    <i class="fa-solid fa-pen-nib"></i>
-                    <span>Çizim Talep Et</span>
+                <a href="/index.html" class="btn-gold">
+                    <i class="fa-solid fa-house"></i>
+                    <span>Ana Sayfa</span>
                 </a>
             </div>
         </div>
     </header>
 
     <section class="apps-hero">
-        <div class="apps-badge">
-            <i class="fa-brands fa-android"></i>
-            <span>ERN Tasarım Uygulama Merkezi</span>
+        <div class="apps-hero-tag">
+            <i class="fa-solid fa-mobile-screen-button"></i> Android APK, iOS &amp; PC Uygulama Merkezi
         </div>
-        <h1>Android APK &amp; PC Uygulamalarımız</h1>
+        <h1>ERN Tasarım Uygulamaları</h1>
         <p>
-            ERN Tasarım tarafından geliştirilen tüm mobil (.apk) ve masaüstü (.exe) yazılımlarını tek sayfadan güvenle indirebilirsiniz.
+            ERN Tasarım tarafından geliştirilen tüm Android (.apk), iPhone (iOS) ve Windows PC uygulamalarını
+            tek merkezden ücretsiz ve güvenle indirip kurabilirsiniz.
         </p>
     </section>
 
-    <main class="container">
+    <main class="apps-section">
         <div class="apps-grid">
 
             <!-- 1. NAMAZ HATIRLATICI PRO -->
-            <article class="app-card">
+            <article class="app-card" style="border-color: rgba(52, 211, 153, 0.45);">
                 <div>
                     <div class="app-card-head">
-                        <div class="app-icon-box" style="background: rgba(16, 185, 129, 0.14); border: 1.5px solid #10b981; color: #34d399;">
-                            🕌
-                        </div>
+                        <div class="app-icon" style="background: rgba(16, 185, 129, 0.16); border-color: #10b981;">🕌</div>
                         <div>
-                            <span class="app-version">v2.1.0 • ÜCRETSİZ</span>
                             <h2 class="app-title">Namaz Hatırlatıcı Pro</h2>
+                            <div class="app-subtitle" style="color: #34d399;">v2.2.2 • Ezan, Widget &amp; Sesli Kütüphane</div>
                         </div>
                     </div>
+                    <div class="app-badges">
+                        <span class="app-badge android"><i class="fa-brands fa-android"></i> Android APK</span>
+                        <span class="app-badge win"><i class="fa-brands fa-windows"></i> Windows PC</span>
+                        <span class="app-badge"><i class="fa-solid fa-book-quran"></i> 4 PDF + Sesli</span>
+                    </div>
                     <p class="app-desc">
-                        Diyanet uyumlu 81 il namaz vakitleri, arka plan ezan ve erken uyarı alarmları, ana ekran widget'ı, Kıble pusulası ve çevrimdışı sesli İslam kütüphanesi bir arada.
+                        81 il Diyanet vakitleri, GPS konum, 22 sesli arka plan ezan &amp; erken uyarı alarmları, ana ekran widget'ı,
+                        canlı Kıble pusulası ve 3D sayfa çevirmeli 4 çevrimdışı İslam kitabı (okuma kayıt &amp; sesli okuma) hepsi bir arada.
                     </p>
-                    <ul class="feature-list">
-                        <li><i class="fa-solid fa-check-circle"></i> <span>81 İl + GPS otomatik konum, Hicri takvim &amp; Keraat vakti uyarısı</span></li>
-                        <li><i class="fa-solid fa-check-circle"></i> <span>22 dahili ezan/uyarı sesi ile arka plan vakit ve erken uyarı alarmları</span></li>
-                        <li><i class="fa-solid fa-check-circle"></i> <span>Ana Ekran Widget'ı + Canlı sensörlü Kıble Pusulası</span></li>
-                        <li><i class="fa-solid fa-check-circle"></i> <span>4 Çevrimdışı PDF Kitap (Kur'an, Meal, Namaz Hocası, Sahih-i Buhari) — 3D sayfa çevirme, okuma kayıt &amp; sesli okuma</span></li>
-                        <li><i class="fa-solid fa-check-circle"></i> <span>PC ↔ Telefon Wi-Fi QR ile kurulum dosyası paylaşımı</span></li>
-                    </ul>
                 </div>
-
-                <div class="dl-stack">
-                    <a href="/indir/namaz-apk" onclick="trackAppDownload('namaz_apk','Android')" class="dl-btn dl-apk">
-                        <i class="fa-brands fa-android" style="font-size: 1.25rem;"></i>
+                <div class="app-actions">
+                    <a href="/indir/namaz-apk" onclick="trackAppDownload('namaz_apk','Android')" class="app-btn-android">
+                        <i class="fa-brands fa-android"></i>
                         <span>Android APK İndir (v2.2.2)</span>
                     </a>
-                    <a href="/indir/namaz-pc" onclick="trackAppDownload('namaz_pc','Windows')" class="dl-btn dl-pc">
-                        <i class="fa-brands fa-windows" style="font-size: 1.15rem;"></i>
+                    <a href="/indir/namaz-pc" onclick="trackAppDownload('namaz_pc','Windows')" class="app-btn-win">
+                        <i class="fa-brands fa-windows"></i>
                         <span>Windows PC Kurulum İndir (.exe)</span>
                     </a>
-                    <div class="dl-meta">Android 7.0+ (104 MB, Tam Çevrimdışı) • Windows 10/11 (64-bit)</div>
                 </div>
             </article>
 
-            <!-- 2. ERN TASARIM AKADEMİ ÖĞRENCİ UYGULAMASI -->
+            <!-- 2. ERN AKADEMİ ÖĞRENCİ -->
             <article class="app-card">
                 <div>
                     <div class="app-card-head">
-                        <div class="app-icon-box" style="background: rgba(212, 175, 55, 0.14); border: 1.5px solid #d4af37; color: #d4af37;">
+                        <div class="app-icon" style="background: rgba(212, 175, 55, 0.15); border-color: #d4af37; color: #fde047;">
                             <i class="fa-solid fa-graduation-cap"></i>
                         </div>
                         <div>
-                            <span class="app-version" style="background: rgba(212,175,55,0.16); color: #fde047; border-color: rgba(212,175,55,0.4);">AKADEMİ • RESMİ</span>
                             <h2 class="app-title">ERN Akademi Öğrenci</h2>
+                            <div class="app-subtitle">Canlı CAD Dersleri &amp; Dijital Kitap</div>
                         </div>
                     </div>
+                    <div class="app-badges">
+                        <span class="app-badge android"><i class="fa-brands fa-android"></i> Android APK</span>
+                        <span class="app-badge ios"><i class="fa-brands fa-apple"></i> iOS Profil</span>
+                        <span class="app-badge win"><i class="fa-brands fa-windows"></i> PC Atölye</span>
+                    </div>
                     <p class="app-desc">
-                        Kuyumcu CAD Tasarım &amp; MatrixGold canlı eğitim platformunun resmi öğrenci uygulaması. Canlı derslere katılın, 26 bölümlük dijital kitabı ve ders bildirimlerini cebinizden takip edin.
+                        MatrixGold &amp; Rhino canlı kuyumcu CAD derslerine katılın, 26 bölümlük dijital kitabı ve sesli ders
+                        bildirimlerini telefonunuzdan veya bilgisayarınızdan kesintisiz takip edin.
                     </p>
-                    <ul class="feature-list">
-                        <li><i class="fa-solid fa-check-circle"></i> <span>Canlı MatrixGold &amp; Rhino ders ekranı ve anlık sohbet</span></li>
-                        <li><i class="fa-solid fa-check-circle"></i> <span>26 Bölümlük interaktif dijital tasarım kitabı</span></li>
-                        <li><i class="fa-solid fa-check-circle"></i> <span>Sesli ders başlangıç bildirimleri ve ödev takibi</span></li>
-                        <li><i class="fa-solid fa-check-circle"></i> <span>Android APK, iOS kurulum profili ve Windows PC desteği</span></li>
-                    </ul>
                 </div>
-
-                <div class="dl-stack">
-                    <a href="/indir/ogrenci-apk" class="dl-btn dl-apk">
-                        <i class="fa-brands fa-android" style="font-size: 1.25rem;"></i>
+                <div class="app-actions">
+                    <a href="/indir/ogrenci-apk" onclick="trackAppDownload('ogrenci_apk','Android')" class="app-btn-android">
+                        <i class="fa-brands fa-android"></i>
                         <span>Android APK İndir (.apk)</span>
                     </a>
-                    <a href="/indir/ios" class="dl-btn dl-ios">
-                        <i class="fa-brands fa-apple" style="font-size: 1.25rem;"></i>
-                        <span>iPhone / iPad Kurulum Profili</span>
+                    <a href="/indir/ios" class="app-btn-primary">
+                        <i class="fa-brands fa-apple"></i>
+                        <span>iPhone / iPad Kur (.mobileconfig)</span>
                     </a>
-                    <a href="/indir/ogrenci-atolyesi" class="dl-btn dl-pc">
-                        <i class="fa-brands fa-windows" style="font-size: 1.15rem;"></i>
+                    <a href="/indir/ogrenci-atolyesi" class="app-btn-secondary">
+                        <i class="fa-brands fa-windows"></i>
                         <span>PC Öğrenci Atölyesi İndir (.zip)</span>
                     </a>
-                    <div class="dl-meta">Android 7.0+ (21 MB) • iOS &amp; Windows 10/11</div>
+                </div>
+            </article>
+
+            <!-- 3. ERN TASARIM 3D -->
+            <article class="app-card">
+                <div>
+                    <div class="app-card-head">
+                        <img src="/uygulamalar/ern-3d/logo.png" alt="ERN Tasarım 3D" class="app-icon">
+                        <div>
+                            <h2 class="app-title">ERN Tasarım 3D</h2>
+                            <div class="app-subtitle">Kuyumcu STL Görüntüleyici &amp; Gram</div>
+                        </div>
+                    </div>
+                    <div class="app-badges">
+                        <span class="app-badge ios"><i class="fa-brands fa-apple"></i> iPhone / iPad</span>
+                        <span class="app-badge"><i class="fa-solid fa-wifi"></i> Çevrimdışı</span>
+                        <span class="app-badge"><i class="fa-solid fa-scale-balanced"></i> Gram Hesabı</span>
+                    </div>
+                    <p class="app-desc">
+                        STL dosyalarınızı iPhone'unuzda 3D döndürerek inceleyin; 8K–24K altın, 925 gümüş, platin ve mum
+                        döküm ağırlıklarını, milimetrik ölçülerini ve gerçek zamanlı metal görünümünü anında görün.
+                    </p>
+                </div>
+                <div class="app-actions">
+                    <a href="/uygulamalar/ern-3d/ERN_3D_iOS_Kurulum.mobileconfig" class="app-btn-primary">
+                        <i class="fa-brands fa-apple"></i>
+                        <span>iPhone'a Kur (.mobileconfig)</span>
+                    </a>
+                    <a href="/uygulamalar/ern-3d/" class="app-btn-secondary">
+                        <i class="fa-solid fa-rocket"></i>
+                        <span>Tarayıcıda Aç (Safari / Web)</span>
+                    </a>
+                </div>
+            </article>
+
+            <!-- 4. DİJİTAL SAĞLIK ASİSTANI -->
+            <article class="app-card">
+                <div>
+                    <div class="app-card-head">
+                        <img src="/uygulamalar/dijital-saglik/logo.png" alt="Dijital Sağlık Asistanı" class="app-icon">
+                        <div>
+                            <h2 class="app-title">Dijital Sağlık Asistanı</h2>
+                            <div class="app-subtitle">Yapay Zeka İlaç &amp; Sağlık Yönetimi</div>
+                        </div>
+                    </div>
+                    <div class="app-badges">
+                        <span class="app-badge ios"><i class="fa-brands fa-apple"></i> iPhone / iPad</span>
+                        <span class="app-badge"><i class="fa-solid fa-brain"></i> Yapay Zeka</span>
+                        <span class="app-badge"><i class="fa-solid fa-capsules"></i> SKT &amp; İlaç Takibi</span>
+                    </div>
+                    <p class="app-desc">
+                        Evdeki ilaçlarınızı akıllı SKT takibiyle yönetin, yapay zeka asistanına sesli danışın,
+                        3 katmanlı anatomi haritası, zamanlayıcılı egzersizler ve 81 il nöbetçi eczane rehberini
+                        iPhone'unuzda tam ekran uygulama olarak kullanın.
+                    </p>
+                </div>
+                <div class="app-actions">
+                    <a href="/uygulamalar/dijital-saglik/Dijital_Saglik_Asistani_iOS_Kurulum.mobileconfig" class="app-btn-primary">
+                        <i class="fa-brands fa-apple"></i>
+                        <span>iPhone'a Kur (.mobileconfig)</span>
+                    </a>
+                    <a href="/uygulamalar/dijital-saglik/" class="app-btn-secondary">
+                        <i class="fa-solid fa-rocket"></i>
+                        <span>Tarayıcıda Aç (Safari / Web)</span>
+                    </a>
                 </div>
             </article>
 
         </div>
 
-        <section class="install-guide">
-            <h3><i class="fa-solid fa-circle-info"></i> Android APK Nasıl Kurulur?</h3>
-            <ol>
-                <li>Yukarıdaki <strong>Android APK İndir</strong> butonuna dokunup dosyanın tamamen inmesini bekleyin.</li>
-                <li>Telefonunuzun <strong>Dosyalarım → İndirilenler</strong> klasörüne girip indirdiğiniz <code>.apk</code> dosyasına dokunun.</li>
-                <li>Güvenlik sorusu çıkarsa <strong>Bilinmeyen uygulamalara izin ver</strong> seçeneğini açın (Play Protect uyarısı çıkarsa <em>Diğer ayrıntılar → Yine de yükle</em> diyebilirsiniz).</li>
-                <li><strong>Yükle</strong> butonuna basın — kurulum birkaç saniye içinde tamamlanır.</li>
-            </ol>
+        <section id="android-kurulum" class="ios-guide-box" style="border-color: rgba(52, 211, 153, 0.35);">
+            <h2 style="color: #34d399;"><i class="fa-brands fa-android"></i> Android APK Nasıl Kurulur? (3 Adım)</h2>
+            <p>Play Store gerekmeden, doğrudan indirip telefonunuza kurabilirsiniz:</p>
+            <div class="ios-steps">
+                <div class="ios-step">
+                    <div class="ios-step-num" style="background: rgba(16,185,129,0.18); border-color: #34d399; color: #6ee7b7;">1</div>
+                    <h3>APK'yı İndirin</h3>
+                    <p>Yukarıdaki <strong>"Android APK İndir"</strong> butonuna dokunun ve dosyanın tamamen inmesini bekleyin.</p>
+                </div>
+                <div class="ios-step">
+                    <div class="ios-step-num" style="background: rgba(16,185,129,0.18); border-color: #34d399; color: #6ee7b7;">2</div>
+                    <h3>Dosyalarım'dan Açın</h3>
+                    <p>Telefonunuzun <strong>Dosyalarım → İndirilenler</strong> klasörüne girip indirdiğiniz <code>.apk</code> dosyasına dokunun.</p>
+                </div>
+                <div class="ios-step">
+                    <div class="ios-step-num" style="background: rgba(16,185,129,0.18); border-color: #34d399; color: #6ee7b7;">3</div>
+                    <h3>İzin Verip Yükleyin</h3>
+                    <p><strong>Bilinmeyen uygulamalara izin ver</strong> seçeneğini açıp <strong>Yükle</strong> deyin (Play Protect çıkarsa <em>Diğer ayrıntılar → Yine de yükle</em>).</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="ios-kurulum" class="ios-guide-box">
+            <h2><i class="fa-brands fa-apple"></i> iPhone'a Uygulama Olarak Kurulum (3 Adım)</h2>
+            <p>App Store gerekmeden, tek profil dosyasıyla telefonunuza tam ekran uygulama olarak kurabilirsiniz:</p>
+            <div class="ios-steps">
+                <div class="ios-step">
+                    <div class="ios-step-num">1</div>
+                    <h3>Profili İndirin</h3>
+                    <p>Safari'de <strong>"iPhone'a Kur (.mobileconfig)"</strong> butonuna dokunun ve çıkan uyarıda <strong>"İzin Ver"</strong> deyin.</p>
+                </div>
+                <div class="ios-step">
+                    <div class="ios-step-num">2</div>
+                    <h3>Ayarlar'a Girin</h3>
+                    <p>iPhone <strong>Ayarlar</strong> uygulamasını açın, en üstte çıkan <strong>"Profil İndirildi"</strong> (veya Genel → VPN ve Aygıt Yönetimi) bölümüne dokunun.</p>
+                </div>
+                <div class="ios-step">
+                    <div class="ios-step-num">3</div>
+                    <h3>Yükle Deyin</h3>
+                    <p>Sağ üstten <strong>"Yükle"</strong> butonuna dokunup şifrenizi girin. Seçtiğiniz uygulama ikonuyla ana ekranınıza tam ekran olarak kurulacaktır.</p>
+                </div>
+            </div>
         </section>
     </main>
 
