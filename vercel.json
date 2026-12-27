@@ -4,12 +4,12 @@
   "redirects": [
     {
       "source": "/indir/namaz-apk",
-      "destination": "https://github.com/mucevhertasarim-ship-it/mucevhertasarim-akademi/releases/download/namaz-v2.1/NamazHatirlatici.apk",
+      "destination": "https://github.com/mucevhertasarim-ship-it/ern-tasarim/releases/download/namaz-v2.1/NamazHatirlatici.apk",
       "permanent": false
     },
     {
       "source": "/indir/namaz-pc",
-      "destination": "https://github.com/mucevhertasarim-ship-it/mucevhertasarim-akademi/releases/download/namaz-v2.1/NamazHatirlatici_Kurulum.exe",
+      "destination": "https://github.com/mucevhertasarim-ship-it/ern-tasarim/releases/download/namaz-v2.1/NamazHatirlatici_Kurulum.exe",
       "permanent": false
     }
   ],
