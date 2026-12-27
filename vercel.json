@@ -1,7 +1,27 @@
 {
   "version": 2,
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/indir/namaz-apk",
+      "destination": "https://github.com/mucevhertasarim-ship-it/mucevhertasarim-akademi/releases/download/namaz-v2.1/NamazHatirlatici.apk",
+      "permanent": false
+    },
+    {
+      "source": "/indir/namaz-pc",
+      "destination": "https://github.com/mucevhertasarim-ship-it/mucevhertasarim-akademi/releases/download/namaz-v2.1/NamazHatirlatici_Kurulum.exe",
+      "permanent": false
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/uygulama",
+      "destination": "/uygulamalar.html"
+    },
+    {
+      "source": "/uygulamalar",
+      "destination": "/uygulamalar.html"
+    },
     {
       "source": "/kitap",
       "destination": "/kitap/index.html"
@@ -9,38 +29,6 @@
     {
       "source": "/kitap/",
       "destination": "/kitap/index.html"
-    },
-    {
-      "source": "/uygulamalar",
-      "destination": "/uygulamalar/index.html"
-    },
-    {
-      "source": "/uygulamalar/",
-      "destination": "/uygulamalar/index.html"
-    },
-    {
-      "source": "/uygulamalar/ern-3d",
-      "destination": "/uygulamalar/ern-3d/index.html"
-    },
-    {
-      "source": "/uygulamalar/ern-3d/",
-      "destination": "/uygulamalar/ern-3d/index.html"
-    },
-    {
-      "source": "/uygulamalar/dijital-saglik",
-      "destination": "/uygulamalar/dijital-saglik/index.html"
-    },
-    {
-      "source": "/uygulamalar/dijital-saglik/",
-      "destination": "/uygulamalar/dijital-saglik/index.html"
-    },
-    {
-      "source": "/saglik",
-      "destination": "/saglik.html"
-    },
-    {
-      "source": "/saglik/",
-      "destination": "/saglik.html"
     },
     {
       "source": "/dijital-kitap",
@@ -79,8 +67,16 @@
       "destination": "/ERN_Tasarim_Ogrenci.apk"
     },
     {
+      "source": "/indir/ios",
+      "destination": "/ERN_Akademi_iOS_Kurulum.mobileconfig"
+    },
+    {
+      "source": "/indir/ios-kurulum",
+      "destination": "/ERN_Akademi_iOS_Kurulum.mobileconfig"
+    },
+    {
       "source": "/indir/ogrenci-atolyesi",
-      "destination": "https://raw.githubusercontent.com/mucevhertasarim-ship-it/mucevhertasarim-akademi/main/ERN_Tasarim_Ogrenci_Atolyesi_Setup.zip"
+      "destination": "/ERN_Tasarim_Ogrenci_Atolyesi_Setup.zip"
     }
   ],
   "headers": [
@@ -94,7 +90,7 @@
       ]
     },
     {
-      "source": "/(.*).apk",
+      "source": "/ERN_Tasarim_Ogrenci.apk",
       "headers": [
         {
           "key": "Content-Type",
@@ -107,11 +103,28 @@
       ]
     },
     {
+      "source": "/(.*).apk",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/vnd.android.package-archive"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment"
+        }
+      ]
+    },
+    {
       "source": "/(.*).mobileconfig",
       "headers": [
         {
           "key": "Content-Type",
-          "value": "application/x-apple-aspen-config"
+          "value": "application/x-apple-aspen-config; charset=utf-8"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"ERN_Akademi_iOS_Kurulum.mobileconfig\""
         }
       ]
     },
@@ -125,6 +138,19 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/(.*).zip",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/zip"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment"
         }
       ]
     }

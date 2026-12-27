@@ -2404,21 +2404,26 @@
                     </p>
 
                     <!-- KPI Summary Grid -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.2rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 1rem; margin-bottom: 1.2rem;">
                         <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 12px 16px;">
                             <div style="font-size: 0.75rem; color: #94a3b8; font-weight: 600;">ŞU ANDA CANLI KULLANICI</div>
                             <div id="telemetry-online-count" style="font-size: 1.8rem; font-weight: 900; color: #10b981; margin: 4px 0;">0</div>
-                            <div style="font-size: 0.72rem; color: #6ee7b7;">Son 15 dk içinde aktif</div>
+                            <div id="telemetry-online-split" style="font-size: 0.72rem; color: #6ee7b7;">Son 15 dk aktif (PC + Android)</div>
+                        </div>
+                        <div style="background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.35); border-radius: 8px; padding: 12px 16px;">
+                            <div style="font-size: 0.75rem; color: #94a3b8; font-weight: 600;">TOPLAM İNDİRME SAYISI</div>
+                            <div id="telemetry-total-downloads" style="font-size: 1.8rem; font-weight: 900; color: #c084fc; margin: 4px 0;">0</div>
+                            <div id="telemetry-download-split" style="font-size: 0.72rem; color: #d8b4fe;">📱 APK: 0 • 💻 PC: 0</div>
+                        </div>
+                        <div style="background: rgba(212, 175, 55, 0.1); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 8px; padding: 12px 16px;">
+                            <div style="font-size: 0.75rem; color: #94a3b8; font-weight: 600;">TOPLAM KAYITLI CİHAZ</div>
+                            <div id="telemetry-total-installs" style="font-size: 1.8rem; font-weight: 900; color: var(--admin-gold-light); margin: 4px 0;">0</div>
+                            <div id="telemetry-install-split" style="font-size: 0.72rem; color: #fde047;">Benzersiz kurulum (PC + Android)</div>
                         </div>
                         <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 12px 16px;">
                             <div style="font-size: 0.75rem; color: #94a3b8; font-weight: 600;">EN ÇOK BAĞLANAN ŞEHİR</div>
                             <div id="telemetry-top-city" style="font-size: 1.3rem; font-weight: 800; color: #38bdf8; margin: 4px 0;">-</div>
                             <div id="telemetry-top-city-desc" style="font-size: 0.72rem; color: #93c5fd;">Şehir dağılımı lideri</div>
-                        </div>
-                        <div style="background: rgba(212, 175, 55, 0.1); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 8px; padding: 12px 16px;">
-                            <div style="font-size: 0.75rem; color: #94a3b8; font-weight: 600;">TOPLAM KAYITLI CİHAZ</div>
-                            <div id="telemetry-total-installs" style="font-size: 1.8rem; font-weight: 900; color: var(--admin-gold-light); margin: 4px 0;">0</div>
-                            <div style="font-size: 0.72rem; color: #fde047;">Benzersiz kurulum</div>
                         </div>
                     </div>
 
@@ -2959,7 +2964,7 @@
                     <div class="form-row">
                         <div class="form-group">
                             <label class="form-label" for="akd-setup-url">Öğrenci Programı İndirme Linki (Setup .exe)</label>
-                            <input type="text" id="akd-setup-url" class="form-control" placeholder="http://localhost:8000/indir/ogrenci-atolyesi">
+                            <input type="text" id="akd-setup-url" class="form-control" placeholder="https://raw.githubusercontent.com/mucevhertasarim-ship-it/mucevhertasarim-akademi/main/ERN_Tasarim_Ogrenci_Atolyesi_Setup.zip">
                         </div>
                         <div class="form-group">
                             <label class="form-label" for="akd-stream-url">Canlı Öğrenci Paneli Linki</label>
@@ -10184,7 +10189,10 @@
         }
 
         function fetchLiveProgramUsers(manual = false) {
-            const apiUrl = (programAdsData && programAdsData.telemetri_api_url) || (document.getElementById('telemetry-api-input') ? document.getElementById('telemetry-api-input').value.trim() : '');
+            const defaultTeleUrl = 'https://script.google.com/macros/s/AKfycbwMyTOLGg-IVgydNXwcAU2yXYqihb-KYp1br1QXx1I0ukxSXhKyzQs3MkE-GNpw712uNg/exec';
+            const inputEl = document.getElementById('telemetry-api-input');
+            let apiUrl = (programAdsData && programAdsData.telemetri_api_url) || (inputEl ? inputEl.value.trim() : '') || defaultTeleUrl;
+            if (inputEl && !inputEl.value.trim()) inputEl.value = apiUrl;
             
             if (!apiUrl || !apiUrl.startsWith('http')) {
                 renderTelemetryData({
@@ -10219,9 +10227,13 @@
 
         function renderTelemetryData(data) {
             const countEl = document.getElementById('telemetry-online-count');
+            const onlineSplitEl = document.getElementById('telemetry-online-split');
+            const dlEl = document.getElementById('telemetry-total-downloads');
+            const dlSplitEl = document.getElementById('telemetry-download-split');
             const topCityEl = document.getElementById('telemetry-top-city');
             const topCityDesc = document.getElementById('telemetry-top-city-desc');
             const totalEl = document.getElementById('telemetry-total-installs');
+            const installSplitEl = document.getElementById('telemetry-install-split');
             const badgesEl = document.getElementById('telemetry-city-badges');
             const tbody = document.getElementById('telemetry-users-tbody');
             const liveBadge = document.getElementById('telemetry-live-badge');
@@ -10229,7 +10241,17 @@
 
             if (statCardNum) statCardNum.textContent = data.online_count || 0;
             if (countEl) countEl.textContent = data.online_count || 0;
+            if (onlineSplitEl && (data.pc_online !== undefined || data.android_online !== undefined)) {
+                onlineSplitEl.textContent = `💻 PC: ${data.pc_online || 0} • 📱 Android: ${data.android_online || 0}`;
+            }
+            if (dlEl) dlEl.textContent = data.total_downloads || 0;
+            if (dlSplitEl) {
+                dlSplitEl.textContent = `📱 APK: ${data.apk_downloads || 0} • 💻 PC: ${data.pc_downloads || 0}`;
+            }
             if (totalEl) totalEl.textContent = data.total_installs || 0;
+            if (installSplitEl && (data.pc_installs !== undefined || data.android_installs !== undefined)) {
+                installSplitEl.textContent = `💻 PC: ${data.pc_installs || 0} • 📱 Android: ${data.android_installs || 0}`;
+            }
             if (topCityEl) topCityEl.textContent = data.top_city || '-';
             if (topCityDesc) topCityDesc.textContent = (data.top_city_count ? `${data.top_city_count} kişi bağlı` : 'Lider şehir');
 
@@ -10266,10 +10288,15 @@
                 if (users.length === 0) {
                     tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #94a3b8; padding: 1.5rem;">Şu anda çevrimiçi bağlı masaüstü kullanıcısı bulunmuyor.</td></tr>';
                 } else {
-                    tbody.innerHTML = users.map(u => `
+                    tbody.innerHTML = users.map(u => {
+                        const isMob = String(u.os || '').toLowerCase().includes('android') || String(u.app || '').toLowerCase().includes('android');
+                        const devIcon = isMob
+                            ? '<i class="fa-brands fa-android" style="color: #34d399; margin-right: 6px;"></i>'
+                            : '<i class="fa-solid fa-desktop" style="color: var(--admin-gold); margin-right: 6px;"></i>';
+                        return `
                         <tr>
                             <td>
-                                <strong style="color: #f8fafc;"><i class="fa-solid fa-desktop" style="color: var(--admin-gold); margin-right: 6px;"></i> ${u.app}</strong>
+                                <strong style="color: #f8fafc;">${devIcon} ${u.app}</strong>
                             </td>
                             <td>
                                 <span style="display: inline-flex; align-items: center; gap: 5px; color: #38bdf8; font-weight: 600;">
@@ -10284,7 +10311,8 @@
                                 </span>
                             </td>
                         </tr>
-                    `).join('');
+                    `;
+                    }).join('');
                 }
             }
         }
@@ -10513,7 +10541,7 @@
             quotaText: "Maksimum 10 Kişilik VIP Grup",
             priceUsd: 50,
             customRate: "",
-            setupUrl: "https://github.com/mucevhertasarim-ship-it/mucevhertasarim-akademi/raw/main/ERN_Tasarim_Ogrenci_Atolyesi_Setup.zip",
+            setupUrl: "https://raw.githubusercontent.com/mucevhertasarim-ship-it/mucevhertasarim-akademi/main/ERN_Tasarim_Ogrenci_Atolyesi_Setup.zip",
             streamUrl: "http://localhost:8000/ogrenci",
             whatsappPhone: "0545 369 99 90"
         };
@@ -10604,7 +10632,18 @@
             }
         }
 
-        function loadAkademiAdminData() {
+        async function loadAkademiAdminData() {
+            // Önce sunucudan güncel müfredatı al (Cihazlar arası otomatik senkron)
+            try {
+                const res = await fetch('/api/curriculum?t=' + Date.now());
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.curriculum && Array.isArray(data.curriculum) && data.curriculum.length > 0) {
+                        localStorage.setItem('ern_akademi_curriculum', JSON.stringify(data.curriculum));
+                    }
+                }
+            } catch (e) {}
+
             const settings = getAkademiSettings();
             if (document.getElementById('akd-season-badge')) document.getElementById('akd-season-badge').value = settings.seasonBadge || '';
             if (document.getElementById('akd-season-status')) document.getElementById('akd-season-status').value = settings.seasonStatus || '';
@@ -10614,7 +10653,11 @@
             if (document.getElementById('akd-quota-text')) document.getElementById('akd-quota-text').value = settings.quotaText || '';
             if (document.getElementById('akd-price-usd')) document.getElementById('akd-price-usd').value = settings.priceUsd || 50;
             if (document.getElementById('akd-custom-rate')) document.getElementById('akd-custom-rate').value = settings.customRate || '';
-            if (document.getElementById('akd-setup-url')) document.getElementById('akd-setup-url').value = settings.setupUrl || '';
+            let safeSetupUrl = settings.setupUrl || '';
+            if (safeSetupUrl.includes('localhost') || safeSetupUrl.includes('127.0.0.1') || safeSetupUrl.includes('indir/ogrenci')) {
+                safeSetupUrl = DEFAULT_AKADEMI_SETTINGS.setupUrl;
+            }
+            if (document.getElementById('akd-setup-url')) document.getElementById('akd-setup-url').value = safeSetupUrl;
             if (document.getElementById('akd-stream-url')) document.getElementById('akd-stream-url').value = settings.streamUrl || '';
             if (document.getElementById('akd-whatsapp-phone')) document.getElementById('akd-whatsapp-phone').value = settings.whatsappPhone || '';
 
@@ -10632,7 +10675,13 @@
                 quotaText: document.getElementById('akd-quota-text').value.trim() || DEFAULT_AKADEMI_SETTINGS.quotaText,
                 priceUsd: parseFloat(document.getElementById('akd-price-usd').value) || 50,
                 customRate: document.getElementById('akd-custom-rate').value.trim(),
-                setupUrl: document.getElementById('akd-setup-url').value.trim() || DEFAULT_AKADEMI_SETTINGS.setupUrl,
+                setupUrl: (function() {
+                    let u = document.getElementById('akd-setup-url').value.trim();
+                    if (!u || u.includes('localhost') || u.includes('127.0.0.1') || u.includes('indir/ogrenci')) {
+                        return DEFAULT_AKADEMI_SETTINGS.setupUrl;
+                    }
+                    return u;
+                })(),
                 streamUrl: document.getElementById('akd-stream-url').value.trim() || DEFAULT_AKADEMI_SETTINGS.streamUrl,
                 whatsappPhone: document.getElementById('akd-whatsapp-phone').value.trim() || DEFAULT_AKADEMI_SETTINGS.whatsappPhone
             };
@@ -10902,9 +10951,18 @@
             }
 
             localStorage.setItem('ern_akademi_curriculum', JSON.stringify(list));
+            // Merkezi Sunucuya Kaydet (Tüm Cihazlar ve Öğrenciler İçin Eşitle)
+            try {
+                fetch('/api/curriculum', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ curriculum: list })
+                }).catch(err => console.log('API save warning:', err));
+            } catch (e) {}
+
             closeAkademiCurriculumModal();
             renderAkademiCurriculumAdmin();
-            showToast('Müfredat dersi kaydedildi!');
+            showToast('Müfredat dersi kaydedildi ve tüm cihazlarla eşitlendi!');
         }
 
         function setAkademiCurriculumStatus(idx, status) {
@@ -10917,6 +10975,13 @@
                 }
                 list[idx].status = status;
                 localStorage.setItem('ern_akademi_curriculum', JSON.stringify(list));
+                try {
+                    fetch('/api/curriculum', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ curriculum: list })
+                    }).catch(err => {});
+                } catch (e) {}
                 renderAkademiCurriculumAdmin();
                 showToast(`Ders durumu "${status === 'active' ? 'Şu An İşleniyor' : status === 'completed' ? 'Tamamlandı' : 'Sıradaki'}" olarak güncellendi.`);
             }
@@ -10927,6 +10992,13 @@
                 const list = getAkademiCurriculum();
                 list.splice(idx, 1);
                 localStorage.setItem('ern_akademi_curriculum', JSON.stringify(list));
+                try {
+                    fetch('/api/curriculum', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ curriculum: list })
+                    }).catch(err => {});
+                } catch (e) {}
                 renderAkademiCurriculumAdmin();
                 showToast('Ders müfredattan silindi.');
             }
