@@ -3,6 +3,11 @@
   "cleanUrls": true,
   "redirects": [
     {
+      "source": "/uygulama",
+      "destination": "/uygulamalar/",
+      "permanent": false
+    },
+    {
       "source": "/indir/namaz-apk",
       "destination": "https://github.com/mucevhertasarim-ship-it/ern-tasarim/releases/download/namaz-v2.1/NamazHatirlatici.apk",
       "permanent": false
@@ -14,14 +19,6 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/uygulama",
-      "destination": "/uygulamalar.html"
-    },
-    {
-      "source": "/uygulamalar",
-      "destination": "/uygulamalar.html"
-    },
     {
       "source": "/kitap",
       "destination": "/kitap/index.html"
