@@ -87,15 +87,38 @@
 
     /* Prayer rows */
     .prayer-row {
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
       background: var(--surface); border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 14px; padding: 13px 16px; margin-bottom: 8px;
+      border-radius: 14px; padding: 11px 14px; margin-bottom: 8px;
     }
     .prayer-row.next {
       background: rgba(212,175,55,0.18); border: 1.8px solid var(--primary);
     }
-    .prayer-left { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; }
-    .prayer-right { display: flex; align-items: center; gap: 8px; }
+    .prayer-left { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; min-width: 0; }
+    .prayer-sub { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .prayer-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .bell-btn {
+      width: 34px; height: 34px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05);
+      color: var(--accent); font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .bell-btn.off { opacity: 0.42; color: var(--muted); }
+    .bell-btn.silent { color: #38bdf8; border-color: rgba(56,189,248,0.4); }
+    .prayer-acc {
+      background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 14px; margin-top: 8px; overflow: hidden;
+    }
+    .prayer-acc.open { border-color: var(--primary); }
+    .prayer-acc-head {
+      display: flex; align-items: center; gap: 10px; padding: 11px 12px; cursor: pointer;
+    }
+    .prayer-acc-body { padding: 0 12px 12px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .switch-pill {
+      padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; border: none; cursor: pointer;
+    }
+    .switch-pill.on { background: var(--green); color: #fff; }
+    .switch-pill.off { background: rgba(255,255,255,0.12); color: #94a3b8; }
     .badge-next {
       background: var(--green); color: #fff; font-size: 10px; font-weight: 800;
       padding: 3px 8px; border-radius: 6px;
@@ -323,18 +346,16 @@
     </div>
 
     <div class="card">
-      <div style="font-weight:800; font-size:14.5px;">🔔 Erken Uyarı &amp; Alarm Testi</div>
-      <div style="font-size:12px; color:var(--muted); margin-top:4px;">Erken Uyarı Süresi:</div>
-      <select id="sel-warn" onchange="savePrefs()">
-        <option value="0">Kapalı</option>
-        <option value="5">5 dakika önce</option>
-        <option value="10">10 dakika önce</option>
-        <option value="15" selected>15 dakika önce</option>
-        <option value="30">30 dakika önce</option>
-      </select>
-      <div style="display:flex; gap:8px; margin-top:8px;">
-        <button class="btn btn-blue" style="flex:1; font-size:12.5px;" onclick="showAlarmModal(true, 'Öğle Vaktine ' + getWarnMin() + ' Dk Kaldı')">💧 Erken Uyarı Test</button>
-        <button class="btn btn-primary" style="flex:1; font-size:12.5px;" onclick="showAlarmModal(false, 'Öğle Ezanı Okunuyor')">🕌 Ezan Test</button>
+      <div style="font-weight:800; font-size:15px;">🔔 5 Vakit Ayrı Ezan &amp; Erken Uyarı Alarmları</div>
+      <div style="font-size:12px; color:var(--muted); margin-top:4px;">Her vakit için ayrı Aç/Kapa, ayrı ses veya <strong>Yok (Sadece Bildirim / Titreşim)</strong> seçebilirsiniz:</div>
+      <div id="per-prayer-settings" style="margin-top:8px;"></div>
+      <button class="btn btn-green" style="margin-top:12px;" onclick="exportIcsCalendar()">📅 5 Vakti iPhone Takvimine Alarm Olarak Ekle (.ics)</button>
+      <div style="font-size:11.5px; color:var(--muted); margin-top:5px; line-height:1.45;">
+        iPhone ekranı kilitliyken bile çalması için tek dokunuşla seçili vakitleri ve erken uyarıları iPhone Takvimi'ne (7 günlük) ekleyebilirsiniz.
+      </div>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button class="btn btn-blue" style="flex:1; font-size:12.5px;" onclick="testAlarm(true)">💧 Erken Uyarı Test</button>
+        <button class="btn btn-primary" style="flex:1; font-size:12.5px;" onclick="testAlarm(false)">🕌 Ezan Test</button>
       </div>
     </div>
 
@@ -449,11 +470,52 @@ const HIJRI_MONTHS = ["Muharrem","Safer","Rebiülevvel","Rebiülahir","Cemaziyel
 const PRAYER_META = [
   ["İmsak","🌙"],["Güneş","🌅"],["Öğle","☀️"],["İkindi","🌤️"],["Akşam","🌇"],["Yatsı","🌃"]
 ];
+const SOUND_OPTIONS = [
+  ["none", "🔇 Yok (Sadece Bildirim / Titreşim)"],
+  ["melody", "🔔 Yumuşak Ezan Tonu"],
+  ["chime", "🔔 Klasik Zil"],
+  ["double", "🔔 Çift Uyarı Sesi"],
+  ["soft", "🔔 Sakin Melodi"]
+];
+
+function soundShortLabel(id) {
+  if (id === "none") return "Titreşim/Bildirim";
+  const found = SOUND_OPTIONS.find(x => x[0] === id);
+  return found ? found[1].replace(/^[^\s]+\s/, "") : "Ezan Tonu";
+}
+
+function defaultPrayerConfigs() {
+  const legacyWarn = parseInt(localStorage.getItem("namaz_warn") || "15", 10);
+  const out = {};
+  for (const [k] of PRAYER_META) {
+    out[k] = {
+      enabled: k !== "Güneş",
+      sound: "melody",
+      earlyMin: k === "Güneş" ? 0 : legacyWarn,
+      earlySound: "chime"
+    };
+  }
+  return out;
+}
+
+function loadPrayerConfigs() {
+  const defs = defaultPrayerConfigs();
+  try {
+    const raw = localStorage.getItem("namaz_prayer_configs_v1");
+    if (!raw) return defs;
+    const parsed = JSON.parse(raw);
+    for (const [k] of PRAYER_META) {
+      if (parsed[k]) defs[k] = { ...defs[k], ...parsed[k] };
+    }
+  } catch (_) {}
+  return defs;
+}
 
 let state = {
   city: localStorage.getItem("namaz_city") || "Istanbul",
   theme: localStorage.getItem("namaz_theme") || "altin",
-  warn: parseInt(localStorage.getItem("namaz_warn") || "15", 10),
+  prayerConfigs: loadPrayerConfigs(),
+  openPrayerAcc: null,
   vakitler: {},
   hicri: "",
   lastAlarmKey: "",
@@ -464,7 +526,84 @@ let state = {
 let audioCtx = null, alarmInterval = null;
 
 function getCityObj(api) { return CITIES.find(c => c[0] === api) || CITIES.find(c => c[0] === "Istanbul"); }
-function getWarnMin() { return state.warn; }
+function savePrayerConfigs() {
+  localStorage.setItem("namaz_prayer_configs_v1", JSON.stringify(state.prayerConfigs));
+}
+function toggleSinglePrayer(k) {
+  if (!state.prayerConfigs[k]) return;
+  state.prayerConfigs[k].enabled = !state.prayerConfigs[k].enabled;
+  savePrayerConfigs();
+  renderTick();
+  renderPerPrayerSettings();
+}
+function updatePrayerField(k, field, val) {
+  if (!state.prayerConfigs[k]) return;
+  state.prayerConfigs[k][field] = val;
+  savePrayerConfigs();
+  if ((field === "sound" || field === "earlySound") && val !== "none") {
+    playToneOnce(val);
+  }
+  renderTick();
+  renderPerPrayerSettings();
+}
+function applyPrayerToAll(k) {
+  const src = state.prayerConfigs[k];
+  if (!src) return;
+  for (const [pk] of PRAYER_META) {
+    if (pk === "Güneş") continue;
+    state.prayerConfigs[pk] = {
+      enabled: true,
+      sound: src.sound,
+      earlyMin: src.earlyMin,
+      earlySound: src.earlySound
+    };
+  }
+  savePrayerConfigs();
+  renderTick();
+  renderPerPrayerSettings();
+  alert("✅ Bu ayar 5 vaktin hepsine uygulandı!");
+}
+function renderPerPrayerSettings() {
+  const wrap = document.getElementById("per-prayer-settings");
+  if (!wrap) return;
+  wrap.innerHTML = PRAYER_META.map(([k, emo]) => {
+    const cfg = state.prayerConfigs[k];
+    const isOpen = state.openPrayerAcc === k;
+    const title = k === "İmsak" ? "İmsak / Sabah" : k;
+    const summary = !cfg.enabled
+      ? "Kapalı"
+      : `${soundShortLabel(cfg.sound)}${cfg.earlyMin > 0 ? ` • -${cfg.earlyMin}dk (${soundShortLabel(cfg.earlySound)})` : " • Erken uyarı kapalı"}`;
+    const soundOpts = SOUND_OPTIONS.map(([id, lbl]) =>
+      `<option value="${id}" ${cfg.sound === id ? "selected" : ""}>${lbl}</option>`
+    ).join("");
+    const earlySoundOpts = SOUND_OPTIONS.map(([id, lbl]) =>
+      `<option value="${id}" ${cfg.earlySound === id ? "selected" : ""}>${lbl}</option>`
+    ).join("");
+    const minOpts = [0, 5, 10, 15, 20, 30, 45].map(m =>
+      `<option value="${m}" ${cfg.earlyMin === m ? "selected" : ""}>${m === 0 ? "Kapalı" : m + " dakika önce"}</option>`
+    ).join("");
+    return `<div class="prayer-acc ${isOpen ? 'open' : ''}">
+      <div class="prayer-acc-head" onclick="state.openPrayerAcc = (state.openPrayerAcc === '${k}' ? null : '${k}'); renderPerPrayerSettings();">
+        <span style="font-size:19px;">${emo}</span>
+        <div style="flex:1; min-width:0;">
+          <div style="font-weight:800; font-size:14px;">${title}</div>
+          <div style="font-size:11px; color:${cfg.enabled ? 'var(--accent)' : 'var(--muted)'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${summary}</div>
+        </div>
+        <button class="switch-pill ${cfg.enabled ? 'on' : 'off'}" onclick="event.stopPropagation(); toggleSinglePrayer('${k}')">${cfg.enabled ? 'AÇIK' : 'KAPALI'}</button>
+        <span style="color:var(--muted); font-size:12px;">${isOpen ? '▲' : '▼'}</span>
+      </div>
+      ${isOpen ? `<div class="prayer-acc-body">
+        <div style="font-size:11.5px; color:var(--muted); margin-top:8px;">Vakit Sesi:</div>
+        <select onchange="updatePrayerField('${k}','sound',this.value)">${soundOpts}</select>
+        <div style="font-size:11.5px; color:var(--muted); margin-top:8px;">Erken Uyarı (Abdest Hatırlatması):</div>
+        <select onchange="updatePrayerField('${k}','earlyMin',parseInt(this.value,10))">${minOpts}</select>
+        ${cfg.earlyMin > 0 ? `<div style="font-size:11.5px; color:var(--muted); margin-top:8px;">Erken Uyarı Sesi:</div>
+        <select onchange="updatePrayerField('${k}','earlySound',this.value)">${earlySoundOpts}</select>` : ''}
+        <button class="btn btn-outline" style="font-size:12px; padding:9px; margin-top:10px;" onclick="applyPrayerToAll('${k}')">⚡ Bu Ayarı Tüm 5 Vakte Uygula</button>
+      </div>` : ''}
+    </div>`;
+  }).join("");
+}
 
 function applyTheme(key) {
   const t = THEMES[key] || THEMES.altin;
@@ -595,47 +734,86 @@ function renderTick() {
     ramBanner.style.display = "none";
   }
 
-  // Vakit listesi
+  // Vakit listesi (her vakit için tek dokunuşla zil/titreşim aç-kapa)
   document.getElementById("prayer-list").innerHTML = PRAYER_META.map(([k, emo]) => {
     const isN = k === nextName;
+    const cfg = state.prayerConfigs[k] || { enabled: true, sound: "melody", earlyMin: 15 };
+    const isSilent = cfg.enabled && cfg.sound === "none";
+    const bellIcon = !cfg.enabled ? "🔕" : (isSilent ? "📳" : "🔔");
+    const bellCls = !cfg.enabled ? "off" : (isSilent ? "silent" : "");
+    const subTxt = !cfg.enabled
+      ? "Alarm kapalı"
+      : `${soundShortLabel(cfg.sound)}${cfg.earlyMin > 0 ? ` • -${cfg.earlyMin}dk` : ""}`;
     return `<div class="prayer-row ${isN ? 'next' : ''}">
-      <div class="prayer-left"><span>${emo}</span><span>${k}</span></div>
+      <div class="prayer-left">
+        <span>${emo}</span>
+        <div>
+          <div>${k}</div>
+          <div class="prayer-sub">${subTxt}</div>
+        </div>
+      </div>
       <div class="prayer-right">
         ${isN ? '<span class="badge-next">SIRADAKİ</span>' : ''}
         <span class="prayer-time">${v[k]}</span>
+        <button class="bell-btn ${bellCls}" title="${k} alarmını aç/kapa" onclick="toggleSinglePrayer('${k}')">${bellIcon}</button>
       </div>
     </div>`;
   }).join("");
 
-  // Uygulama açıkken tam dakika & erken uyarı alarmı kontrolü
+  // Uygulama açıkken her vakit için ayrı tam dakika & erken uyarı alarmı kontrolü
   const hmNow = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
   const dayKey = now.toISOString().slice(0, 10);
   for (const [k] of PRAYER_META) {
+    const cfg = state.prayerConfigs[k];
+    if (!cfg || !cfg.enabled) continue;
     if (v[k] === hmNow) {
       const aKey = `ezan_${dayKey}_${k}`;
-      if (state.lastAlarmKey !== aKey) { state.lastAlarmKey = aKey; showAlarmModal(false, `${k} Ezanı Okunuyor (${v[k]})`); }
-    } else if (state.warn > 0) {
-      const eDt = new Date(parseTimeToday(v[k], now).getTime() - state.warn * 60000);
+      if (state.lastAlarmKey !== aKey) {
+        state.lastAlarmKey = aKey;
+        showAlarmModal(false, `${k} Vakti Girdi (${v[k]})`, cfg.sound);
+      }
+    } else if (cfg.earlyMin > 0) {
+      const eDt = new Date(parseTimeToday(v[k], now).getTime() - cfg.earlyMin * 60000);
       const eStr = `${String(eDt.getHours()).padStart(2,"0")}:${String(eDt.getMinutes()).padStart(2,"0")}`;
       if (eStr === hmNow) {
         const aKey = `early_${dayKey}_${k}`;
-        if (state.lastAlarmKey !== aKey) { state.lastAlarmKey = aKey; showAlarmModal(true, `${k} Vaktine ${state.warn} Dk Kaldı`); }
+        if (state.lastAlarmKey !== aKey) {
+          state.lastAlarmKey = aKey;
+          showAlarmModal(true, `${k} Vaktine ${cfg.earlyMin} Dk Kaldı`, cfg.earlySound);
+        }
       }
     }
   }
 }
 
-function showAlarmModal(isEarly, title) {
-  document.getElementById("al-emoji").textContent = isEarly ? "💧" : "🕌";
+function testAlarm(isEarly) {
+  const cfg = state.prayerConfigs["Öğle"] || { sound: "melody", earlyMin: 15, earlySound: "chime" };
+  if (isEarly) {
+    const m = cfg.earlyMin > 0 ? cfg.earlyMin : 15;
+    showAlarmModal(true, `Öğle Vaktine ${m} Dk Kaldı`, cfg.earlySound);
+  } else {
+    showAlarmModal(false, "Öğle Ezanı Okunuyor", cfg.sound);
+  }
+}
+
+function showAlarmModal(isEarly, title, soundType = "melody") {
+  const isSilent = soundType === "none";
+  document.getElementById("al-emoji").textContent = isSilent ? "📳" : (isEarly ? "💧" : "🕌");
   const badge = document.getElementById("al-badge");
-  badge.textContent = isEarly ? "⏳ ERKEN UYARI" : "🕌 EZAN VAKTİ";
+  badge.textContent = isSilent
+    ? (isEarly ? "📳 SESSİZ ERKEN BİLDİRİM" : "📳 SESSİZ VAKİT BİLDİRİMİ")
+    : (isEarly ? "⏳ ERKEN UYARI" : "🕌 EZAN VAKTİ");
   badge.style.color = isEarly ? "#7dd3fc" : "#fde047";
   document.getElementById("al-title").textContent = title;
   document.getElementById("al-msg").textContent = isEarly
     ? "Namaz vaktine yaklaşıyorsun, abdestin var mı? Yoksa git abdest al!"
     : "Ezan okunuyor, hazırlan kalk namazını kıl!";
   document.getElementById("alarm-overlay").classList.add("show");
-  playSoftChime();
+  if (isSilent) {
+    if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 600]);
+  } else {
+    playSoftChime(soundType);
+  }
 }
 
 function closeAlarmModal() {
@@ -643,22 +821,90 @@ function closeAlarmModal() {
   if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
 }
 
-function playSoftChime() {
+function playToneOnce(soundType) {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!audioCtx) audioCtx = new AC();
-    const beep = () => {
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const notes = soundType === "melody" ? [523, 659, 784]
+      : soundType === "double" ? [740, 740]
+      : soundType === "soft" ? [440, 554]
+      : [660];
+    notes.forEach((freq, idx) => {
       const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-      osc.type = "sine"; osc.frequency.value = 660;
-      g.gain.setValueAtTime(0.18, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const t0 = audioCtx.currentTime + idx * 0.24;
+      g.gain.setValueAtTime(0.18, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35);
       osc.connect(g); g.connect(audioCtx.destination);
-      osc.start(); osc.stop(audioCtx.currentTime + 0.65);
-    };
-    beep();
-    if (alarmInterval) clearInterval(alarmInterval);
-    alarmInterval = setInterval(beep, 1800);
+      osc.start(t0); osc.stop(t0 + 0.38);
+    });
   } catch (_) {}
+}
+
+function playSoftChime(soundType = "melody") {
+  playToneOnce(soundType);
+  if (alarmInterval) clearInterval(alarmInterval);
+  alarmInterval = setInterval(() => playToneOnce(soundType), 2200);
+}
+
+function exportIcsCalendar() {
+  const v = state.vakitler;
+  if (!v["İmsak"]) return alert("Önce vakitlerin yüklenmesini bekleyin.");
+  const cityLabel = getCityObj(state.city)[1];
+  const pad = n => String(n).padStart(2, "0");
+  const fmtLocal = d => `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//ERN Tasarim//Namaz Hatirlatici Pro//TR",
+    "CALSCALE:GREGORIAN",
+    "X-WR-CALNAME:Namaz Vakitleri (" + cityLabel + ")"
+  ];
+  const base = new Date();
+  let count = 0;
+  for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+    const dayDate = new Date(base.getFullYear(), base.getMonth(), base.getDate() + dayOffset);
+    for (const [k] of PRAYER_META) {
+      const cfg = state.prayerConfigs[k];
+      if (!cfg || !cfg.enabled || !v[k]) continue;
+      const [hh, mm] = v[k].split(":").map(Number);
+      const start = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), hh || 0, mm || 0, 0);
+      const end = new Date(start.getTime() + 10 * 60000);
+      const uid = `namaz-${state.city}-${fmtLocal(start)}-${k}@erntasarim.com`;
+      lines.push("BEGIN:VEVENT");
+      lines.push("UID:" + uid);
+      lines.push("DTSTART:" + fmtLocal(start));
+      lines.push("DTEND:" + fmtLocal(end));
+      lines.push("SUMMARY:🕌 " + k + " Vakti (" + cityLabel + ")");
+      lines.push("DESCRIPTION:Ezan okunuyor, hazırlan kalk namazını kıl!");
+      lines.push("BEGIN:VALARM");
+      lines.push("TRIGGER:PT0M");
+      lines.push("ACTION:DISPLAY");
+      lines.push("DESCRIPTION:🕌 " + k + " Ezanı Okunuyor! Hazırlan kalk namazını kıl.");
+      lines.push("END:VALARM");
+      if (cfg.earlyMin > 0) {
+        lines.push("BEGIN:VALARM");
+        lines.push("TRIGGER:-PT" + cfg.earlyMin + "M");
+        lines.push("ACTION:DISPLAY");
+        lines.push("DESCRIPTION:💧 " + k + " vaktine " + cfg.earlyMin + " dk kaldı. Abdestin var mı? Yoksa git abdest al!");
+        lines.push("END:VALARM");
+      }
+      lines.push("END:VEVENT");
+      count++;
+    }
+  }
+  lines.push("END:VCALENDAR");
+  if (count === 0) return alert("En az bir vaktin alarmını açık bırakın.");
+  const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Namaz_Vakitleri_${state.city}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
 }
 
 // DİNİ GÜNLER & RAMAZAN İMSAKİYESİ
@@ -888,7 +1134,7 @@ async function loadAdAndPing() {
         app: "Namaz Hatırlatıcı Pro (iOS)",
         city: state.city,
         os: "iOS",
-        version: "2.4.0"
+        version: "2.5.0"
       })
     });
   } catch (_) {}
@@ -899,7 +1145,7 @@ async function loadAdAndPing() {
   const sel = document.getElementById("sel-city");
   sel.innerHTML = CITIES.map(c => `<option value="${c[0]}">${c[1]}</option>`).join("");
   sel.value = state.city;
-  document.getElementById("sel-warn").value = String(state.warn);
+  renderPerPrayerSettings();
   applyTheme(state.theme);
   loadTimings(false);
   loadAdAndPing();
