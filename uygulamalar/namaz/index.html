@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Namaz Pro" />
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="apple-touch-icon" href="logo.png" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Namaz Hatırlatıcı Pro (iOS)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --primary: #d4af37;
+      --accent: #fde047;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh; overscroll-behavior: none;
+    }
+    body {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(78px + env(safe-area-inset-bottom));
+    }
+    .page { display: none; padding: 14px 16px 24px; max-width: 560px; margin: 0 auto; }
+    .page.active { display: block; }
+
+    /* Header */
+    .top-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .icon-pill {
+      width: 44px; height: 44px; border-radius: 14px;
+      background: rgba(212,175,55,0.16); border: 1.5px solid var(--primary);
+      display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0;
+    }
+    .city-name { font-size: 21px; font-weight: 800; line-height: 1.15; }
+    .date-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12);
+      background: var(--surface); color: var(--accent); font-size: 17px;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1.5px solid rgba(212,175,55,0.35);
+      border-radius: 20px; padding: 16px; margin-bottom: 12px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.32);
+    }
+    .hero-card { text-align: center; padding: 20px 16px; border-color: var(--primary); }
+    .hijri-pill {
+      display: inline-block; padding: 4px 12px; border-radius: 999px;
+      background: rgba(212,175,55,0.18); color: var(--accent);
+      font-size: 12.5px; font-weight: 700; margin-bottom: 10px;
+    }
+    .countdown-title { font-size: 14.5px; color: rgba(255,255,255,0.84); font-weight: 600; }
+    .countdown-clock {
+      font-size: 46px; font-weight: 900; letter-spacing: 2px; margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Keraat & Ramazan banners */
+    .keraat-banner {
+      display: none; background: rgba(239,68,68,0.2); border: 1.5px solid var(--red);
+      color: #fca5a5; border-radius: 14px; padding: 10px 12px; text-align: center;
+      font-weight: 800; font-size: 13px; margin-bottom: 12px; animation: pulse 1.1s infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+    .ramazan-banner {
+      display: none;
+      background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(212,175,55,0.22));
+      border: 1.5px solid var(--primary); border-radius: 16px; padding: 12px 14px;
+      margin-bottom: 12px; cursor: pointer;
+    }
+    .ramazan-banner-top { display: flex; justify-content: space-between; align-items: center; font-weight: 800; color: var(--accent); font-size: 14px; }
+    .ramazan-banner-sub { font-size: 12.5px; color: #e2e8f0; margin-top: 4px; }
+
+    /* Prayer rows */
+    .prayer-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--surface); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px; padding: 13px 16px; margin-bottom: 8px;
+    }
+    .prayer-row.next {
+      background: rgba(212,175,55,0.18); border: 1.8px solid var(--primary);
+    }
+    .prayer-left { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; }
+    .prayer-right { display: flex; align-items: center; gap: 8px; }
+    .badge-next {
+      background: var(--green); color: #fff; font-size: 10px; font-weight: 800;
+      padding: 3px 8px; border-radius: 6px;
+    }
+    .prayer-time { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .prayer-row.next .prayer-time { color: var(--accent); }
+
+    /* Ad strip */
+    .ad-card {
+      display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit;
+      background: linear-gradient(135deg, #0a1020, var(--surface));
+      border: 1px solid rgba(212,175,55,0.5); border-radius: 16px; padding: 12px 14px; margin-top: 10px;
+    }
+
+    /* Dini Gunler & Imsakiye */
+    .section-title { font-size: 20px; font-weight: 800; margin: 4px 0 12px; }
+    .next-holiday-card {
+      background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(15,23,42,0.95));
+      border: 1.5px solid #34d399; border-radius: 18px; padding: 16px; margin-bottom: 12px;
+    }
+    .holiday-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 12px 14px; background: var(--surface); border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08); margin-bottom: 8px;
+    }
+    .holiday-row.today { border-color: var(--primary); background: rgba(212,175,55,0.18); }
+    .holiday-row.past { opacity: 0.55; }
+    .days-pill {
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap;
+      background: rgba(56,189,248,0.16); color: #7dd3fc;
+    }
+    .days-pill.soon { background: rgba(16,185,129,0.22); color: #6ee7b7; }
+    .days-pill.past { background: rgba(148,163,184,0.14); color: #94a3b8; }
+
+    .imsakiye-wrap { overflow-x: auto; margin-top: 10px; }
+    table.imsakiye {
+      width: 100%; border-collapse: collapse; font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    table.imsakiye th, table.imsakiye td {
+      padding: 8px 6px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    table.imsakiye th { color: var(--accent); font-weight: 800; background: rgba(255,255,255,0.04); }
+    table.imsakiye tr.today-row { background: rgba(212,175,55,0.22); font-weight: 800; color: var(--accent); }
+
+    /* Compass */
+    .compass-circle {
+      width: 260px; height: 260px; margin: 18px auto; border-radius: 50%;
+      background: var(--surface); border: 3px solid var(--primary);
+      position: relative; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 30px rgba(212,175,55,0.22);
+    }
+    .compass-circle.aligned { border-color: var(--green); box-shadow: 0 0 32px rgba(16,185,129,0.45); }
+    .compass-ring { position: absolute; inset: 14px; transition: transform 0.1s linear; }
+    .compass-dir { position: absolute; font-weight: 800; font-size: 16px; color: #94a3b8; }
+    .compass-needle {
+      position: absolute; display: flex; flex-direction: column; align-items: center;
+      transition: transform 0.1s linear;
+    }
+
+    /* Controls & Buttons */
+    select, button.btn {
+      width: 100%; padding: 12px 14px; border-radius: 12px; font-size: 14.5px; font-weight: 700;
+      font-family: inherit;
+    }
+    select {
+      background: var(--bg); color: var(--text); border: 1.5px solid var(--primary); margin-top: 6px;
+    }
+    button.btn {
+      border: none; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      margin-top: 8px;
+    }
+    .btn-primary { background: var(--primary); color: #0f172a !important; }
+    .btn-green { background: #10b981; }
+    .btn-wa { background: #25d366; color: #052e16 !important; }
+    .btn-blue { background: #2563eb; }
+    .btn-outline { background: transparent; border: 1.5px solid var(--primary) !important; color: var(--accent) !important; }
+
+    .theme-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .theme-chip {
+      padding: 7px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+      background: var(--bg); color: var(--muted); border: 1px solid rgba(255,255,255,0.14); cursor: pointer;
+    }
+    .theme-chip.active { background: var(--primary); color: #0f172a; border-color: var(--primary); }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(255,255,255,0.1);
+      display: flex; justify-content: space-around;
+      padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
+      z-index: 50;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); font-size: 11px; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; padding: 4px 10px;
+    }
+    .nav-btn span.ico { font-size: 20px; }
+    .nav-btn.active { color: var(--accent); }
+
+    /* Full-Screen Alarm Overlay Modal */
+    .alarm-overlay {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: rgba(5, 8, 16, 0.94); padding: 22px;
+      align-items: center; justify-content: center;
+    }
+    .alarm-overlay.show { display: flex; }
+    .alarm-modal {
+      width: 100%; max-width: 400px; background: #111827;
+      border: 2px solid var(--primary); border-radius: 26px; padding: 28px 22px; text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.7);
+    }
+    .alarm-ok-btn {
+      width: 100%; padding: 18px; border-radius: 18px; border: none;
+      background: linear-gradient(135deg, #10b981, #059669); color: #fff;
+      font-size: 22px; font-weight: 900; cursor: pointer; margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TAB 1: VAKİTLER -->
+  <section id="tab-vakitler" class="page active">
+    <div class="top-bar">
+      <div class="icon-pill">🕌</div>
+      <div style="flex:1; min-width:0;">
+        <div id="lbl-city" class="city-name">İstanbul</div>
+        <div id="lbl-date" class="date-sub">Yükleniyor...</div>
+      </div>
+      <button class="icon-btn" title="GPS ile Şehir Bul" onclick="detectGps()">📍</button>
+      <button class="icon-btn" title="Yenile" onclick="loadTimings(true)">↻</button>
+    </div>
+
+    <div id="keraat-banner" class="keraat-banner">⚠️ KERAAT VAKTİ — Nafile Namaz Kılınmaz</div>
+
+    <div id="ramazan-home-banner" class="ramazan-banner" onclick="switchTab('dinigunler', true)">
+      <div class="ramazan-banner-top">
+        <span id="ramazan-day-title">🌙 Mübarek Ramazan</span>
+        <span>İmsakiye ➔</span>
+      </div>
+      <div id="ramazan-home-sub" class="ramazan-banner-sub">İftara kalan süre hesaplanıyor...</div>
+    </div>
+
+    <div class="card hero-card">
+      <div id="lbl-hijri" class="hijri-pill">🌙 Hicri Takvim</div>
+      <div id="lbl-next-title" class="countdown-title">Sıradaki Vakte Kalan Süre</div>
+      <div id="lbl-countdown" class="countdown-clock">--:--:--</div>
+    </div>
+
+    <div id="prayer-list"></div>
+
+    <a id="ad-card" class="ad-card" href="https://www.erntasarim.com" target="_blank" rel="noopener">
+      <div style="font-size:24px;">💎</div>
+      <div style="flex:1; min-width:0;">
+        <div id="ad-title" style="color:#fde047; font-weight:800; font-size:14px;">ERN TASARIM</div>
+        <div id="ad-slogan" style="color:#cbd5e1; font-size:12px;">Kişiye Özel Lüks Mücevher &amp; 3D Çizim</div>
+      </div>
+      <div style="color:#38bdf8; font-weight:800;">➔</div>
+    </a>
+  </section>
+
+  <!-- TAB 2: DİNİ GÜNLER & RAMAZAN İMSAKİYESİ -->
+  <section id="tab-dinigunler" class="page">
+    <div class="section-title">🌙 Dini Günler &amp; İmsakiye</div>
+
+    <div id="next-holiday-box" class="next-holiday-card"></div>
+
+    <!-- Ramazan İmsakiyesi Kartı -->
+    <div class="card" id="imsakiye-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <div style="font-weight:800; font-size:16px; color:var(--accent);">🌙 Ramazan İmsakiyesi</div>
+          <div id="imsakiye-status" style="font-size:12px; color:var(--muted); margin-top:2px;"></div>
+        </div>
+        <button id="btn-toggle-imsakiye" class="btn btn-outline" style="width:auto; padding:8px 12px; margin:0; font-size:12px;" onclick="toggleImsakiye()">
+          İmsakiyeyi Aç
+        </button>
+      </div>
+      <div id="imsakiye-body" style="display:none; margin-top:10px;">
+        <div id="imsakiye-loading" style="font-size:13px; color:var(--muted); text-align:center; padding:12px;">Yükleniyor...</div>
+        <div class="imsakiye-wrap" id="imsakiye-table-wrap"></div>
+      </div>
+    </div>
+
+    <div style="font-weight:800; font-size:15px; color:var(--accent); margin: 14px 0 8px;">📅 2026 – 2027 Diyanet Dini Günler Takvimi</div>
+    <div id="holidays-list"></div>
+  </section>
+
+  <!-- TAB 3: KIBLE PUSULASI -->
+  <section id="tab-kible" class="page">
+    <div class="section-title" style="text-align:center;">🧭 Kıble Pusulası</div>
+    <div id="kible-subtitle" style="text-align:center; color:var(--accent); font-weight:700; font-size:13.5px;"></div>
+
+    <div id="compass-circle" class="compass-circle">
+      <div id="compass-ring" class="compass-ring">
+        <div class="compass-dir" style="top:2px; left:50%; transform:translateX(-50%); color:#ef4444;">K</div>
+        <div class="compass-dir" style="bottom:2px; left:50%; transform:translateX(-50%);">G</div>
+        <div class="compass-dir" style="right:6px; top:50%; transform:translateY(-50%);">D</div>
+        <div class="compass-dir" style="left:6px; top:50%; transform:translateY(-50%);">B</div>
+      </div>
+      <div id="compass-needle" class="compass-needle">
+        <div style="font-size:28px;">🕋</div>
+        <div style="width:5px; height:76px; background:var(--primary); border-radius:4px;"></div>
+        <div style="height:56px;"></div>
+      </div>
+      <div style="width:16px; height:16px; border-radius:50%; background:#fff; border:3px solid var(--primary); z-index:2;"></div>
+    </div>
+
+    <div id="kible-status" class="card" style="text-align:center; font-weight:700; font-size:14.5px;">
+      Pusula sensörünü başlatmak için aşağıdaki butona dokunun.
+    </div>
+    <button class="btn btn-primary" onclick="enableIosCompass()">🧭 iPhone Pusulasını Başlat</button>
+    <a class="btn btn-outline" style="text-decoration:none;" href="https://qiblafinder.withgoogle.com/" target="_blank" rel="noopener">🌍 Google Kıble Bulucu (AR)</a>
+  </section>
+
+  <!-- TAB 4: AYARLAR & TAVSİYE ET -->
+  <section id="tab-ayarlar" class="page">
+    <div class="section-title">⚙️ Ayarlar</div>
+
+    <div class="card">
+      <div style="font-weight:800; font-size:14.5px;">📍 Şehir Seçimi (81 İl)</div>
+      <select id="sel-city" onchange="onCityChanged()"></select>
+      <button class="btn btn-outline" onclick="detectGps()">📍 GPS ile Şehrini Otomatik Bul</button>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:800; font-size:14.5px;">🔔 Erken Uyarı &amp; Alarm Testi</div>
+      <div style="font-size:12px; color:var(--muted); margin-top:4px;">Erken Uyarı Süresi:</div>
+      <select id="sel-warn" onchange="savePrefs()">
+        <option value="0">Kapalı</option>
+        <option value="5">5 dakika önce</option>
+        <option value="10">10 dakika önce</option>
+        <option value="15" selected>15 dakika önce</option>
+        <option value="30">30 dakika önce</option>
+      </select>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="btn btn-blue" style="flex:1; font-size:12.5px;" onclick="showAlarmModal(true, 'Öğle Vaktine ' + getWarnMin() + ' Dk Kaldı')">💧 Erken Uyarı Test</button>
+        <button class="btn btn-primary" style="flex:1; font-size:12.5px;" onclick="showAlarmModal(false, 'Öğle Ezanı Okunuyor')">🕌 Ezan Test</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:800; font-size:14.5px;">🎨 Tema Seçimi</div>
+      <div id="theme-chips" class="theme-chips"></div>
+    </div>
+
+    <div class="card" style="border-color: rgba(37,211,102,0.6);">
+      <div style="font-weight:800; font-size:15px;">💬 Arkadaşına Tavsiye Et (WhatsApp)</div>
+      <div style="font-size:12px; color:var(--muted); margin-top:4px;">Sevdiklerine telefon (iPhone / Android) veya PC indirme linkini tek dokunuşla gönder:</div>
+      <button class="btn btn-wa" onclick="shareWhatsApp('ios')">🍎 iPhone İçin Gönder (WhatsApp iOS)</button>
+      <button class="btn btn-green" onclick="shareWhatsApp('android')">📱 Android İçin Gönder (WhatsApp APK)</button>
+      <button class="btn btn-blue" onclick="shareWhatsApp('pc')">💻 PC İçin Gönder (WhatsApp Windows)</button>
+    </div>
+  </section>
+
+  <!-- ALT MENÜ -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="vakitler" onclick="switchTab('vakitler')"><span class="ico">🕌</span><span>Vakitler</span></button>
+    <button class="nav-btn" data-tab="dinigunler" onclick="switchTab('dinigunler')"><span class="ico">🌙</span><span>Dini Günler</span></button>
+    <button class="nav-btn" data-tab="kible" onclick="switchTab('kible')"><span class="ico">🧭</span><span>Kıble</span></button>
+    <button class="nav-btn" data-tab="ayarlar" onclick="switchTab('ayarlar')"><span class="ico">⚙️</span><span>Ayarlar</span></button>
+  </nav>
+
+  <!-- TAM EKRAN ALARM PENCERESİ -->
+  <div id="alarm-overlay" class="alarm-overlay">
+    <div class="alarm-modal">
+      <div id="al-emoji" style="font-size:52px;">🕌</div>
+      <div id="al-badge" style="display:inline-block; margin-top:8px; padding:4px 14px; border-radius:999px; background:rgba(212,175,55,0.2); color:#fde047; font-weight:800; font-size:12.5px;">EZAN VAKTİ</div>
+      <div id="al-title" style="color:#fde047; font-weight:800; font-size:20px; margin-top:12px;"></div>
+      <div id="al-msg" style="color:#fff; font-weight:800; font-size:21px; line-height:1.45; margin-top:14px;"></div>
+      <button class="alarm-ok-btn" onclick="closeAlarmModal()">✅ TAMAM</button>
+    </div>
+  </div>
+
+<script>
+const CITIES = [
+  ["Adana","Adana",37.00,35.32],["Adiyaman","Adıyaman",37.76,38.28],["Afyonkarahisar","Afyonkarahisar",38.75,30.56],
+  ["Agri","Ağrı",39.72,43.05],["Aksaray","Aksaray",38.37,34.04],["Amasya","Amasya",40.65,35.84],
+  ["Ankara","Ankara",39.93,32.86],["Antalya","Antalya",36.90,30.71],["Ardahan","Ardahan",41.11,42.70],
+  ["Artvin","Artvin",41.18,41.82],["Aydin","Aydın",37.86,27.84],["Balikesir","Balıkesir",39.65,27.88],
+  ["Bartin","Bartın",41.63,32.34],["Batman","Batman",37.88,41.14],["Bayburt","Bayburt",40.26,40.22],
+  ["Bilecik","Bilecik",40.06,30.07],["Bingol","Bingöl",38.89,40.50],["Bitlis","Bitlis",38.40,42.11],
+  ["Bolu","Bolu",40.74,31.61],["Burdur","Burdur",37.72,30.29],["Bursa","Bursa",40.19,29.06],
+  ["Canakkale","Çanakkale",40.16,26.41],["Cankiri","Çankırı",40.60,33.61],["Corum","Çorum",40.55,34.96],
+  ["Denizli","Denizli",37.78,29.09],["Diyarbakir","Diyarbakır",37.91,40.23],["Duzce","Düzce",40.84,31.16],
+  ["Edirne","Edirne",41.68,26.56],["Elazig","Elazığ",38.68,39.23],["Erzincan","Erzincan",39.75,39.50],
+  ["Erzurum","Erzurum",39.90,41.27],["Eskisehir","Eskişehir",39.78,30.52],["Gaziantep","Gaziantep",37.07,37.38],
+  ["Giresun","Giresun",40.91,38.39],["Gumushane","Gümüşhane",40.44,39.51],["Hakkari","Hakkari",37.58,43.73],
+  ["Hatay","Hatay",36.40,36.35],["Igdir","Iğdır",39.92,44.03],["Isparta","Isparta",37.76,30.56],
+  ["Istanbul","İstanbul",41.01,28.98],["Izmir","İzmir",38.42,27.14],["Kahramanmaras","Kahramanmaraş",37.59,36.94],
+  ["Karabuk","Karabük",41.21,32.62],["Karaman","Karaman",37.18,33.23],["Kars","Kars",40.60,43.10],
+  ["Kastamonu","Kastamonu",41.39,33.78],["Kayseri","Kayseri",38.73,35.48],["Kilis","Kilis",36.72,37.12],
+  ["Kirikkale","Kırıkkale",39.85,33.52],["Kirklareli","Kırklareli",41.73,27.22],["Kirsehir","Kırşehir",39.14,34.17],
+  ["Kocaeli","Kocaeli",40.85,29.88],["Konya","Konya",37.87,32.48],["Kutahya","Kütahya",39.42,29.98],
+  ["Malatya","Malatya",38.36,38.31],["Manisa","Manisa",38.62,27.43],["Mardin","Mardin",37.32,40.72],
+  ["Mersin","Mersin",36.80,34.63],["Mugla","Muğla",37.22,28.36],["Mus","Muş",38.95,41.75],
+  ["Nevsehir","Nevşehir",38.62,34.72],["Nigde","Niğde",37.97,34.68],["Ordu","Ordu",40.98,37.88],
+  ["Osmaniye","Osmaniye",37.07,36.25],["Rize","Rize",41.02,40.52],["Sakarya","Sakarya",40.69,30.44],
+  ["Samsun","Samsun",41.29,36.33],["Sanliurfa","Şanlıurfa",37.16,38.80],["Siirt","Siirt",37.93,41.95],
+  ["Sinop","Sinop",42.02,35.15],["Sirnak","Şırnak",37.42,42.49],["Sivas","Sivas",39.75,37.02],
+  ["Tekirdag","Tekirdağ",40.98,27.52],["Tokat","Tokat",40.32,36.55],["Trabzon","Trabzon",41.00,39.72],
+  ["Tunceli","Tunceli",39.11,39.54],["Usak","Uşak",38.68,29.41],["Van","Van",38.49,43.41],
+  ["Yalova","Yalova",40.65,29.27],["Yozgat","Yozgat",39.82,34.81],["Zonguldak","Zonguldak",41.46,31.80]
+];
+
+const THEMES = {
+  altin: { label: "Altın", bg: "#11100c", surface: "#1f1d17", primary: "#d4af37", accent: "#fde047" },
+  mavi: { label: "Mavi", bg: "#0f172a", surface: "#1e293b", primary: "#3b82f6", accent: "#38bdf8" },
+  zumrut: { label: "Zümrüt", bg: "#0a1714", surface: "#132a24", primary: "#10b981", accent: "#34d399" },
+  mor: { label: "Mor", bg: "#110b1c", surface: "#211730", primary: "#a855f7", accent: "#c084fc" },
+  siyah: { label: "Siyah", bg: "#09090b", surface: "#18181b", primary: "#94a3b8", accent: "#e2e8f0" },
+  kirmizi: { label: "Yakut", bg: "#160a0c", surface: "#2a1417", primary: "#ef4444", accent: "#f87171" }
+};
+
+// Diyanet Dini Günler ve Kandiller (2026 - 2027)
+const RELIGIOUS_DAYS = [
+  { date: "2026-01-15", name: "Miraç Kandili", icon: "✨" },
+  { date: "2026-02-02", name: "Berat Kandili", icon: "🌕" },
+  { date: "2026-02-19", name: "Ramazan Başlangıcı (İlk Oruç)", icon: "🌙" },
+  { date: "2026-03-16", name: "Kadir Gecesi", icon: "🌟" },
+  { date: "2026-03-19", name: "Ramazan Bayramı Arefesi", icon: "🕌" },
+  { date: "2026-03-20", name: "Ramazan Bayramı 1. Gün", icon: "🎉" },
+  { date: "2026-05-26", name: "Kurban Bayramı Arefesi", icon: "🕋" },
+  { date: "2026-05-27", name: "Kurban Bayramı 1. Gün", icon: "🐑" },
+  { date: "2026-06-16", name: "Hicri Yılbaşı (1448)", icon: "📅" },
+  { date: "2026-06-25", name: "Aşure Günü", icon: "🥣" },
+  { date: "2026-08-24", name: "Mevlid Kandili", icon: "🌹" },
+  { date: "2026-12-10", name: "Üç Ayların Başlangıcı", icon: "🌙" },
+  { date: "2026-12-10", name: "Regaib Kandili", icon: "✨" },
+  { date: "2027-01-05", name: "Miraç Kandili", icon: "✨" },
+  { date: "2027-01-23", name: "Berat Kandili", icon: "🌕" },
+  { date: "2027-02-08", name: "Ramazan Başlangıcı (1448)", icon: "🌙" },
+  { date: "2027-03-05", name: "Kadir Gecesi", icon: "🌟" },
+  { date: "2027-03-08", name: "Ramazan Bayramı Arefesi", icon: "🕌" },
+  { date: "2027-03-09", name: "Ramazan Bayramı 1. Gün", icon: "🎉" },
+  { date: "2027-05-15", name: "Kurban Bayramı Arefesi", icon: "🕋" },
+  { date: "2027-05-16", name: "Kurban Bayramı 1. Gün", icon: "🐑" },
+  { date: "2027-06-06", name: "Hicri Yılbaşı (1449)", icon: "📅" },
+  { date: "2027-06-15", name: "Aşure Günü", icon: "🥣" },
+  { date: "2027-08-14", name: "Mevlid Kandili", icon: "🌹" }
+];
+
+const RAMADAN_PERIODS = [
+  { hijriYear: 1447, start: "2026-02-19", end: "2026-03-19" },
+  { hijriYear: 1448, start: "2027-02-08", end: "2027-03-08" },
+  { hijriYear: 1449, start: "2028-01-28", end: "2028-02-25" }
+];
+
+const HIJRI_MONTHS = ["Muharrem","Safer","Rebiülevvel","Rebiülahir","Cemaziyelevvel","Cemaziyelahir","Recep","Şaban","Ramazan","Şevval","Zilkade","Zilhicce"];
+const PRAYER_META = [
+  ["İmsak","🌙"],["Güneş","🌅"],["Öğle","☀️"],["İkindi","🌤️"],["Akşam","🌇"],["Yatsı","🌃"]
+];
+
+let state = {
+  city: localStorage.getItem("namaz_city") || "Istanbul",
+  theme: localStorage.getItem("namaz_theme") || "altin",
+  warn: parseInt(localStorage.getItem("namaz_warn") || "15", 10),
+  vakitler: {},
+  hicri: "",
+  lastAlarmKey: "",
+  imsakiyeOpen: false,
+  imsakiyeLoadedKey: ""
+};
+
+let audioCtx = null, alarmInterval = null;
+
+function getCityObj(api) { return CITIES.find(c => c[0] === api) || CITIES.find(c => c[0] === "Istanbul"); }
+function getWarnMin() { return state.warn; }
+
+function applyTheme(key) {
+  const t = THEMES[key] || THEMES.altin;
+  state.theme = key;
+  localStorage.setItem("namaz_theme", key);
+  const r = document.documentElement.style;
+  r.setProperty("--bg", t.bg); r.setProperty("--surface", t.surface);
+  r.setProperty("--primary", t.primary); r.setProperty("--accent", t.accent);
+  renderThemeChips();
+}
+
+function renderThemeChips() {
+  const el = document.getElementById("theme-chips");
+  el.innerHTML = Object.entries(THEMES).map(([k, v]) =>
+    `<div class="theme-chip ${state.theme === k ? 'active' : ''}" onclick="applyTheme('${k}')">${v.label}</div>`
+  ).join("");
+}
+
+function switchTab(name, openImsakiye = false) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  document.getElementById("tab-" + name).classList.add("active");
+  if (name === "dinigunler") {
+    renderReligiousDays();
+    if (openImsakiye && !state.imsakiyeOpen) toggleImsakiye();
+  }
+  if (name === "kible") updateKibleHeader();
+}
+
+function parseTimeToday(hhmm, now) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), h || 0, m || 0, 0);
+}
+
+function getRamadanStatus(now) {
+  const todayStr = now.toISOString().slice(0, 10);
+  const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  for (const p of RAMADAN_PERIODS) {
+    const s = new Date(p.start + "T00:00:00");
+    const e = new Date(p.end + "T23:59:59");
+    if (now >= s && now <= e) {
+      const dayNum = Math.floor((todayMid - s) / 86400000) + 1;
+      return { inRamadan: true, dayNum, hijriYear: p.hijriYear, daysLeft: 0 };
+    }
+    if (s > todayMid) {
+      const daysLeft = Math.ceil((s - todayMid) / 86400000);
+      return { inRamadan: false, dayNum: 0, hijriYear: p.hijriYear, daysLeft, startDate: p.start };
+    }
+  }
+  return { inRamadan: false, dayNum: 0, hijriYear: 1448, daysLeft: 0 };
+}
+
+async function loadTimings(force = false) {
+  const c = getCityObj(state.city);
+  document.getElementById("lbl-city").textContent = c[1];
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const cacheKey = `vakit_${state.city}_${todayKey}`;
+  if (!force) {
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        state.vakitler = parsed.vakitler; state.hicri = parsed.hicri;
+        renderTick(); return;
+      } catch (_) {}
+    }
+  }
+  try {
+    const res = await fetch(`https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(state.city)}&country=Turkey&method=13`);
+    const j = await res.json();
+    const t = j.data.timings;
+    const cl = v => String(v).trim().slice(0, 5);
+    state.vakitler = { "İmsak": cl(t.Fajr), "Güneş": cl(t.Sunrise), "Öğle": cl(t.Dhuhr), "İkindi": cl(t.Asr), "Akşam": cl(t.Maghrib), "Yatsı": cl(t.Isha) };
+    const h = j.data.date.hijri;
+    state.hicri = `${parseInt(h.day, 10)} ${HIJRI_MONTHS[parseInt(h.month.number, 10) - 1]} ${h.year}`;
+    localStorage.setItem(cacheKey, JSON.stringify({ vakitler: state.vakitler, hicri: state.hicri }));
+    renderTick();
+  } catch (e) {
+    document.getElementById("lbl-next-title").textContent = "Vakitler alınamadı (internet kontrol edin)";
+  }
+}
+
+function renderTick() {
+  const now = new Date();
+  document.getElementById("lbl-date").textContent = now.toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  document.getElementById("lbl-hijri").textContent = "🌙 Hicri: " + (state.hicri || "...");
+
+  const v = state.vakitler;
+  if (!v["İmsak"]) return;
+
+  // Keraat
+  const g = parseTimeToday(v["Güneş"], now), o = parseTimeToday(v["Öğle"], now), a = parseTimeToday(v["Akşam"], now);
+  const isKeraat = (now >= g && now <= new Date(g.getTime() + 45*60000)) ||
+                   (now >= new Date(o.getTime() - 45*60000) && now <= o) ||
+                   (now >= new Date(a.getTime() - 45*60000) && now <= a);
+  document.getElementById("keraat-banner").style.display = isKeraat ? "block" : "none";
+
+  // Sıradaki vakit
+  let nextName = "İmsak", nextDt = new Date(parseTimeToday(v["İmsak"], now).getTime() + 86400000);
+  for (const [k] of PRAYER_META) {
+    const dt = parseTimeToday(v[k], now);
+    if (dt > now) { nextName = k; nextDt = dt; break; }
+  }
+  const diffSec = Math.max(0, Math.floor((nextDt - now) / 1000));
+  const hh = String(Math.floor(diffSec / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((diffSec % 3600) / 60)).padStart(2, "0");
+  const ss = String(diffSec % 60).padStart(2, "0");
+  document.getElementById("lbl-next-title").textContent = `${nextName} Vaktine Kalan Süre`;
+  document.getElementById("lbl-countdown").textContent = `${hh}:${mm}:${ss}`;
+
+  // Ramazan Ana Ekran Banner (Ramazan'da otomatik açılır)
+  const ram = getRamadanStatus(now);
+  const ramBanner = document.getElementById("ramazan-home-banner");
+  if (ram.inRamadan) {
+    ramBanner.style.display = "block";
+    document.getElementById("ramazan-day-title").textContent = `🌙 Ramazan'ın ${ram.dayNum}. Günü`;
+    const imsakDt = parseTimeToday(v["İmsak"], now);
+    const iftarDt = parseTimeToday(v["Akşam"], now);
+    let label = "", target = iftarDt;
+    if (now < imsakDt) { label = "Sahur (İmsak) vaktine"; target = imsakDt; }
+    else if (now < iftarDt) { label = "İftara (Akşam)"; target = iftarDt; }
+    else { label = "Yarınki Sahura"; target = new Date(imsakDt.getTime() + 86400000); }
+    const rd = Math.max(0, Math.floor((target - now) / 1000));
+    const rh = String(Math.floor(rd / 3600)).padStart(2, "0");
+    const rm = String(Math.floor((rd % 3600) / 60)).padStart(2, "0");
+    document.getElementById("ramazan-home-sub").textContent = `${label}: ${rh} sa ${rm} dk kaldı • İmsak ${v["İmsak"]} | İftar ${v["Akşam"]}`;
+  } else {
+    ramBanner.style.display = "none";
+  }
+
+  // Vakit listesi
+  document.getElementById("prayer-list").innerHTML = PRAYER_META.map(([k, emo]) => {
+    const isN = k === nextName;
+    return `<div class="prayer-row ${isN ? 'next' : ''}">
+      <div class="prayer-left"><span>${emo}</span><span>${k}</span></div>
+      <div class="prayer-right">
+        ${isN ? '<span class="badge-next">SIRADAKİ</span>' : ''}
+        <span class="prayer-time">${v[k]}</span>
+      </div>
+    </div>`;
+  }).join("");
+
+  // Uygulama açıkken tam dakika & erken uyarı alarmı kontrolü
+  const hmNow = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+  const dayKey = now.toISOString().slice(0, 10);
+  for (const [k] of PRAYER_META) {
+    if (v[k] === hmNow) {
+      const aKey = `ezan_${dayKey}_${k}`;
+      if (state.lastAlarmKey !== aKey) { state.lastAlarmKey = aKey; showAlarmModal(false, `${k} Ezanı Okunuyor (${v[k]})`); }
+    } else if (state.warn > 0) {
+      const eDt = new Date(parseTimeToday(v[k], now).getTime() - state.warn * 60000);
+      const eStr = `${String(eDt.getHours()).padStart(2,"0")}:${String(eDt.getMinutes()).padStart(2,"0")}`;
+      if (eStr === hmNow) {
+        const aKey = `early_${dayKey}_${k}`;
+        if (state.lastAlarmKey !== aKey) { state.lastAlarmKey = aKey; showAlarmModal(true, `${k} Vaktine ${state.warn} Dk Kaldı`); }
+      }
+    }
+  }
+}
+
+function showAlarmModal(isEarly, title) {
+  document.getElementById("al-emoji").textContent = isEarly ? "💧" : "🕌";
+  const badge = document.getElementById("al-badge");
+  badge.textContent = isEarly ? "⏳ ERKEN UYARI" : "🕌 EZAN VAKTİ";
+  badge.style.color = isEarly ? "#7dd3fc" : "#fde047";
+  document.getElementById("al-title").textContent = title;
+  document.getElementById("al-msg").textContent = isEarly
+    ? "Namaz vaktine yaklaşıyorsun, abdestin var mı? Yoksa git abdest al!"
+    : "Ezan okunuyor, hazırlan kalk namazını kıl!";
+  document.getElementById("alarm-overlay").classList.add("show");
+  playSoftChime();
+}
+
+function closeAlarmModal() {
+  document.getElementById("alarm-overlay").classList.remove("show");
+  if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
+}
+
+function playSoftChime() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!audioCtx) audioCtx = new AC();
+    const beep = () => {
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = "sine"; osc.frequency.value = 660;
+      g.gain.setValueAtTime(0.18, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.65);
+    };
+    beep();
+    if (alarmInterval) clearInterval(alarmInterval);
+    alarmInterval = setInterval(beep, 1800);
+  } catch (_) {}
+}
+
+// DİNİ GÜNLER & RAMAZAN İMSAKİYESİ
+function renderReligiousDays() {
+  const now = new Date();
+  const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const ram = getRamadanStatus(now);
+
+  // Ramazan durumu
+  const statusEl = document.getElementById("imsakiye-status");
+  if (ram.inRamadan) {
+    statusEl.textContent = `✨ Ramazan'ın ${ram.dayNum}. günü — İmsakiye otomatik açık!`;
+    if (!state.imsakiyeOpen) {
+      state.imsakiyeOpen = true;
+      document.getElementById("imsakiye-body").style.display = "block";
+      document.getElementById("btn-toggle-imsakiye").textContent = "Gizle";
+      loadRamadanImsakiye(ram.hijriYear);
+    }
+  } else {
+    statusEl.textContent = `Ramazan'a ${ram.daysLeft} gün kaldı (${ram.hijriYear} Hicri İmsakiyesi)`;
+  }
+
+  // Sıradaki dini gün
+  let upcoming = null;
+  const rowsHtml = RELIGIOUS_DAYS.map(item => {
+    const dt = new Date(item.date + "T00:00:00");
+    const diff = Math.round((dt - todayMid) / 86400000);
+    if (!upcoming && diff >= 0) upcoming = { ...item, diff, dt };
+    const dateTr = dt.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+    let pill = "", cls = "";
+    if (diff < 0) { pill = `<span class="days-pill past">✓ Geçti</span>`; cls = "past"; }
+    else if (diff === 0) { pill = `<span class="days-pill soon">✨ BUGÜN!</span>`; cls = "today"; }
+    else { pill = `<span class="days-pill ${diff <= 15 ? 'soon' : ''}">${diff} gün kaldı</span>`; }
+    return `<div class="holiday-row ${cls}">
+      <div>
+        <div style="font-weight:800; font-size:14.5px;">${item.icon} ${item.name}</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:2px;">${dateTr}</div>
+      </div>
+      ${pill}
+    </div>`;
+  }).join("");
+
+  document.getElementById("holidays-list").innerHTML = rowsHtml;
+
+  const box = document.getElementById("next-holiday-box");
+  if (upcoming) {
+    const dTr = upcoming.dt.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+    box.innerHTML = `<div style="font-size:12px; color:#6ee7b7; font-weight:800;">✨ SIRADAKİ DİNİ GÜN</div>
+      <div style="font-size:19px; font-weight:900; margin:4px 0;">${upcoming.icon} ${upcoming.name}</div>
+      <div style="font-size:13px; color:#cbd5e1;">${dTr} • <strong style="color:#fde047;">${upcoming.diff === 0 ? 'BUGÜN!' : upcoming.diff + ' gün kaldı'}</strong></div>`;
+  }
+}
+
+function toggleImsakiye() {
+  state.imsakiyeOpen = !state.imsakiyeOpen;
+  document.getElementById("imsakiye-body").style.display = state.imsakiyeOpen ? "block" : "none";
+  document.getElementById("btn-toggle-imsakiye").textContent = state.imsakiyeOpen ? "Gizle" : "İmsakiyeyi Aç";
+  if (state.imsakiyeOpen) {
+    const ram = getRamadanStatus(new Date());
+    loadRamadanImsakiye(ram.hijriYear);
+  }
+}
+
+async function loadRamadanImsakiye(hijriYear) {
+  const key = `${state.city}_${hijriYear}`;
+  const loadEl = document.getElementById("imsakiye-loading");
+  const wrap = document.getElementById("imsakiye-table-wrap");
+  if (state.imsakiyeLoadedKey === key && wrap.innerHTML) return;
+
+  loadEl.style.display = "block";
+  loadEl.textContent = `${getCityObj(state.city)[1]} için ${hijriYear} Ramazan İmsakiyesi yükleniyor...`;
+  try {
+    const cache = localStorage.getItem("imsakiye_" + key);
+    let days = null;
+    if (cache) {
+      days = JSON.parse(cache);
+    } else {
+      const r = await fetch(`https://api.aladhan.com/v1/hijriCalendarByCity/${hijriYear}/9?city=${encodeURIComponent(state.city)}&country=Turkey&method=13`);
+      const j = await r.json();
+      days = j.data;
+      localStorage.setItem("imsakiye_" + key, JSON.stringify(days));
+    }
+    const todayTr = new Date().toLocaleDateString("en-GB").replace(/\//g, "-"); // DD-MM-YYYY
+    const cl = v => String(v).trim().slice(0, 5);
+    wrap.innerHTML = `<table class="imsakiye">
+      <thead><tr><th>Gün</th><th>Tarih</th><th>İmsak (Sahur)</th><th>Öğle</th><th>İftar (Akşam)</th><th>Teravih/Yatsı</th></tr></thead>
+      <tbody>${days.map((d, i) => {
+        const isToday = d.date.gregorian.date === todayTr;
+        return `<tr class="${isToday ? 'today-row' : ''}">
+          <td>${i + 1}</td>
+          <td>${d.date.gregorian.day}.${d.date.gregorian.month.number}</td>
+          <td style="color:#7dd3fc; font-weight:700;">${cl(d.timings.Fajr)}</td>
+          <td>${cl(d.timings.Dhuhr)}</td>
+          <td style="color:#fde047; font-weight:800;">${cl(d.timings.Maghrib)}</td>
+          <td>${cl(d.timings.Isha)}</td>
+        </tr>`;
+      }).join("")}</tbody></table>`;
+    loadEl.style.display = "none";
+    state.imsakiyeLoadedKey = key;
+  } catch (e) {
+    loadEl.textContent = "İmsakiye yüklenemedi. İnternet bağlantınızı kontrol edin.";
+  }
+}
+
+// KIBLE PUSULASI (iOS Safari + Android)
+function calcQibla(lat, lng) {
+  const kLat = 21.422487 * Math.PI / 180, kLng = 39.826206 * Math.PI / 180;
+  const rLat = lat * Math.PI / 180, rLng = lng * Math.PI / 180, dL = kLng - rLng;
+  const y = Math.sin(dL) * Math.cos(kLat);
+  const x = Math.cos(rLat) * Math.sin(kLat) - Math.sin(rLat) * Math.cos(kLat) * Math.cos(dL);
+  return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+}
+
+function updateKibleHeader() {
+  const c = getCityObj(state.city);
+  const q = calcQibla(c[2], c[3]);
+  document.getElementById("kible-subtitle").textContent = `${c[1]} • Kıble Açısı: ${q.toFixed(1)}°`;
+}
+
+function handleOrientation(e) {
+  let heading = null;
+  if (typeof e.webkitCompassHeading === "number") heading = e.webkitCompassHeading;
+  else if (typeof e.alpha === "number") heading = (360 - e.alpha) % 360;
+  if (heading === null) return;
+
+  const c = getCityObj(state.city);
+  const qibla = calcQibla(c[2], c[3]);
+  const rel = (qibla - heading + 360) % 360;
+  const delta = ((rel + 180) % 360) - 180;
+  const aligned = Math.abs(delta) <= 6;
+
+  document.getElementById("compass-ring").style.transform = `rotate(${-heading}deg)`;
+  document.getElementById("compass-needle").style.transform = `rotate(${rel}deg)`;
+  document.getElementById("compass-circle").classList.toggle("aligned", aligned);
+  document.getElementById("kible-status").textContent = aligned
+    ? "✅ Kıble Yönündesiniz! (Kabe karşınızda)"
+    : (delta > 0 ? `↪️ Telefonu ${Math.round(Math.abs(delta))}° SAĞA çevirin` : `↩️ Telefonu ${Math.round(Math.abs(delta))}° SOLA çevirin`);
+}
+
+async function enableIosCompass() {
+  updateKibleHeader();
+  try {
+    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+      const res = await DeviceOrientationEvent.requestPermission();
+      if (res !== "granted") { document.getElementById("kible-status").textContent = "⚠️ Pusula izni verilmedi."; return; }
+    }
+    window.addEventListener("deviceorientation", handleOrientation, true);
+    document.getElementById("kible-status").textContent = "🧭 Pusula aktif! Telefonu yere paralel tutun.";
+  } catch (e) {
+    document.getElementById("kible-status").textContent = "Pusula başlatılamadı; Google Kıble Bulucu'yu kullanabilirsiniz.";
+  }
+}
+
+// GPS Şehir Bul
+function detectGps() {
+  if (!navigator.geolocation) return alert("Konum desteklenmiyor.");
+  navigator.geolocation.getCurrentPosition(pos => {
+    const { latitude: lat, longitude: lng } = pos.coords;
+    let best = CITIES[39], bestD = 1e9;
+    for (const c of CITIES) {
+      const d = Math.hypot(c[2] - lat, c[3] - lng);
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    state.city = best[0];
+    localStorage.setItem("namaz_city", state.city);
+    document.getElementById("sel-city").value = state.city;
+    state.imsakiyeLoadedKey = "";
+    loadTimings(true);
+    updateKibleHeader();
+  }, () => alert("Konum izni alınamadı."));
+}
+
+function onCityChanged() {
+  state.city = document.getElementById("sel-city").value;
+  localStorage.setItem("namaz_city", state.city);
+  state.imsakiyeLoadedKey = "";
+  loadTimings(true);
+  updateKibleHeader();
+}
+
+function savePrefs() {
+  state.warn = parseInt(document.getElementById("sel-warn").value, 10);
+  localStorage.setItem("namaz_warn", String(state.warn));
+}
+
+function shareWhatsApp(type) {
+  let msg = "";
+  if (type === "ios") {
+    msg = "Selamun Aleyküm! 🕌 iPhone için Namaz Hatırlatıcı Pro uygulamasını seninle paylaşıyorum. Ezan vakitleri, Kıble pusulası, Dini Günler ve Ramazan İmsakiyesi hepsi bir arada!\n\n🍎 iPhone'a Kur / Aç:\nhttps://www.erntasarim.com/uygulamalar/namaz/\n\n🌐 Tüm Sürümler:\nhttps://www.erntasarim.com/uygulamalar";
+  } else if (type === "android") {
+    msg = "Selamun Aleyküm! 🕌 Android için Namaz Hatırlatıcı Pro uygulamasını seninle paylaşıyorum!\n\n📱 Android APK İndir:\nhttps://www.erntasarim.com/indir/namaz-apk\n\n🌐 Tüm Sürümler:\nhttps://www.erntasarim.com/uygulamalar";
+  } else {
+    msg = "Selamun Aleyküm! 🕌 Bilgisayar için Namaz Hatırlatıcı Pro programını seninle paylaşıyorum!\n\n💻 Windows PC İndir:\nhttps://www.erntasarim.com/indir/namaz-pc\n\n🌐 Tüm Sürümler:\nhttps://www.erntasarim.com/uygulamalar";
+  }
+  window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+}
+
+// Reklam & Canlı iOS Telemetri
+async function loadAdAndPing() {
+  let teleUrl = "https://script.google.com/macros/s/AKfycbwMyTOLGg-IVgydNXwcAU2yXYqihb-KYp1br1QXx1I0ukxSXhKyzQs3MkE-GNpw712uNg/exec";
+  try {
+    const r = await fetch("/data/reklamlar.json");
+    if (r.ok) {
+      const d = await r.json();
+      if (d.telemetri_api_url) teleUrl = d.telemetri_api_url;
+      const ad = (d.programlar && d.programlar.namaz) || d.genel;
+      if (ad && ad.aktif !== false) {
+        document.getElementById("ad-title").textContent = ad.baslik || "ERN TASARIM";
+        document.getElementById("ad-slogan").textContent = ad.slogan || "Kişiye Özel Lüks Mücevher & 3D Çizim";
+        if (ad.hedef_url) document.getElementById("ad-card").href = ad.hedef_url;
+      }
+    }
+  } catch (_) {}
+
+  let devId = localStorage.getItem("namaz_ios_dev_id");
+  if (!devId) {
+    devId = "ios-" + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem("namaz_ios_dev_id", devId);
+  }
+  try {
+    fetch(teleUrl, {
+      method: "POST", mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "ping",
+        device_id: devId,
+        app: "Namaz Hatırlatıcı Pro (iOS)",
+        city: state.city,
+        os: "iOS",
+        version: "2.4.0"
+      })
+    });
+  } catch (_) {}
+}
+
+// Başlangıç
+(function init() {
+  const sel = document.getElementById("sel-city");
+  sel.innerHTML = CITIES.map(c => `<option value="${c[0]}">${c[1]}</option>`).join("");
+  sel.value = state.city;
+  document.getElementById("sel-warn").value = String(state.warn);
+  applyTheme(state.theme);
+  loadTimings(false);
+  loadAdAndPing();
+  setInterval(renderTick, 1000);
+  setInterval(loadAdAndPing, 5 * 60 * 1000);
+})();
+</script>
+</body>
+</html>

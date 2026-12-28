@@ -1,0 +1,16 @@
+{
+  "name": "Namaz Hatırlatıcı Pro",
+  "short_name": "Namaz Pro",
+  "start_url": "/uygulamalar/namaz/",
+  "scope": "/uygulamalar/namaz/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
