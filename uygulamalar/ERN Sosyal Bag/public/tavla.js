@@ -3,6 +3,33 @@
 GAME_TITLES.tavla = "🎲🪵 Tavla";
 const DICE_FACES = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
 
+let boardFullscreen = false;
+let tavlaPendingMode = null;
+
+function setBoardFullscreen(on) {
+  boardFullscreen = !!on;
+  const gm = document.getElementById("gameModal");
+  if (gm) {
+    gm.classList.toggle("board-fullscreen", boardFullscreen);
+    gm.classList.toggle("tavla-fullscreen", boardFullscreen);
+  }
+}
+
+function toggleBoardFullscreen() {
+  setBoardFullscreen(!boardFullscreen);
+  if (gameState.current === "tavla" && gameState.tavla) renderTavla();
+  else if (gameState.current === "dama") renderDama();
+  else if (gameState.current === "chess") renderChess();
+}
+
+function toggleFsDrawer() {
+  const el = document.getElementById("fsDrawer");
+  if (el) el.style.display = el.style.display === "none" ? "flex" : "none";
+}
+
+function setTavlaFullscreen(on) { setBoardFullscreen(on); }
+function toggleTavlaFullscreen() { toggleBoardFullscreen(); }
+
 // Hook cleanly into games.js lifecycle
 const _tavlaOrigStartBoard = startBoardGame;
 startBoardGame = function (kind, waiting = false) {
@@ -13,20 +40,72 @@ startBoardGame = function (kind, waiting = false) {
     document.getElementById("gameBackBtn").style.display = "inline-flex";
     document.getElementById("gameMenuView").style.display = "none";
     document.getElementById("gamePlayView").style.display = "flex";
-    initTavla();
-    renderTavla();
+    if (gameState.mySide === "w" && !tavlaPendingMode) {
+      // Önce Erkek Tavlası mı Kız Tavlası mı seç — oyun başlayınca kilitlenir!
+      gameState.tavla = null;
+      renderTavlaModePicker();
+    } else {
+      initTavla(tavlaPendingMode || "erkek");
+      tavlaPendingMode = null;
+      renderTavla();
+    }
     return;
   }
+  setTavlaFullscreen(false);
   return _tavlaOrigStartBoard(kind, waiting);
 };
+
+const _tavlaOrigClose = closeGameModal;
+closeGameModal = function () {
+  setTavlaFullscreen(false);
+  return _tavlaOrigClose();
+};
+
+const _tavlaOrigShowMenu = showGameMenu;
+showGameMenu = function () {
+  setTavlaFullscreen(false);
+  return _tavlaOrigShowMenu();
+};
+
+// Fullscreen helpers defined above
+
+function renderTavlaModePicker() {
+  const playEl = document.getElementById("gamePlayView");
+  playEl.innerHTML = `
+    <div style="text-align:center;padding:8px 0;">
+      <div style="font-size:16px;font-weight:800;margin-bottom:4px;">🎲 Hangi Tavlayı Oynamak İstersin?</div>
+      <div style="font-size:12.5px;color:var(--muted);">Seçtiğin kuralla oyun kilitlenir ve başlar.</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="game-card" onclick="pickTavlaModeAndStart('erkek')" style="padding:18px 12px;border-color:#d4af37;">
+        <div class="game-card-icon">🪵🎲</div>
+        <div class="game-card-title">Erkek Tavlası</div>
+        <div class="game-card-sub">Klasik 2-5-3-5 dizilim • Kırmalı &amp; Mars</div>
+      </div>
+      <div class="game-card" onclick="pickTavlaModeAndStart('kiz')" style="padding:18px 12px;border-color:#f472b6;">
+        <div class="game-card-icon">🎀🎲</div>
+        <div class="game-card-title">Kız Tavlası</div>
+        <div class="game-card-sub">15 taş köşede • Kırmasız hızlı yarış</div>
+      </div>
+    </div>
+  `;
+}
+
+function pickTavlaModeAndStart(mode) {
+  initTavla(mode);
+  sendGameSync({ type: "game-move", game: "tavla", state: gameState.tavla });
+  renderTavla();
+}
 
 const _tavlaOrigHandleWS = handleGameWSMessage;
 handleGameWSMessage = function (msg) {
   if (msg.type === "game-accept" && gameState.current === "tavla") {
     gameState.waitingAccept = false;
-    showRichToast("🎲 Tavla Başladı!", `${msg.fromName} masaya oturdu, zar at!`);
-    sendGameSync({ type: "game-move", game: "tavla", state: gameState.tavla });
-    renderTavla();
+    showRichToast("🎲 Tavla Başladı!", `${msg.fromName} masaya oturdu!`);
+    if (gameState.tavla) {
+      sendGameSync({ type: "game-move", game: "tavla", state: gameState.tavla });
+      renderTavla();
+    }
     return;
   }
   if (msg.type === "game-move" && msg.game === "tavla" && msg.state) {
@@ -264,12 +343,14 @@ function renderTavla() {
   const legalTargets = legalMoves.map(m => m.to);
   const canBearOffNow = legalTargets.includes("off");
 
+  const canRollNow = myTurn && !g.winner && g.movesLeft.length === 0 && !gameState.waitingAccept;
+
   const status = gameState.waitingAccept
     ? `⏳ ${escapeHtml(gameState.peerName)} daveti kabul etmesi bekleniyor...`
     : g.winner
       ? escapeHtml(g.note)
       : myTurn
-        ? (g.movesLeft.length ? `🟢 Sıra Sende! Kalan zar: [${g.movesLeft.join(", ")}]` : "🟢 Sıra Sende! Zar At butonuna bas")
+        ? (g.movesLeft.length ? `🟢 Sıra Sende! Kalan zar: [${g.movesLeft.join(", ")}]` : "🟢 Sıra Sende! Tahtadaki zarlara dokun")
         : `⏳ Sıra ${escapeHtml(gameState.peerName)} tarafında...`;
 
   // Top row: 13..18 | BAR | 19..24
@@ -284,31 +365,41 @@ function renderTavla() {
   botRow += `<div class="tavla-bar" title="Toplanan Taşlar" style="font-size:9px;">⚪${g.off.w}<br/>⚫${g.off.b}</div>`;
   for (let i = 6; i >= 1; i--) botRow += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
 
-  const diceStr = g.dice.length ? `${DICE_FACES[g.dice[0]]} ${DICE_FACES[g.dice[1]]}` : "🎲 🎲";
+  const d1Face = g.dice.length ? DICE_FACES[g.dice[0]] : "⚄";
+  const d2Face = g.dice.length ? DICE_FACES[g.dice[1]] : "⚅";
+  const modeLabel = g.mode === "kiz" ? "🎀 Kız Tavlası" : "🪵 Erkek Tavlası";
 
-  const modeBar = `
-    <div style="display:flex;gap:6px;justify-content:center;">
-      <button class="btn btn-sm ${g.mode !== "kiz" ? "btn-primary" : ""}" onclick="switchTavlaMode('erkek')">🪵 Erkek Tavlası (Klasik)</button>
-      <button class="btn btn-sm ${g.mode === "kiz" ? "btn-primary" : ""}" onclick="switchTavlaMode('kiz')">🎀 Kız Tavlası</button>
-    </div>
-  `;
+  const fsMenu = boardFullscreen ? `
+    <button type="button" class="fs-fab" onclick="toggleFsDrawer()" title="Menü">☰</button>
+    <div id="fsDrawer" class="fs-drawer" style="display:none;">
+      <div style="font-size:12px;font-weight:700;color:#fde047;">${modeLabel} • ${status}</div>
+      ${canBearOffNow ? `<button class="btn btn-success btn-sm" onclick="clickTavlaPoint('off')">✨ Taş Topla</button>` : ""}
+      <button class="btn btn-sm" onclick="toggleBoardFullscreen()">🗗 Normal Boyut</button>
+      <button class="btn btn-sm" onclick="setBoardFullscreen(false);renderTavlaModePicker();">🔄 Yeni Oyun</button>
+      <button class="btn btn-sm btn-danger" onclick="setBoardFullscreen(false);showGameMenu();">← Oyunlara Dön</button>
+    </div>` : "";
 
   playEl.innerHTML = `
-    ${modeBar}
-    <div class="board-status">${status}</div>
+    ${fsMenu}
+    <div class="fs-hide" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;width:100%;">
+      <span class="contact-badge" style="font-size:12px;font-weight:800;">${modeLabel}</span>
+      <span style="font-size:12px;font-weight:700;color:var(--text);">${status}</span>
+      <div style="display:flex;gap:5px;">
+        ${canBearOffNow ? `<button class="btn btn-success btn-sm" onclick="clickTavlaPoint('off')">✨ Taş Topla</button>` : ""}
+        <button class="btn btn-sm" onclick="toggleBoardFullscreen()" title="Dev Ekran (Düğmesiz)">⛶ Tam Ekran</button>
+        <button class="btn btn-sm" onclick="renderTavlaModePicker()" title="Yeni Oyun">🔄</button>
+      </div>
+    </div>
     <div class="tavla-board">
       <div class="tavla-half">${topRow}</div>
       <div class="tavla-half">${botRow}</div>
+      <button type="button" class="tavla-dice-overlay ${canRollNow ? "can-roll" : ""}" onclick="${canRollNow ? "rollTavlaDice()" : ""}" title="${canRollNow ? "Zar atmak için dokun!" : "Zarlar"}">
+        <span class="tavla-die">${d1Face}</span>
+        <span class="tavla-die">${d2Face}</span>
+        ${canRollNow ? `<span class="tavla-die-hint">Dokun</span>` : ""}
+      </button>
     </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-      <div class="tavla-dice-box">${diceStr}</div>
-      <div style="display:flex;gap:6px;">
-        ${myTurn && !g.winner && g.movesLeft.length === 0 ? `<button class="btn btn-primary" onclick="rollTavlaDice()">🎲 Zar At</button>` : ""}
-        ${canBearOffNow ? `<button class="btn btn-success" onclick="clickTavlaPoint('off')">✨ Taş Topla</button>` : ""}
-        <button class="btn btn-sm" onclick="switchTavlaMode('${g.mode || "erkek"}')">🔄</button>
-      </div>
-    </div>
-    <div style="font-size:12px;color:var(--muted);display:flex;justify-content:space-between;">
+    <div class="fs-hide" style="font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;width:100%;">
       <span>${gameState.mySide === "w" ? "⚪ Beyaz Sensin (24→1)" : "⚫ Siyah Sensin (1→24)"}</span>
       <span>Toplanan: ⚪${g.off.w}/15 • ⚫${g.off.b}/15</span>
     </div>

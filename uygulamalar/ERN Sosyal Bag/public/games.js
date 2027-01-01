@@ -407,12 +407,25 @@ function renderDama() {
       cells += `<div class="sq ${(r + c) % 2 === 0 ? "light" : "dark"} ${isSel ? "selected" : ""} ${isLeg ? "legal" : ""}" onclick="clickDamaSq(${r},${c})">${p ? `<div class="dama-piece ${p.color}">${p.king ? "👑" : ""}</div>` : ""}</div>`;
     }
   }
-  playEl.innerHTML = `
-    <div class="board-status">${status}</div>
-    <div class="board-grid-8">${cells}</div>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <span style="font-size:12px;color:var(--muted);">🟢 Rakip: ${escapeHtml(gameState.peerName)} (${gameState.mySide === "w" ? "⚪ Sensin" : "⚫ Sensin"})</span>
+  const isFs = typeof boardFullscreen !== "undefined" && boardFullscreen;
+  const fsMenu = isFs ? `
+    <button type="button" class="fs-fab" onclick="toggleFsDrawer()" title="Menü">☰</button>
+    <div id="fsDrawer" class="fs-drawer" style="display:none;">
+      <div style="font-size:12px;font-weight:700;color:#fde047;">${status}</div>
+      <button class="btn btn-sm" onclick="toggleBoardFullscreen()">🗗 Normal Boyut</button>
       <button class="btn btn-sm" onclick="initDama();sendGameSync({type:'game-reset',game:'dama'});renderDama();">🔄 Yeni Oyun</button>
+      <button class="btn btn-sm btn-danger" onclick="setBoardFullscreen(false);showGameMenu();">← Oyunlara Dön</button>
+    </div>` : "";
+  playEl.innerHTML = `
+    ${fsMenu}
+    <div class="board-status fs-hide">${status}</div>
+    <div class="board-grid-8">${cells}</div>
+    <div class="fs-hide" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span style="font-size:12px;color:var(--muted);">🟢 Rakip: ${escapeHtml(gameState.peerName)} (${gameState.mySide === "w" ? "⚪ Sensin" : "⚫ Sensin"})</span>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sm" onclick="toggleBoardFullscreen()">⛶ Tam Ekran</button>
+        <button class="btn btn-sm" onclick="initDama();sendGameSync({type:'game-reset',game:'dama'});renderDama();">🔄</button>
+      </div>
     </div>
   `;
 }
@@ -491,15 +504,29 @@ function renderChess() {
       const p = g.board[r][c];
       const isSel = g.selected && g.selected[0] === r && g.selected[1] === c;
       const isLeg = legal.some(([lr, lc]) => lr === r && lc === c);
-      cells += `<div class="sq ${(r + c) % 2 === 0 ? "light" : "dark"} ${isSel ? "selected" : ""} ${isLeg ? "legal" : ""}" onclick="clickChessSq(${r},${c})">${p ? CHESS_GLYPHS[p] : ""}</div>`;
+      const pieceHtml = p ? `<span class="${p[0] === "w" ? "chess-w" : "chess-b"}">${CHESS_GLYPHS[p]}</span>` : "";
+      cells += `<div class="sq ${(r + c) % 2 === 0 ? "light" : "dark"} ${isSel ? "selected" : ""} ${isLeg ? "legal" : ""}" onclick="clickChessSq(${r},${c})">${pieceHtml}</div>`;
     }
   }
-  playEl.innerHTML = `
-    <div class="board-status">${status}</div>
-    <div class="board-grid-8">${cells}</div>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <span style="font-size:12px;color:var(--muted);">🟢 Rakip: ${escapeHtml(gameState.peerName)} (${gameState.mySide === "w" ? "♔ Beyaz" : "♚ Siyah"})</span>
+  const isFs = typeof boardFullscreen !== "undefined" && boardFullscreen;
+  const fsMenu = isFs ? `
+    <button type="button" class="fs-fab" onclick="toggleFsDrawer()" title="Menü">☰</button>
+    <div id="fsDrawer" class="fs-drawer" style="display:none;">
+      <div style="font-size:12px;font-weight:700;color:#fde047;">${status}</div>
+      <button class="btn btn-sm" onclick="toggleBoardFullscreen()">🗗 Normal Boyut</button>
       <button class="btn btn-sm" onclick="initChess();sendGameSync({type:'game-reset',game:'chess'});renderChess();">🔄 Yeni Oyun</button>
+      <button class="btn btn-sm btn-danger" onclick="setBoardFullscreen(false);showGameMenu();">← Oyunlara Dön</button>
+    </div>` : "";
+  playEl.innerHTML = `
+    ${fsMenu}
+    <div class="board-status fs-hide">${status}</div>
+    <div class="board-grid-8">${cells}</div>
+    <div class="fs-hide" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span style="font-size:12px;color:var(--muted);">🟢 Rakip: ${escapeHtml(gameState.peerName)} (${gameState.mySide === "w" ? "♔ Beyaz" : "♚ Siyah"})</span>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sm" onclick="toggleBoardFullscreen()">⛶ Tam Ekran</button>
+        <button class="btn btn-sm" onclick="initChess();sendGameSync({type:'game-reset',game:'chess'});renderChess();">🔄</button>
+      </div>
     </div>
   `;
 }

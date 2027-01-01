@@ -1731,29 +1731,33 @@ async function toggleCam() {
 
 async function switchCamera() {
   if (!state.localStream || !state.isVideoCall) return;
-  state.facingMode = state.facingMode === "user" ? "environment" : "user";
+  const prevMode = state.facingMode || "user";
+  const nextMode = prevMode === "user" ? "environment" : "user";
   try {
-    const newStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: state.facingMode, width: { ideal: 640 }, height: { ideal: 480 } }
-    });
-    const newVideoTrack = newStream.getVideoTracks()[0];
-    if (!newVideoTrack) return;
-
+    // Android'de kamera meşgul hatası olmaması için önce eski video izini kapat!
     const oldVideoTracks = state.localStream.getVideoTracks();
     oldVideoTracks.forEach(t => {
       t.stop();
       state.localStream.removeTrack(t);
     });
+
+    const newStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: nextMode }, width: { ideal: 640 }, height: { ideal: 480 } }
+    });
+    const newVideoTrack = newStream.getVideoTracks()[0];
+    if (!newVideoTrack) return;
+
+    state.facingMode = nextMode;
     state.localStream.addTrack(newVideoTrack);
     document.getElementById("localVideo").srcObject = state.localStream;
 
     if (state.pc) {
-      const sender = state.pc.getSenders().find(s => s.track && s.track.kind === "video");
+      const sender = state.pc.getSenders().find(s => !s.track || s.track.kind === "video");
       if (sender) await sender.replaceTrack(newVideoTrack);
     }
-    showRichToast("🔄 Kamera Değiştirildi", state.facingMode === "user" ? "Ön kamera aktif" : "Arka kamera aktif");
+    showRichToast("🔄 Kamera Çevrildi", nextMode === "user" ? "Ön kamera aktif" : "Arka kamera aktif");
   } catch (_) {
-    showRichToast("Kamera Çevrilemedi", "Bu cihazda ikinci kamera bulunamadı.");
+    showRichToast("Kamera Çevrilemedi", "Bu cihazda ikinci kamera açılamadı.");
   }
 }
 
@@ -1832,6 +1836,11 @@ function connectWS() {
     if (msg.type === "joined") {
       state.myId = msg.myId;
       state.messages = msg.history || [];
+      try {
+        if (window.AndroidAudio && typeof window.AndroidAudio.registerBackgroundPhone === "function") {
+          window.AndroidAudio.registerBackgroundPhone(state.myId, msg.name || state.myName);
+        }
+      } catch (_) {}
       renderMessages();
       syncContactsDirectory();
     } else if (msg.type === "presence") {

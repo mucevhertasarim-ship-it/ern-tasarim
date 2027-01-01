@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import re
@@ -15,6 +16,23 @@ PORT = int(os.environ.get("PORT") or os.environ.get("SOSYALBAG_PORT") or "8090")
 
 # Connected WebSocket clients: normalized_phone -> {ws, name, phone, displayPhone}
 CLIENTS: dict[str, dict] = {}
+# Background Android CallListenerService polling heartbeat: norm_phone -> unix_ts
+BG_ONLINE: dict[str, float] = {}
+# Buffered ringing calls for locked/waking phones: target_norm -> offer payload + ts
+PENDING_CALLS: dict[str, dict] = {}
+PENDING_ICE: dict[str, list[dict]] = {}
+PENDING_NOTIFS: dict[str, list[dict]] = {}
+USER_WAKE_EVENTS: dict[str, asyncio.Event] = {}
+
+
+def is_bg_online(phone: str) -> bool:
+    return (time.time() - BG_ONLINE.get(phone, 0)) < 55
+
+
+def wake_user(phone: str) -> None:
+    ev = USER_WAKE_EVENTS.get(phone)
+    if ev:
+        ev.set()
 
 # Multiplayer İsim-Şehir rooms: room_code -> state
 ISIM_SEHIR_ROOMS: dict[str, dict] = {}
@@ -145,7 +163,9 @@ STORE = load_store()
 
 
 async def broadcast_presence() -> None:
-    online_phones = list(CLIENTS.keys())
+    now = time.time()
+    bg_active = {p for p, ts in list(BG_ONLINE.items()) if now - ts < 55}
+    online_phones = list(set(CLIENTS.keys()) | bg_active)
     registered_users = {
         p: {
             "name": u.get("name", ""),
@@ -242,6 +262,17 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 }, ensure_ascii=False))
                 await broadcast_presence()
 
+                # Eğer telefon kilitliyken bekleyen bir arama varsa hemen WebView'a düşür!
+                pc = PENDING_CALLS.get(my_phone)
+                if pc and (time.time() - pc.get("_ts", 0)) < 45:
+                    offer_msg = {k: v for k, v in pc.items() if not k.startswith("_")}
+                    try:
+                        await ws.send_str(json.dumps(offer_msg, ensure_ascii=False))
+                        for ice_msg in PENDING_ICE.get(my_phone, []):
+                            await ws.send_str(json.dumps(ice_msg, ensure_ascii=False))
+                    except Exception:
+                        pass
+
             elif mtype == "chat":
                 if not my_phone or my_phone not in CLIENTS:
                     continue
@@ -291,6 +322,14 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                             await CLIENTS[tid]["ws"].send_str(out)
                         except Exception:
                             pass
+                    elif tid != my_phone and is_bg_online(tid):
+                        PENDING_NOTIFS.setdefault(tid, []).append({
+                            "fromName": record["fromName"],
+                            "text": record.get("text") or "Yeni mesaj",
+                            "ts": record["ts"],
+                        })
+                        PENDING_NOTIFS[tid] = PENDING_NOTIFS[tid][-10:]
+                        wake_user(tid)
 
             elif mtype in ("typing", "chat-read"):
                 target_norm = normalize_phone(data.get("toId"))
@@ -308,22 +347,44 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
 
             elif mtype in ("webrtc-offer", "webrtc-renegotiate", "webrtc-answer", "webrtc-ice", "call-end", "call-reject"):
                 target_norm = normalize_phone(data.get("toId"))
-                if not my_phone or not target_norm or target_norm not in CLIENTS:
-                    if my_phone and my_phone in CLIENTS and mtype == "webrtc-offer":
+                if not my_phone or not target_norm:
+                    continue
+
+                reachable_ws = target_norm in CLIENTS
+                reachable_bg = is_bg_online(target_norm)
+
+                if not reachable_ws and not reachable_bg:
+                    if my_phone in CLIENTS and mtype == "webrtc-offer":
                         await ws.send_str(json.dumps({
                             "type": "call-error",
                             "message": "Bu numara şu an çevrimiçi değil. Karşı taraf uygulamayı açınca hemen arayabilirsin."
                         }, ensure_ascii=False))
                     continue
+
                 payload = dict(data)
                 payload["fromId"] = my_phone
                 payload["fromName"] = CLIENTS[my_phone]["name"]
                 if mtype == "webrtc-offer":
                     payload["fromPhoto"] = CLIENTS[my_phone].get("photo") or ""
-                try:
-                    await CLIENTS[target_norm]["ws"].send_str(json.dumps(payload, ensure_ascii=False))
-                except Exception:
-                    pass
+                    # Kilitli/arka plandaki telefon uyansın diye aramayı sakla ve uyandır!
+                    PENDING_CALLS[target_norm] = {**payload, "_ts": time.time(), "ts": int(time.time() * 1000)}
+                    PENDING_ICE[target_norm] = []
+                    wake_user(target_norm)
+                elif mtype == "webrtc-ice":
+                    if target_norm in PENDING_CALLS:
+                        PENDING_ICE.setdefault(target_norm, []).append(payload)
+                elif mtype in ("webrtc-answer", "call-end", "call-reject"):
+                    PENDING_CALLS.pop(target_norm, None)
+                    PENDING_CALLS.pop(my_phone, None)
+                    PENDING_ICE.pop(target_norm, None)
+                    PENDING_ICE.pop(my_phone, None)
+                    wake_user(target_norm)
+
+                if reachable_ws:
+                    try:
+                        await CLIENTS[target_norm]["ws"].send_str(json.dumps(payload, ensure_ascii=False))
+                    except Exception:
+                        pass
 
             elif mtype in ("game-invite", "game-accept", "game-reject", "game-move", "game-reset", "game-leave"):
                 target_norm = normalize_phone(data.get("toId"))
@@ -481,7 +542,7 @@ async def lookup_handler(request: web.Request) -> web.Response:
                 "phone": norm,
                 "displayPhone": user.get("displayPhone", format_phone(norm)),
                 "name": user.get("name", "Kullanıcı"),
-                "online": norm in CLIENTS,
+                "online": (norm in CLIENTS) or is_bg_online(norm),
             },
         })
     return web.json_response({
@@ -507,7 +568,7 @@ async def sync_contacts_handler(request: web.Request) -> web.Response:
                 "phone": norm,
                 "displayPhone": u.get("displayPhone", format_phone(norm)),
                 "name": u.get("name", "Kullanıcı"),
-                "online": norm in CLIENTS,
+                "online": (norm in CLIENTS) or is_bg_online(norm),
                 "installed": True,
             }
     return web.json_response({"matches": matches})
@@ -527,11 +588,59 @@ async def index_handler(_request: web.Request) -> web.FileResponse:
     return web.FileResponse(PUBLIC_DIR / "index.html")
 
 
+async def poll_handler(request: web.Request) -> web.Response:
+    raw_phone = request.query.get("phone", "")
+    since = int(request.query.get("since", "0") or 0)
+    norm = normalize_phone(raw_phone)
+    if not norm:
+        return web.json_response({"call": None, "messages": [], "serverTs": int(time.time() * 1000)})
+
+    was_online = is_bg_online(norm) or (norm in CLIENTS)
+    BG_ONLINE[norm] = time.time()
+    if not was_online:
+        asyncio.create_task(broadcast_presence())
+
+    def build_resp():
+        now = time.time()
+        call_obj = None
+        pc = PENDING_CALLS.get(norm)
+        if pc and (now - pc.get("_ts", 0)) < 45:
+            call_obj = {
+                "fromId": pc.get("fromId"),
+                "fromName": pc.get("fromName"),
+                "withVideo": bool(pc.get("withVideo")),
+                "ts": pc.get("ts", int(now * 1000)),
+            }
+        msgs = [m for m in PENDING_NOTIFS.get(norm, []) if m.get("ts", 0) > since]
+        if msgs:
+            PENDING_NOTIFS[norm] = []
+        return call_obj, msgs
+
+    call_obj, msgs = build_resp()
+    if not call_obj and not msgs:
+        ev = asyncio.Event()
+        USER_WAKE_EVENTS[norm] = ev
+        try:
+            await asyncio.wait_for(ev.wait(), timeout=22.0)
+        except asyncio.TimeoutError:
+            pass
+        finally:
+            if USER_WAKE_EVENTS.get(norm) is ev:
+                USER_WAKE_EVENTS.pop(norm, None)
+        BG_ONLINE[norm] = time.time()
+        call_obj, msgs = build_resp()
+
+    return web.json_response(
+        {"call": call_obj, "messages": msgs, "serverTs": int(time.time() * 1000)},
+        headers={"Access-Control-Allow-Origin": "*"},
+    )
+
+
 async def info_handler(_request: web.Request) -> web.Response:
     return web.json_response(
         {
             "app": "ERN Sosyal Bağ",
-            "version": "1.4.0",
+            "version": "1.5.0",
             "localIp": get_local_ip(),
             "port": PORT,
             "downloadUrl": "https://erntasarim.com/uygulamalar",
@@ -544,6 +653,7 @@ def create_app() -> web.Application:
     app = web.Application(middlewares=[no_cache_middleware])
     app.router.add_get("/", index_handler)
     app.router.add_get("/api/info", info_handler)
+    app.router.add_get("/api/poll", poll_handler)
     app.router.add_get("/api/lookup", lookup_handler)
     app.router.add_post("/api/sync-contacts", sync_contacts_handler)
     app.router.add_get("/ws", ws_handler)
