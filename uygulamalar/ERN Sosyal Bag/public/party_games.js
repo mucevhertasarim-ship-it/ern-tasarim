@@ -94,41 +94,131 @@ handleGameWSMessage = function (msg) {
   return _origHandleGameWS(msg);
 };
 
-// ---------------- GROUP ROOM INVITE MODAL (İsim-Şehir, UNO, Dixit, Vampir) ----------------
+// ---------------- GROUP ROOM INVITE MODAL (WhatsApp Tarzı Çoklu Seçim) ----------------
+partyState.inviteSelected = new Set();
+
+function getInviteCandidates() {
+  const list = [];
+  const seen = new Set();
+  // 1) Önce çevrimiçi kişiler (en üstte)
+  for (const p of getOnlineOpponents()) {
+    if (!seen.has(p.phone)) {
+      seen.add(p.phone);
+      list.push({ phone: p.phone, name: p.name, online: true });
+    }
+  }
+  // 2) Ardından rehberdeki çevrimdışı kayıtlı arkadaşlar
+  for (const c of getAllContacts()) {
+    const ph = c.normPhone || "";
+    if (ph && ph !== state.myId && !seen.has(ph)) {
+      seen.add(ph);
+      list.push({ phone: ph, name: c.name || formatPhone(ph), online: false });
+    }
+  }
+  return list;
+}
+
 function openRoomInviteModal(game, roomCode) {
   partyState.inviteGame = game;
   partyState.inviteRoomCode = roomCode;
-  document.getElementById("roomInviteTitle").textContent = `📨 ${GAME_TITLES[game] || "Oyun"} — Arkadaş Davet Et`;
-  const listEl = document.getElementById("roomInviteList");
-  const peers = getOnlineOpponents();
-
-  if (!peers.length) {
-    listEl.innerHTML = `<div style="padding:14px;text-align:center;font-size:13px;color:var(--muted);">
-      Şu an başka çevrimiçi arkadaş görünmüyor.<br/>Arkadaşlarına oda kodunu (<strong>${escapeHtml(roomCode)}</strong>) söyle veya <strong>🧪 Test</strong> ile dene!
-    </div>`;
-  } else {
-    listEl.innerHTML = peers.map(p => `
-      <div class="broadcast-row">
-        <label>
-          <input type="checkbox" class="ri-check" value="${escapeHtml(p.phone)}" checked />
-          <span>🟢 ${escapeHtml(p.name)}</span>
-        </label>
-        <span class="contact-badge">${escapeHtml(formatPhone(p.phone))}</span>
-      </div>
-    `).join("");
-  }
-  document.getElementById("roomInviteAllCheck").checked = true;
+  partyState.inviteSelected = new Set(); // Başlangıçta kimse seçili değil, tek tek tıkla!
+  document.getElementById("roomInviteTitle").textContent = `📨 ${GAME_TITLES[game] || "Oyun"} — Arkadaş Seç`;
+  const searchEl = document.getElementById("roomInviteSearch");
+  if (searchEl) searchEl.value = "";
+  renderRoomInviteList();
   openModal("roomInviteModal");
 }
 
-function toggleRoomInviteAll(checked) {
-  document.querySelectorAll(".ri-check").forEach(cb => { cb.checked = checked; });
+function renderRoomInviteList() {
+  const listEl = document.getElementById("roomInviteList");
+  const q = ((document.getElementById("roomInviteSearch")?.value) || "").trim().toLowerCase();
+  const all = getInviteCandidates();
+  const onlineAll = all.filter(p => p.online);
+  const filtered = q
+    ? all.filter(p => (p.name || "").toLowerCase().includes(q) || (p.phone || "").includes(q))
+    : all;
+
+  if (!filtered.length) {
+    listEl.innerHTML = `<div style="padding:16px;text-align:center;font-size:13px;color:var(--muted);">
+      ${q ? "Aramaya uygun arkadaş bulunamadı." : `Rehberde davet edilecek arkadaş görünmüyor.<br/>Oda kodu: <strong>${escapeHtml(partyState.inviteRoomCode || "")}</strong>`}
+    </div>`;
+  } else {
+    listEl.innerHTML = filtered.map(p => {
+      const picked = partyState.inviteSelected.has(p.phone);
+      if (p.online) {
+        return `
+          <div class="broadcast-row" onclick="toggleRoomInvitePick('${escapeHtml(p.phone)}')" style="cursor:pointer;${picked ? "background:rgba(34,197,94,0.14);border-color:var(--primary);" : ""}">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+              <span style="width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;${picked ? "background:var(--primary);color:#fff;" : "border:2px solid var(--border);"}">${picked ? "✓" : ""}</span>
+              <div style="min-width:0;">
+                <div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🟢 ${escapeHtml(p.name)}</div>
+                <div style="font-size:11.5px;color:var(--muted);">${escapeHtml(formatPhone(p.phone))}</div>
+              </div>
+            </div>
+            <span class="contact-badge" style="color:var(--success);">${picked ? "Seçildi" : "Çevrimiçi"}</span>
+          </div>
+        `;
+      }
+      return `
+        <div class="broadcast-row" style="opacity:0.5;cursor:not-allowed;" title="Çevrimdışı olduğu için anlık oyun daveti gönderilemez">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+            <span style="width:22px;height:22px;border-radius:50%;border:2px solid var(--border);display:inline-flex;flex-shrink:0;"></span>
+            <div style="min-width:0;">
+              <div style="font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">⚪ ${escapeHtml(p.name)}</div>
+              <div style="font-size:11.5px;color:var(--muted);">${escapeHtml(formatPhone(p.phone))}</div>
+            </div>
+          </div>
+          <span class="contact-badge">Çevrimdışı</span>
+        </div>
+      `;
+    }).join("");
+  }
+
+  const count = partyState.inviteSelected.size;
+  const countEl = document.getElementById("roomInviteCount");
+  const sendBtn = document.getElementById("roomInviteSendBtn");
+  const toggleBtn = document.getElementById("roomInviteToggleAllBtn");
+  if (countEl) {
+    countEl.textContent = count > 0
+      ? `✅ ${count} arkadaş seçildi`
+      : (onlineAll.length ? "İstediğin arkadaşların üstüne tıkla" : "Şu an çevrimiçi arkadaş yok");
+  }
+  if (sendBtn) {
+    sendBtn.textContent = count > 0 ? `📨 Tamam — Davet Gönder (${count} kişi)` : "📨 Davet Gönder";
+    sendBtn.disabled = count === 0;
+    sendBtn.style.opacity = count === 0 ? "0.55" : "1";
+  }
+  if (toggleBtn) {
+    const allPicked = onlineAll.length > 0 && onlineAll.every(p => partyState.inviteSelected.has(p.phone));
+    toggleBtn.textContent = allPicked ? "Seçimi Temizle" : "Tümünü Seç";
+    toggleBtn.style.display = onlineAll.length > 1 ? "inline-flex" : "none";
+  }
+}
+
+function toggleRoomInvitePick(phone) {
+  if (partyState.inviteSelected.has(phone)) {
+    partyState.inviteSelected.delete(phone);
+  } else {
+    partyState.inviteSelected.add(phone);
+  }
+  renderRoomInviteList();
+}
+
+function toggleRoomInviteAll() {
+  const onlineAll = getOnlineOpponents();
+  const allPicked = onlineAll.length > 0 && onlineAll.every(p => partyState.inviteSelected.has(p.phone));
+  if (allPicked) {
+    partyState.inviteSelected.clear();
+  } else {
+    onlineAll.forEach(p => partyState.inviteSelected.add(p.phone));
+  }
+  renderRoomInviteList();
 }
 
 function sendRoomInvites() {
-  const targets = Array.from(document.querySelectorAll(".ri-check:checked")).map(cb => cb.value);
+  const targets = Array.from(partyState.inviteSelected);
   if (!targets.length) {
-    showRichToast("Seçim Yok", "Davet göndermek için en az 1 çevrimiçi arkadaş seç.");
+    showRichToast("Seçim Yok", "Davet göndermek için listeden en az 1 çevrimiçi arkadaşa tıkla.");
     return;
   }
   if (state.ws && state.ws.readyState === WebSocket.OPEN) {

@@ -432,19 +432,20 @@
     </div>
   </div>
 
-  <!-- GRUP OYUNUNA TOPLU ARKADAŞ DAVET MODALI -->
+  <!-- GRUP OYUNUNA TOPLU ARKADAŞ DAVET MODALI (WhatsApp Tarzı Çoklu Seçim) -->
   <div id="roomInviteModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
-        <div id="roomInviteTitle" class="modal-title">📨 Arkadaşları Odaya Davet Et</div>
+        <div id="roomInviteTitle" class="modal-title">📨 Arkadaş Seç ve Davet Et</div>
         <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeModal('roomInviteModal')">✕</button>
       </div>
-      <label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;cursor:pointer;">
-        <input id="roomInviteAllCheck" type="checkbox" checked onchange="toggleRoomInviteAll(this.checked)" />
-        Tüm Çevrimiçi Arkadaşları Seç
-      </label>
-      <div id="roomInviteList" class="broadcast-list"></div>
-      <button class="btn btn-primary" onclick="sendRoomInvites()">📨 Seçilenlere Davet Gönder</button>
+      <input id="roomInviteSearch" type="text" placeholder="🔍 Arkadaş ara..." oninput="renderRoomInviteList()" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:13.5px;" />
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--muted);">
+        <span id="roomInviteCount">0 kişi seçildi (tıklayarak seç)</span>
+        <button type="button" class="btn btn-sm" id="roomInviteToggleAllBtn" onclick="toggleRoomInviteAll()">Tümünü Seç</button>
+      </div>
+      <div id="roomInviteList" class="broadcast-list" style="max-height:280px;overflow-y:auto;"></div>
+      <button id="roomInviteSendBtn" class="btn btn-primary" onclick="sendRoomInvites()">📨 Davet Gönder</button>
     </div>
   </div>
 

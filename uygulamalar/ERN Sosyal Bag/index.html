@@ -50,6 +50,7 @@
     <div class="spinner" id="sp"></div>
     <p id="st">Güvenli bağlantı kuruluyor...</p>
     <button id="retry" onclick="checkLoop()">Tekrar Dene</button>
+    <a id="directLink" href="https://onlinecell.onrender.com/" style="display:none;margin-top:4px;font-size:12.5px;color:#f3d27a;text-decoration:underline;">Doğrudan Aç</a>
   </div>
   <script>
     const TARGET = "https://onlinecell.onrender.com/";
@@ -67,11 +68,16 @@
     async function step() {
       tries++;
       if (tries === 2) {
-        document.getElementById("st").textContent = "Sunucu hazırlanıyor, birkaç saniye içinde açılacak...";
+        document.getElementById("st").textContent = "Sunucu uyanıyor, birkaç saniye içinde açılacak...";
       }
+      if (tries >= 3) {
+        document.getElementById("directLink").style.display = "inline-block";
+      }
+
+      // 1) Önce CORS ile gerçek JSON yanıtı dene (Render güncel olduğunda anında açılır)
       try {
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 7000);
+        const t = setTimeout(() => ctrl.abort(), 5000);
         const res = await fetch(HEALTH, { cache: "no-store", signal: ctrl.signal });
         clearTimeout(t);
         if (res.ok) {
@@ -82,14 +88,29 @@
             return;
           }
         }
-      } catch (_) {}
+      } catch (_) {
+        // 2) CORS başlığı henüz yoksa (eski sunucu), sunucu hızlı yanıt veriyorsa direkt aç!
+        try {
+          const t0 = Date.now();
+          const ctrl2 = new AbortController();
+          const t2 = setTimeout(() => ctrl2.abort(), 4000);
+          await fetch(HEALTH, { mode: "no-cors", cache: "no-store", signal: ctrl2.signal });
+          clearTimeout(t2);
+          if (Date.now() - t0 < 3500) {
+            document.getElementById("st").textContent = "Açılıyor...";
+            window.location.replace(TARGET);
+            return;
+          }
+        } catch (__) {}
+      }
 
-      if (tries < 25) {
+      if (tries < 20) {
         setTimeout(step, 2500);
       } else {
         document.getElementById("sp").style.display = "none";
-        document.getElementById("st").textContent = "Bağlantı zaman aşımına uğradı. Lütfen tekrar dene.";
+        document.getElementById("st").textContent = "Sunucu yanıt vermedi. Tekrar dene veya doğrudan aç.";
         document.getElementById("retry").style.display = "inline-block";
+        document.getElementById("directLink").style.display = "inline-block";
       }
     }
     step();
