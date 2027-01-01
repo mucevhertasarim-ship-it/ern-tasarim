@@ -1939,6 +1939,17 @@ function attachRemoteMedia(stream) {
   const box = document.getElementById("callVideosBox");
   if (box) box.classList.toggle("has-video", hasRemoteVideo);
   document.getElementById("callAudioPlaceholder").style.display = hasRemoteVideo ? "none" : "block";
+  // WebRTC ses izi başladıktan sonra ahize/hoparlör tercihini kesin uygula (WebView'in hoparlöre almasını engelle!)
+  try {
+    if (window.AndroidAudio && typeof window.AndroidAudio.setSpeakerphone === "function") {
+      window.AndroidAudio.setSpeakerphone(!!state.isSpeakerOn);
+      setTimeout(() => {
+        if (state.callTargetId && window.AndroidAudio && typeof window.AndroidAudio.setSpeakerphone === "function") {
+          window.AndroidAudio.setSpeakerphone(!!state.isSpeakerOn);
+        }
+      }, 600);
+    }
+  } catch (_) {}
   updateCallDiag();
 }
 
@@ -1985,8 +1996,8 @@ async function startCall(withVideo) {
   state.facingMode = "user";
   state.pendingIceCandidates = [];
 
-  // Sesli aramada varsayılan Ahize (Hoparlör kapalı), görüntülüde Hoparlör açık!
-  state.isSpeakerOn = !!withVideo;
+  // Varsayılan her zaman normal Ahize (Hoparlör KAPALI — isteyen düğmeden açar!)
+  state.isSpeakerOn = false;
 
   const badge = document.getElementById("callTypeBadge");
   if (badge) {
@@ -2195,7 +2206,7 @@ async function acceptIncomingCall() {
   state.isMuted = false;
   state.isCamOff = !msg.withVideo;
   state.facingMode = "user";
-  state.isSpeakerOn = !!msg.withVideo;
+  state.isSpeakerOn = false;
 
   const badge = document.getElementById("callTypeBadge");
   if (badge) {
