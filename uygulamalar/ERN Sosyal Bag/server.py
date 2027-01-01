@@ -271,7 +271,7 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                         except Exception:
                             pass
 
-            elif mtype in ("webrtc-offer", "webrtc-answer", "webrtc-ice", "call-end", "call-reject"):
+            elif mtype in ("webrtc-offer", "webrtc-renegotiate", "webrtc-answer", "webrtc-ice", "call-end", "call-reject"):
                 target_norm = normalize_phone(data.get("toId"))
                 if not my_phone or not target_norm or target_norm not in CLIENTS:
                     if my_phone and my_phone in CLIENTS and mtype == "webrtc-offer":
@@ -476,6 +476,16 @@ async def sync_contacts_handler(request: web.Request) -> web.Response:
     return web.json_response({"matches": matches})
 
 
+@web.middleware
+async def no_cache_middleware(request: web.Request, handler):
+    resp = await handler(request)
+    if request.path == "/" or request.path.startswith("/static/"):
+        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        resp.headers["Pragma"] = "no-cache"
+        resp.headers["Expires"] = "0"
+    return resp
+
+
 async def index_handler(_request: web.Request) -> web.FileResponse:
     return web.FileResponse(PUBLIC_DIR / "index.html")
 
@@ -484,7 +494,7 @@ async def info_handler(_request: web.Request) -> web.Response:
     return web.json_response(
         {
             "app": "ERN Sosyal Bağ",
-            "version": "1.2.0",
+            "version": "1.3.0",
             "localIp": get_local_ip(),
             "port": PORT,
             "downloadUrl": "https://erntasarim.com/uygulamalar",
@@ -494,7 +504,7 @@ async def info_handler(_request: web.Request) -> web.Response:
 
 
 def create_app() -> web.Application:
-    app = web.Application()
+    app = web.Application(middlewares=[no_cache_middleware])
     app.router.add_get("/", index_handler)
     app.router.add_get("/api/info", info_handler)
     app.router.add_get("/api/lookup", lookup_handler)

@@ -44,19 +44,49 @@ const state = {
   // WebRTC P2P Call
   pc: null,
   localStream: null,
+  remoteStream: null,
+  pendingIceCandidates: [],
   callTargetId: null,
   callTargetName: "",
   pendingOffer: null,
   isVideoCall: true,
   isMuted: false,
   isCamOff: false,
+  isSpeakerOn: true,
+  facingMode: "user",
+  callTimerInt: null,
+  callStartTs: 0,
+  disconnectTimer: null,
   toastTimer: null
 };
 
 const ICE_CONFIG = {
+  iceCandidatePoolSize: 10,
   iceServers: [
     { urls: "stun:stun.l.google.com:19302" },
-    { urls: "stun:stun1.l.google.com:19302" }
+    { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun2.l.google.com:19302" },
+    { urls: "stun:stun.relay.metered.ca:80" },
+    {
+      urls: "turn:standard.relay.metered.ca:80",
+      username: "openrelayproject",
+      credential: "openrelayprojectsecret"
+    },
+    {
+      urls: "turn:standard.relay.metered.ca:80?transport=tcp",
+      username: "openrelayproject",
+      credential: "openrelayprojectsecret"
+    },
+    {
+      urls: "turn:standard.relay.metered.ca:443",
+      username: "openrelayproject",
+      credential: "openrelayprojectsecret"
+    },
+    {
+      urls: "turns:standard.relay.metered.ca:443?transport=tcp",
+      username: "openrelayproject",
+      credential: "openrelayprojectsecret"
+    }
   ]
 };
 
@@ -458,32 +488,91 @@ function sendSystemNotification(title, body, onClickFn) {
 function startRingtone() {
   stopRingtone();
   if (navigator.vibrate) {
-    try { navigator.vibrate([400, 250, 400, 900, 400, 250, 400]); } catch (_) {}
+    try { navigator.vibrate([500, 300, 500, 1200, 500, 300, 500]); } catch (_) {}
   }
-  const playBurst = () => {
+  // Klasik sıcak telefon zili (440Hz + 480Hz çift tonlu yumuşak zil)
+  const playPhoneRing = () => {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!ringtoneCtx) ringtoneCtx = new AC();
       if (ringtoneCtx.state === "suspended") ringtoneCtx.resume();
       const now = ringtoneCtx.currentTime;
-      [0, 0.22].forEach(offset => {
-        const osc = ringtoneCtx.createOscillator();
-        const gain = ringtoneCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(660, now + offset);
-        osc.frequency.setValueAtTime(880, now + offset + 0.08);
-        gain.gain.setValueAtTime(0.14, now + offset);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
-        osc.connect(gain);
-        gain.connect(ringtoneCtx.destination);
-        osc.start(now + offset);
-        osc.stop(now + offset + 0.19);
+      // İki yumuşak zil darbesi: çınnn — çınnn (normal telefon zili ritmi)
+      [0, 0.55].forEach(offset => {
+        const osc1 = ringtoneCtx.createOscillator();
+        const osc2 = ringtoneCtx.createOscillator();
+        const lfo = ringtoneCtx.createOscillator();
+        const lfoGain = ringtoneCtx.createGain();
+        const master = ringtoneCtx.createGain();
+
+        osc1.type = "sine";
+        osc2.type = "sine";
+        osc1.frequency.setValueAtTime(440, now + offset);
+        osc2.frequency.setValueAtTime(480, now + offset);
+
+        lfo.type = "sine";
+        lfo.frequency.setValueAtTime(20, now + offset); // Klasik zil titreşimi (20 Hz)
+        lfoGain.gain.setValueAtTime(0.06, now + offset);
+
+        master.gain.setValueAtTime(0.001, now + offset);
+        master.gain.linearRampToValueAtTime(0.16, now + offset + 0.03);
+        master.gain.setValueAtTime(0.16, now + offset + 0.36);
+        master.gain.linearRampToValueAtTime(0.001, now + offset + 0.42);
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(master.gain);
+        osc1.connect(master);
+        osc2.connect(master);
+        master.connect(ringtoneCtx.destination);
+
+        osc1.start(now + offset);
+        osc2.start(now + offset);
+        lfo.start(now + offset);
+        osc1.stop(now + offset + 0.44);
+        osc2.stop(now + offset + 0.44);
+        lfo.stop(now + offset + 0.44);
       });
     } catch (_) {}
   };
-  playBurst();
-  ringtoneTimer = setInterval(playBurst, 1800);
+  playPhoneRing();
+  ringtoneTimer = setInterval(playPhoneRing, 2800);
+}
+
+// Giden arama sesi (Standart Türkiye/Avrupa telefon çalma sesi: 425 Hz "duuuut...")
+let dialToneTimer = null;
+function startDialTone() {
+  stopDialTone();
+  const playPulse = () => {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!ringtoneCtx) ringtoneCtx = new AC();
+      if (ringtoneCtx.state === "suspended") ringtoneCtx.resume();
+      const now = ringtoneCtx.currentTime;
+      const osc = ringtoneCtx.createOscillator();
+      const gain = ringtoneCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(425, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.10, now + 0.04);
+      gain.gain.setValueAtTime(0.10, now + 1.15);
+      gain.gain.linearRampToValueAtTime(0.001, now + 1.25);
+      osc.connect(gain);
+      gain.connect(ringtoneCtx.destination);
+      osc.start(now);
+      osc.stop(now + 1.28);
+    } catch (_) {}
+  };
+  playPulse();
+  dialToneTimer = setInterval(playPulse, 3600);
+}
+
+function stopDialTone() {
+  if (dialToneTimer) {
+    clearInterval(dialToneTimer);
+    dialToneTimer = null;
+  }
 }
 
 function stopRingtone() {
@@ -491,6 +580,7 @@ function stopRingtone() {
     clearInterval(ringtoneTimer);
     ringtoneTimer = null;
   }
+  stopDialTone();
   if (navigator.vibrate) {
     try { navigator.vibrate(0); } catch (_) {}
   }
@@ -1026,6 +1116,119 @@ function shareViaWhatsApp() {
 }
 
 // ---------------- WEBRTC P2P VOICE & VIDEO CALL ----------------
+function formatCallDuration(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const m = String(Math.floor(sec / 60)).padStart(2, "0");
+  const s = String(sec % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+function startCallTimer() {
+  clearInterval(state.callTimerInt);
+  state.callStartTs = Date.now();
+  const sub = document.getElementById("callSubtitle");
+  const tick = () => {
+    const dur = formatCallDuration(Date.now() - state.callStartTs);
+    if (sub) sub.textContent = `🟢 Bağlı • ${dur} ${state.isSpeakerOn ? "• 🔊 Hoparlör" : "• 🔈 Ahize"}`;
+    const mini = document.getElementById("miniCallLabel");
+    if (mini && document.getElementById("miniCallBar").classList.contains("active")) {
+      mini.textContent = `📞 ${state.callTargetName || "Görüşme"} • ${dur}`;
+    }
+  };
+  tick();
+  state.callTimerInt = setInterval(tick, 1000);
+}
+
+function applySpeakerRoute(on) {
+  state.isSpeakerOn = !!on;
+  // Android APK yerel AudioManager köprüsü (gerçek Hoparlör / Ahize geçişi)
+  try {
+    if (window.AndroidAudio && typeof window.AndroidAudio.setSpeakerphone === "function") {
+      window.AndroidAudio.setSpeakerphone(state.isSpeakerOn);
+    }
+  } catch (_) {}
+  const remoteAud = document.getElementById("remoteAudio");
+  const remoteVid = document.getElementById("remoteVideo");
+  if (remoteAud) remoteAud.volume = 1.0;
+  if (remoteVid) remoteVid.volume = 1.0;
+  updateCallControlButtons();
+}
+
+function updateCallControlButtons() {
+  const muteBtn = document.getElementById("muteBtn");
+  const spkBtn = document.getElementById("speakerBtn");
+  const camBtn = document.getElementById("camBtn");
+  const flipBtn = document.getElementById("flipCamBtn");
+  if (muteBtn) {
+    muteBtn.textContent = state.isMuted ? "🔇" : "🎤";
+    muteBtn.classList.toggle("call-btn-active", state.isMuted);
+  }
+  if (spkBtn) {
+    spkBtn.textContent = state.isSpeakerOn ? "🔊" : "🔈";
+    spkBtn.title = state.isSpeakerOn ? "Hoparlör (Diyafon) Açık — Kapatmak için bas" : "Ahize (Kulak) Modu — Hoparlörü açmak için bas";
+    spkBtn.classList.toggle("call-btn-active", state.isSpeakerOn);
+  }
+  if (camBtn) {
+    const hasLiveVideo = !!(state.localStream && state.localStream.getVideoTracks().some(t => t.enabled));
+    camBtn.textContent = hasLiveVideo ? "📷" : "🚫";
+    camBtn.classList.toggle("call-btn-active", !hasLiveVideo);
+  }
+  if (flipBtn) {
+    flipBtn.style.display = state.isVideoCall ? "inline-flex" : "none";
+  }
+}
+
+async function flushPendingIce() {
+  if (!state.pc || !state.pc.remoteDescription) return;
+  const list = state.pendingIceCandidates.splice(0);
+  for (const cand of list) {
+    try {
+      await state.pc.addIceCandidate(new RTCIceCandidate(cand));
+    } catch (_) {}
+  }
+}
+
+async function acquireLocalMedia(withVideo) {
+  const audioConstraints = {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true
+  };
+  if (withVideo) {
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: audioConstraints,
+        video: { facingMode: state.facingMode || "user", width: { ideal: 640 }, height: { ideal: 480 } }
+      });
+    } catch (vidErr) {
+      // Kamera meşgul/yoksa sesli aramaya düş — aramayı düşürme!
+      showRichToast("Kamera Açılamadı", "Kamera bulunamadı veya izin verilmedi; sesli bağlantı kuruluyor.");
+      state.isVideoCall = false;
+      return await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
+    }
+  }
+  return await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
+}
+
+function attachRemoteMedia(stream) {
+  const remoteVid = document.getElementById("remoteVideo");
+  const remoteAud = document.getElementById("remoteAudio");
+  if (remoteVid) {
+    remoteVid.srcObject = stream;
+    // Sesi remoteAudio üzerinden çalalım ki çift ses / yankı olmasın (video sadece görüntüyü göstersin)
+    remoteVid.muted = true;
+    remoteVid.play().catch(() => {});
+  }
+  if (remoteAud) {
+    remoteAud.srcObject = stream;
+    remoteAud.muted = false;
+    remoteAud.volume = 1.0;
+    remoteAud.play().catch(() => {});
+  }
+  const hasRemoteVideo = stream.getVideoTracks().some(t => t.readyState === "live");
+  document.getElementById("callAudioPlaceholder").style.display = hasRemoteVideo ? "none" : "block";
+}
+
 async function startCall(withVideo) {
   const c = getActiveContact();
   if (!c) return;
@@ -1033,42 +1236,71 @@ async function startCall(withVideo) {
   if (!targetPhone || !c.live) {
     showRichToast(
       "Canlı Arama İçin",
-      "Bu kişinin numarası şu an çevrimiçi değil. '🧪 2. Kişi Test' ile 2. sekmeyi açıp 0532 999 88 77 numarasını ekleyerek hemen deneyebilirsin!"
+      "Bu kişinin numarası şu an çevrimiçi değil. Karşı taraf uygulamayı açınca hemen arayabilirsin!"
     );
     return;
   }
 
   state.callTargetId = targetPhone;
   state.callTargetName = c.name;
-  state.isVideoCall = withVideo;
+  state.isVideoCall = !!withVideo;
+  state.isMuted = false;
+  state.isCamOff = !withVideo;
+  state.facingMode = "user";
+  state.pendingIceCandidates = [];
 
-  openCallOverlay(c.name, withVideo ? "Görüntülü aranıyor (P2P)..." : "Sesli aranıyor (P2P)...", false);
+  // Sesli aramada varsayılan Hoparlör kapalı (Ahize), görüntülüde Hoparlör açık!
+  // Kullanıcı tek dokunuşla 🔊 Hoparlör (Diyafon) butonuna basıp açıp kapatabilir.
+  try {
+    if (window.AndroidAudio && typeof window.AndroidAudio.setCallMode === "function") {
+      window.AndroidAudio.setCallMode(true, !!withVideo);
+    }
+  } catch (_) {}
+  state.isSpeakerOn = !!withVideo;
+
+  openCallOverlay(c.name, withVideo ? "📹 Görüntülü aranıyor..." : "📞 Sesli aranıyor...", false);
+  updateCallControlButtons();
+
+  // Kullanıcı dokunuşu içinde ses öğesini kilitsiz hale getir (mobil autoplay engeli aşılır)
+  const remoteAud = document.getElementById("remoteAudio");
+  if (remoteAud) remoteAud.play().catch(() => {});
 
   try {
-    state.localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
-    document.getElementById("localVideo").srcObject = state.localStream;
-    document.getElementById("callAudioPlaceholder").style.display = withVideo ? "none" : "block";
+    state.localStream = await acquireLocalMedia(!!withVideo);
+    const localVid = document.getElementById("localVideo");
+    localVid.srcObject = state.localStream;
+    localVid.style.display = state.isVideoCall ? "block" : "none";
+    document.getElementById("callAudioPlaceholder").style.display = state.isVideoCall ? "none" : "block";
+    updateCallControlButtons();
 
     createPeerConnection(targetPhone);
     state.localStream.getTracks().forEach(track => state.pc.addTrack(track, state.localStream));
 
-    const offer = await state.pc.createOffer();
+    const offer = await state.pc.createOffer({
+      offerToReceiveAudio: true,
+      offerToReceiveVideo: true
+    });
     await state.pc.setLocalDescription(offer);
 
     state.ws.send(JSON.stringify({
       type: "webrtc-offer",
       toId: targetPhone,
-      withVideo,
+      withVideo: state.isVideoCall,
       sdp: offer
     }));
+    startDialTone();
   } catch (err) {
-    showRichToast("Kamera / Mikrofon Hatası", "Tarayıcı izin vermedi veya cihaz bulunamadı.");
+    showRichToast("Mikrofon / Kamera İzni Gerekli", "Arama için tarayıcı veya telefon ayarlarından mikrofon/kamera izni ver (" + (err && err.name ? err.name : "İzin") + ").");
     endCall(false);
   }
 }
 
 function createPeerConnection(peerId) {
-  if (state.pc) state.pc.close();
+  if (state.pc) {
+    try { state.pc.close(); } catch (_) {}
+  }
+  clearTimeout(state.disconnectTimer);
+  state.remoteStream = new MediaStream();
   state.pc = new RTCPeerConnection(ICE_CONFIG);
 
   state.pc.onicecandidate = (e) => {
@@ -1082,16 +1314,51 @@ function createPeerConnection(peerId) {
   };
 
   state.pc.ontrack = (e) => {
-    const remoteVid = document.getElementById("remoteVideo");
-    remoteVid.srcObject = e.streams[0];
-    document.getElementById("callSubtitle").textContent = "🟢 P2P (Cihazdan Cihaza) Bağlı";
-    if (state.isVideoCall) {
-      document.getElementById("callAudioPlaceholder").style.display = "none";
+    if (e.streams && e.streams[0]) {
+      e.streams[0].getTracks().forEach(t => {
+        if (!state.remoteStream.getTracks().some(x => x.id === t.id)) {
+          state.remoteStream.addTrack(t);
+        }
+      });
+    } else if (e.track) {
+      if (!state.remoteStream.getTracks().some(x => x.id === e.track.id)) {
+        state.remoteStream.addTrack(e.track);
+      }
+    }
+    attachRemoteMedia(state.remoteStream);
+    if (!state.callStartTs) startCallTimer();
+  };
+
+  state.pc.oniceconnectionstatechange = () => {
+    if (!state.pc) return;
+    const st = state.pc.iceConnectionState;
+    if (st === "checking") {
+      document.getElementById("callSubtitle").textContent = "🔄 Ses/görüntü bağlantısı kuruluyor...";
+    } else if (st === "connected" || st === "completed") {
+      clearTimeout(state.disconnectTimer);
+      if (!state.callStartTs) startCallTimer();
+    } else if (st === "disconnected") {
+      document.getElementById("callSubtitle").textContent = "⏳ Sinyal zayıf, yeniden bağlanıyor...";
+      clearTimeout(state.disconnectTimer);
+      state.disconnectTimer = setTimeout(() => {
+        if (state.pc && ["disconnected", "failed"].includes(state.pc.iceConnectionState)) {
+          showRichToast("Bağlantı Koptu", "İnternet bağlantısı kesildiği için görüşme sonlandı.");
+          endCall(false);
+        }
+      }, 9000);
+    } else if (st === "failed") {
+      try { state.pc.restartIce(); } catch (_) {}
+      document.getElementById("callSubtitle").textContent = "🔄 Bağlantı yeniden deneniyor...";
     }
   };
 
   state.pc.onconnectionstatechange = () => {
-    if (state.pc && ["disconnected", "failed", "closed"].includes(state.pc.connectionState)) {
+    if (!state.pc) return;
+    const st = state.pc.connectionState;
+    if (st === "connected") {
+      clearTimeout(state.disconnectTimer);
+      if (!state.callStartTs) startCallTimer();
+    } else if (st === "closed") {
       endCall(false);
     }
   };
@@ -1099,6 +1366,7 @@ function createPeerConnection(peerId) {
 
 function handleIncomingOffer(msg) {
   state.pendingOffer = msg;
+  state.pendingIceCandidates = [];
   state.callTargetId = msg.fromId;
   state.callTargetName = msg.fromName;
   state.isVideoCall = !!msg.withVideo;
@@ -1120,19 +1388,41 @@ async function acceptIncomingCall() {
   const msg = state.pendingOffer;
   state.pendingOffer = null;
 
-  document.getElementById("incomingActions").style.display = "none";
-  document.getElementById("activeCallActions").style.display = "flex";
-  document.getElementById("callSubtitle").textContent = "Bağlanıyor...";
+  state.isMuted = false;
+  state.isCamOff = !msg.withVideo;
+  state.facingMode = "user";
+  state.isSpeakerOn = !!msg.withVideo;
 
   try {
-    state.localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: !!msg.withVideo });
-    document.getElementById("localVideo").srcObject = state.localStream;
-    document.getElementById("callAudioPlaceholder").style.display = msg.withVideo ? "none" : "block";
+    if (window.AndroidAudio && typeof window.AndroidAudio.setCallMode === "function") {
+      window.AndroidAudio.setCallMode(true, state.isSpeakerOn);
+    }
+  } catch (_) {}
+
+  document.getElementById("incomingActions").style.display = "none";
+  document.getElementById("activeCallActions").style.display = "flex";
+  document.getElementById("callSubtitle").textContent = "🔄 Bağlanıyor...";
+  updateCallControlButtons();
+
+  // Kullanıcı dokunuşu içinde ses öğesini kilitsiz hale getir
+  const remoteAud = document.getElementById("remoteAudio");
+  if (remoteAud) remoteAud.play().catch(() => {});
+
+  try {
+    state.localStream = await acquireLocalMedia(!!msg.withVideo);
+    const localVid = document.getElementById("localVideo");
+    localVid.srcObject = state.localStream;
+    localVid.style.display = state.isVideoCall ? "block" : "none";
+    document.getElementById("callAudioPlaceholder").style.display = state.isVideoCall ? "none" : "block";
+    updateCallControlButtons();
 
     createPeerConnection(msg.fromId);
     state.localStream.getTracks().forEach(track => state.pc.addTrack(track, state.localStream));
 
     await state.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+    // KRİTİK DÜZELTME: Çalarken gelen tüm ICE adaylarını hemen ekle!
+    await flushPendingIce();
+
     const answer = await state.pc.createAnswer();
     await state.pc.setLocalDescription(answer);
 
@@ -1142,7 +1432,7 @@ async function acceptIncomingCall() {
       sdp: answer
     }));
   } catch (err) {
-    showRichToast("Bağlantı Hatası", "Mikrofon veya kamera izni alınamadı.");
+    showRichToast("Bağlantı Hatası", "Mikrofon veya kamera izni alınamadı (" + (err && err.name ? err.name : "Hata") + ").");
     endCall(true);
   }
 }
@@ -1153,6 +1443,7 @@ function rejectIncomingCall() {
     state.ws.send(JSON.stringify({ type: "call-reject", toId: state.callTargetId }));
   }
   state.pendingOffer = null;
+  state.pendingIceCandidates = [];
   endCall(false);
 }
 
@@ -1168,14 +1459,84 @@ function toggleMute() {
   if (!state.localStream) return;
   state.isMuted = !state.isMuted;
   state.localStream.getAudioTracks().forEach(t => { t.enabled = !state.isMuted; });
-  document.getElementById("muteBtn").textContent = state.isMuted ? "🔇" : "🎤";
+  updateCallControlButtons();
 }
 
-function toggleCam() {
+function toggleSpeaker() {
+  applySpeakerRoute(!state.isSpeakerOn);
+  showRichToast(
+    state.isSpeakerOn ? "🔊 Hoparlör (Diyafon) Açık" : "🔈 Ahize (Kulak) Modu",
+    state.isSpeakerOn ? "Telefonu kulağına koymadan rahatça konuşabilirsin." : "Ses kulak hoparlörüne yönlendirildi."
+  );
+}
+
+async function toggleCam() {
   if (!state.localStream) return;
-  state.isCamOff = !state.isCamOff;
-  state.localStream.getVideoTracks().forEach(t => { t.enabled = !state.isCamOff; });
-  document.getElementById("camBtn").textContent = state.isCamOff ? "🚫" : "📷";
+  const vTracks = state.localStream.getVideoTracks();
+  if (vTracks.length > 0) {
+    state.isCamOff = !state.isCamOff;
+    vTracks.forEach(t => { t.enabled = !state.isCamOff; });
+    document.getElementById("localVideo").style.display = state.isCamOff ? "none" : "block";
+    updateCallControlButtons();
+    return;
+  }
+  // Sesli aramadayken kamera butonuna basarsa kamerayı canlı aç!
+  try {
+    const camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: state.facingMode || "user", width: { ideal: 640 }, height: { ideal: 480 } }
+    });
+    const newTrack = camStream.getVideoTracks()[0];
+    if (newTrack) {
+      state.localStream.addTrack(newTrack);
+      state.isVideoCall = true;
+      state.isCamOff = false;
+      const localVid = document.getElementById("localVideo");
+      localVid.srcObject = state.localStream;
+      localVid.style.display = "block";
+      document.getElementById("callAudioPlaceholder").style.display = "none";
+      if (state.pc) {
+        state.pc.addTrack(newTrack, state.localStream);
+        const offer = await state.pc.createOffer();
+        await state.pc.setLocalDescription(offer);
+        state.ws.send(JSON.stringify({
+          type: "webrtc-renegotiate",
+          toId: state.callTargetId,
+          sdp: offer
+        }));
+      }
+      updateCallControlButtons();
+    }
+  } catch (_) {
+    showRichToast("Kamera Açılamadı", "Kamera izni verilmedi veya cihazda kamera yok.");
+  }
+}
+
+async function switchCamera() {
+  if (!state.localStream || !state.isVideoCall) return;
+  state.facingMode = state.facingMode === "user" ? "environment" : "user";
+  try {
+    const newStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: state.facingMode, width: { ideal: 640 }, height: { ideal: 480 } }
+    });
+    const newVideoTrack = newStream.getVideoTracks()[0];
+    if (!newVideoTrack) return;
+
+    const oldVideoTracks = state.localStream.getVideoTracks();
+    oldVideoTracks.forEach(t => {
+      t.stop();
+      state.localStream.removeTrack(t);
+    });
+    state.localStream.addTrack(newVideoTrack);
+    document.getElementById("localVideo").srcObject = state.localStream;
+
+    if (state.pc) {
+      const sender = state.pc.getSenders().find(s => s.track && s.track.kind === "video");
+      if (sender) await sender.replaceTrack(newVideoTrack);
+    }
+    showRichToast("🔄 Kamera Değiştirildi", state.facingMode === "user" ? "Ön kamera aktif" : "Arka kamera aktif");
+  } catch (_) {
+    showRichToast("Kamera Çevrilemedi", "Bu cihazda ikinci kamera bulunamadı.");
+  }
 }
 
 function minimizeCallForGame() {
@@ -1192,19 +1553,34 @@ function restoreCallOverlay() {
 
 function endCall(notifyPeer) {
   stopRingtone();
+  clearInterval(state.callTimerInt);
+  clearTimeout(state.disconnectTimer);
+  state.callTimerInt = null;
+  state.callStartTs = 0;
+  try {
+    if (window.AndroidAudio && typeof window.AndroidAudio.setCallMode === "function") {
+      window.AndroidAudio.setCallMode(false, false);
+    }
+  } catch (_) {}
   if (notifyPeer && state.callTargetId && state.ws && state.ws.readyState === WebSocket.OPEN) {
     state.ws.send(JSON.stringify({ type: "call-end", toId: state.callTargetId }));
   }
   if (state.pc) {
-    state.pc.close();
+    try { state.pc.close(); } catch (_) {}
     state.pc = null;
   }
   if (state.localStream) {
     state.localStream.getTracks().forEach(t => t.stop());
     state.localStream = null;
   }
-  document.getElementById("localVideo").srcObject = null;
-  document.getElementById("remoteVideo").srcObject = null;
+  state.remoteStream = null;
+  state.pendingIceCandidates = [];
+  const localVid = document.getElementById("localVideo");
+  const remoteVid = document.getElementById("remoteVideo");
+  const remoteAud = document.getElementById("remoteAudio");
+  if (localVid) localVid.srcObject = null;
+  if (remoteVid) remoteVid.srcObject = null;
+  if (remoteAud) remoteAud.srcObject = null;
   document.getElementById("callOverlay").classList.remove("open");
   document.getElementById("miniCallBar").classList.remove("active");
   state.callTargetId = null;
@@ -1285,13 +1661,31 @@ function connectWS() {
       }
     } else if (msg.type === "webrtc-offer") {
       handleIncomingOffer(msg);
+    } else if (msg.type === "webrtc-renegotiate") {
+      if (state.pc && msg.sdp) {
+        try {
+          await state.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          await flushPendingIce();
+          const ans = await state.pc.createAnswer();
+          await state.pc.setLocalDescription(ans);
+          state.ws.send(JSON.stringify({ type: "webrtc-answer", toId: msg.fromId, sdp: ans }));
+        } catch (_) {}
+      }
     } else if (msg.type === "webrtc-answer") {
+      stopDialTone();
       if (state.pc) {
-        await state.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        try {
+          await state.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          await flushPendingIce();
+        } catch (_) {}
       }
     } else if (msg.type === "webrtc-ice") {
-      if (state.pc && msg.candidate) {
-        try { await state.pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (_) {}
+      if (msg.candidate) {
+        if (state.pc && state.pc.remoteDescription) {
+          try { await state.pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (_) {}
+        } else {
+          state.pendingIceCandidates.push(msg.candidate);
+        }
       }
     } else if (msg.type === "call-end") {
       showRichToast("Arama Sonlandı", "Karşı taraf aramayı kapattı.");

@@ -1051,6 +1051,11 @@ body.chat-open .chat-pane {
   background: #1e293b;
 }
 .call-controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.call-controls .icon-btn { width: 48px; height: 48px; font-size: 20px; border-radius: 50%; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); color: #fff; }
+.call-controls .icon-btn.call-btn-active { background: #d4af37; border-color: #f3d27a; color: #0a0f1e; box-shadow: 0 0 14px rgba(212,175,55,0.45); }
+@media (max-width: 600px) {
+  .call-videos { aspect-ratio: 3 / 4; max-height: 62vh; }
+}
 
 @media (max-width: 420px) {
   .nav-pill span.nav-lbl { display: none; }

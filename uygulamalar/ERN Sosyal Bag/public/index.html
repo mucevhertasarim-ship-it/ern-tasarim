@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/static/logo.png" />
   <link rel="icon" type="image/png" href="/static/logo.png" />
   <title>ERN Sosyal Bağ</title>
-  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="stylesheet" href="/static/style.css?v=13" />
 </head>
 <body>
   <!-- Kalp Çerçeve için Responsive SVG ClipPath -->
@@ -409,6 +409,7 @@
     <div class="call-videos">
       <video id="remoteVideo" autoplay playsinline></video>
       <video id="localVideo" autoplay playsinline muted></video>
+      <audio id="remoteAudio" autoplay playsinline style="display:none;"></audio>
       <div id="callAudioPlaceholder" style="position:absolute;font-size:48px;">📞</div>
     </div>
     <div id="incomingActions" class="call-controls" style="display:none;">
@@ -417,7 +418,9 @@
     </div>
     <div id="activeCallActions" class="call-controls">
       <button id="muteBtn" class="icon-btn" onclick="toggleMute()" title="Mikrofon Aç/Kapa">🎤</button>
+      <button id="speakerBtn" class="icon-btn" onclick="toggleSpeaker()" title="Hoparlör (Diyafon) Aç/Kapa">🔊</button>
       <button id="camBtn" class="icon-btn" onclick="toggleCam()" title="Kamera Aç/Kapa">📷</button>
+      <button id="flipCamBtn" class="icon-btn" onclick="switchCamera()" title="Ön / Arka Kamera Çevir">🔄</button>
       <button class="icon-btn game-glow" onclick="minimizeCallForGame()" title="Konuşurken Birlikte Oyun Oyna">
         <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M7.5 8.5h13c2.6 0 4.5 2 4.8 4.6l.6 4.2c.25 1.8-1.1 3.2-2.7 3.2-1 0-1.9-.5-2.5-1.3l-1.9-2.4H9.2l-1.9 2.4c-.6.8-1.5 1.3-2.5 1.3-1.6 0-2.95-1.4-2.7-3.2l.6-4.2C3 10.5 4.9 8.5 7.5 8.5z"/>
@@ -449,9 +452,9 @@
     </div>
   </div>
 
-  <script src="/static/app.js"></script>
-  <script src="/static/games.js"></script>
-  <script src="/static/party_games.js"></script>
-  <script src="/static/tavla.js"></script>
+  <script src="/static/app.js?v=13"></script>
+  <script src="/static/games.js?v=13"></script>
+  <script src="/static/party_games.js?v=13"></script>
+  <script src="/static/tavla.js?v=13"></script>
 </body>
 </html>
