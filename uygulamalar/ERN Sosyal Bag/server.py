@@ -147,7 +147,11 @@ STORE = load_store()
 async def broadcast_presence() -> None:
     online_phones = list(CLIENTS.keys())
     registered_users = {
-        p: {"name": u.get("name", ""), "displayPhone": u.get("displayPhone", p)}
+        p: {
+            "name": u.get("name", ""),
+            "displayPhone": u.get("displayPhone", p),
+            "photo": u.get("photo") or "",
+        }
         for p, u in STORE.get("users", {}).items()
     }
     payload = json.dumps({
@@ -180,12 +184,27 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
             mtype = data.get("type")
 
             if mtype == "join":
-                name = str(data.get("name") or "Misafir").strip()[:40]
+                raw_name = str(data.get("name") or "").strip()
                 raw_phone = str(data.get("phone") or "").strip()
                 norm = normalize_phone(raw_phone)
                 if not norm:
                     norm = f"user_{int(time.time()*1000)}"
                 disp = format_phone(raw_phone) or norm
+
+                existing_user = STORE.setdefault("users", {}).get(norm, {})
+                prev_name = str(existing_user.get("name") or "").strip()
+                if (not raw_name or raw_name == "Misafir") and prev_name and prev_name != "Misafir":
+                    name = prev_name
+                else:
+                    name = (raw_name or "Misafir")[:40]
+
+                raw_photo = data.get("photo")
+                if isinstance(raw_photo, str) and raw_photo.startswith("data:image/") and len(raw_photo) < 120_000:
+                    photo = raw_photo
+                elif raw_photo == "":
+                    photo = ""
+                else:
+                    photo = str(existing_user.get("photo") or "")
 
                 my_phone = norm
                 CLIENTS[my_phone] = {
@@ -193,6 +212,7 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                     "name": name,
                     "phone": my_phone,
                     "displayPhone": disp,
+                    "photo": photo,
                 }
 
                 # Save/update user in directory so others can find them by phone number
@@ -200,6 +220,7 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                     "phone": my_phone,
                     "displayPhone": disp,
                     "name": name,
+                    "photo": photo,
                     "lastSeen": int(time.time() * 1000),
                 }
                 save_store(STORE)
@@ -271,6 +292,20 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                         except Exception:
                             pass
 
+            elif mtype in ("typing", "chat-read"):
+                target_norm = normalize_phone(data.get("toId"))
+                if not my_phone or not target_norm or target_norm not in CLIENTS:
+                    continue
+                try:
+                    await CLIENTS[target_norm]["ws"].send_str(json.dumps({
+                        "type": mtype,
+                        "fromId": my_phone,
+                        "fromName": CLIENTS[my_phone]["name"],
+                        "isTyping": bool(data.get("isTyping")),
+                    }, ensure_ascii=False))
+                except Exception:
+                    pass
+
             elif mtype in ("webrtc-offer", "webrtc-renegotiate", "webrtc-answer", "webrtc-ice", "call-end", "call-reject"):
                 target_norm = normalize_phone(data.get("toId"))
                 if not my_phone or not target_norm or target_norm not in CLIENTS:
@@ -283,6 +318,8 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 payload = dict(data)
                 payload["fromId"] = my_phone
                 payload["fromName"] = CLIENTS[my_phone]["name"]
+                if mtype == "webrtc-offer":
+                    payload["fromPhoto"] = CLIENTS[my_phone].get("photo") or ""
                 try:
                     await CLIENTS[target_norm]["ws"].send_str(json.dumps(payload, ensure_ascii=False))
                 except Exception:
@@ -494,7 +531,7 @@ async def info_handler(_request: web.Request) -> web.Response:
     return web.json_response(
         {
             "app": "ERN Sosyal Bağ",
-            "version": "1.3.0",
+            "version": "1.4.0",
             "localIp": get_local_ip(),
             "port": PORT,
             "downloadUrl": "https://erntasarim.com/uygulamalar",

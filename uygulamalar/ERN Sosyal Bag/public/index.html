@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/static/logo.png" />
   <link rel="icon" type="image/png" href="/static/logo.png" />
   <title>ERN Sosyal Bağ</title>
-  <link rel="stylesheet" href="/static/style.css?v=13" />
+  <link rel="stylesheet" href="/static/style.css?v=14" />
 </head>
 <body>
   <!-- Kalp Çerçeve için Responsive SVG ClipPath -->
@@ -127,8 +127,13 @@
         </svg>
       </button>
       <button class="icon-btn" onclick="openThemeModal()" title="Özel Tema ve Yazı Ayarları">🎨</button>
-      <button class="icon-btn" onclick="openSecondTab()" title="2. Kişi Olarak Test Et">🧪</button>
       <button class="icon-btn" onclick="openShareModal()" title="Arkadaşına Öner">🔗</button>
+      <button class="icon-btn" onclick="openLoginSettings()" title="Ayarlar (İsim & Numara Değiştir)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -186,21 +191,32 @@
         <input id="photoInput" type="file" accept="image/*" hidden onchange="handlePhotoSelected(event)" />
         <button class="icon-btn" onclick="document.getElementById('photoInput').click()" title="Fotoğraf Gönder">📷</button>
         <button id="voiceBtn" class="icon-btn" onclick="toggleVoiceRecord()" title="Sesli Mesaj">🎙️</button>
-        <input id="msgInput" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter') sendTextMessage()" />
+        <input id="msgInput" type="text" placeholder="Mesaj yaz..." oninput="notifyTyping()" onkeydown="if(event.key==='Enter') sendTextMessage()" />
         <button class="icon-btn primary" onclick="sendTextMessage()" title="Gönder">➤</button>
       </div>
     </section>
   </main>
 
-  <!-- GİRİŞ MODALI (Sadece İlk Açılışta) -->
+  <!-- GİRİŞ / AYARLAR MODALI -->
   <div id="loginModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
-        <div class="modal-title">👋 ERN Sosyal Bağ'a Hoş Geldin</div>
+        <div id="loginModalTitle" class="modal-title">👋 ERN Sosyal Bağ'a Hoş Geldin</div>
+        <button id="loginModalCloseBtn" class="icon-btn" style="display:none;width:32px;height:32px;font-size:14px;" onclick="closeModal('loginModal')">✕</button>
       </div>
-      <p style="font-size:13px;color:var(--muted);line-height:1.45;">
+      <p id="loginModalDesc" style="font-size:13px;color:var(--muted);line-height:1.45;">
         Görünecek adını ve telefon numaranı bir kez gir, bir daha sormayacak.
       </p>
+      <div class="field">
+        <label>📷 Profil Fotoğrafın (Aradığında karşı taraf bunu görür)</label>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div id="myProfilePreview" style="width:58px;height:58px;border-radius:50%;overflow:hidden;border:2px solid #d4af37;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">👤</div>
+          <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0;">
+            <input id="loginPhotoInput" type="file" accept="image/*" onchange="handleMyProfilePhotoChange(event)" style="font-size:12px;" />
+            <button type="button" class="btn btn-sm" style="align-self:flex-start;" onclick="clearMyProfilePhoto()">🗑️ Fotoğrafı Kaldır</button>
+          </div>
+        </div>
+      </div>
       <div class="field">
         <label>Görünecek Adın</label>
         <input id="loginName" type="text" placeholder="Örn: Özkan" />
@@ -209,7 +225,31 @@
         <label>Telefon Numaran</label>
         <input id="loginPhone" type="tel" placeholder="Örn: 0532 123 45 67" onkeydown="if(event.key==='Enter') completeLogin()" />
       </div>
-      <button class="btn btn-primary" style="padding:11px;" onclick="completeLogin()">Giriş Yap →</button>
+      <div class="field">
+        <label>🔔 Varsayılan Zil Sesi</label>
+        <div style="display:flex;gap:6px;">
+          <select id="defaultRingtoneSelect" style="flex:1;">
+            <option value="telefon">📞 Telefonun Kendi Zili (Standart)</option>
+            <option value="marimba">🎵 Akıllı Telefon Melodisi (Marimba)</option>
+            <option value="arp">✨ Sıcak Kristal Arp</option>
+            <option value="klasik">☎️ Klasik Çift Çan Telefon Zili</option>
+            <option value="piyano">🎹 Huzurlu Piyano</option>
+            <option value="can">🔔 Neşeli Çan Melodisi</option>
+          </select>
+          <button type="button" class="btn btn-sm" onclick="previewRingtone(document.getElementById('defaultRingtoneSelect').value)">▶ Dinle</button>
+        </div>
+        <button type="button" class="btn btn-sm" style="margin-top:6px;width:100%;" onclick="pickDeviceRingtone()">📱 Telefonun Zil Seslerinden Seç</button>
+        <input id="customRingtoneFile" type="file" accept="audio/*" hidden onchange="handleCustomRingtoneFile(event)" />
+      </div>
+      <div class="field">
+        <label>⚙️ Sistem İzinleri &amp; Görünüm</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button type="button" class="btn btn-sm" onclick="testSystemPermissions()">🎤📷 İzinleri Kontrol Et</button>
+          <button type="button" class="btn btn-sm" onclick="closeModal('loginModal');openThemeModal();">🎨 Tema &amp; Yazı</button>
+        </div>
+        <div id="permStatusBox" style="display:none;margin-top:6px;font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);line-height:1.6;"></div>
+      </div>
+      <button id="loginSubmitBtn" class="btn btn-primary" style="padding:11px;" onclick="completeLogin()">Kaydet ve Devam Et →</button>
     </div>
   </div>
 
@@ -378,6 +418,21 @@
         <select id="newContactCircle"></select>
       </div>
       <div class="field">
+        <label>🔔 Bu Kişiye Özel Zil Sesi</label>
+        <div style="display:flex;gap:6px;">
+          <select id="newContactRingtone" style="flex:1;">
+            <option value="">— Varsayılan Zil Sesini Kullan —</option>
+            <option value="telefon">📞 Telefonun Kendi Zili</option>
+            <option value="marimba">🎵 Akıllı Telefon Melodisi (Marimba)</option>
+            <option value="arp">✨ Sıcak Kristal Arp</option>
+            <option value="klasik">☎️ Klasik Çift Çan Telefon Zili</option>
+            <option value="piyano">🎹 Huzurlu Piyano</option>
+            <option value="can">🔔 Neşeli Çan Melodisi</option>
+          </select>
+          <button type="button" class="btn btn-sm" onclick="previewRingtone(document.getElementById('newContactRingtone').value || getDefaultRingtone())">▶ Dinle</button>
+        </div>
+      </div>
+      <div class="field">
         <label>Fotoğraf (İsteğe Bağlı)</label>
         <input id="newContactPhoto" type="file" accept="image/*" />
       </div>
@@ -403,35 +458,62 @@
   <!-- SESLİ / GÖRÜNTÜLÜ ARAMA EKRANI -->
   <div id="callOverlay" class="call-overlay">
     <div style="text-align:center;">
-      <div id="callTitle" style="font-size:20px;font-weight:800;">Aranıyor...</div>
-      <div id="callSubtitle" style="font-size:13px;opacity:0.75;margin-top:4px;">P2P (Cihazdan Cihaza)</div>
+      <div id="callTypeBadge" class="call-type-badge" style="display:none;">📹 GÖRÜNTÜLÜ KONUŞMA İSTİYOR</div>
+      <div id="callTitle" style="font-size:22px;font-weight:800;">Aranıyor...</div>
+      <div id="callSubtitle" style="font-size:13.5px;opacity:0.85;margin-top:4px;">Bağlanıyor...</div>
+      <div id="callAudioDiag" style="font-size:11.5px;opacity:0.65;margin-top:3px;"></div>
     </div>
     <div class="call-videos">
       <video id="remoteVideo" autoplay playsinline></video>
       <video id="localVideo" autoplay playsinline muted></video>
-      <audio id="remoteAudio" autoplay playsinline style="display:none;"></audio>
-      <div id="callAudioPlaceholder" style="position:absolute;font-size:48px;">📞</div>
+      <div id="callAudioPlaceholder" style="position:absolute;font-size:56px;">📞</div>
     </div>
-    <div id="incomingActions" class="call-controls" style="display:none;">
-      <button class="btn btn-success" onclick="acceptIncomingCall()">📞 Kabul Et</button>
-      <button class="btn btn-danger" onclick="rejectIncomingCall()">✖️ Reddet</button>
+    <button id="unmuteCallBtn" class="btn btn-success" style="display:none;padding:10px 20px;font-size:15px;" onclick="forceResumeRemoteAudio()">🔊 Sesi Aç (Dokun)</button>
+
+    <!-- Gelen Arama: Büyük Yeşil Aç / Kırmızı Reddet Telefon Tuşları -->
+    <div id="incomingActions" class="call-incoming-actions" style="display:none;">
+      <div class="call-action-item">
+        <button class="call-circle-btn call-accept" onclick="acceptIncomingCall()" title="Aramayı Kabul Et">
+          <svg viewBox="0 0 24 24" fill="currentColor" style="width:30px;height:30px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </button>
+        <span id="acceptCallLabel">Aç</span>
+      </div>
+      <div class="call-action-item">
+        <button class="call-circle-btn call-hangup" onclick="rejectIncomingCall()" title="Aramayı Reddet">
+          <svg viewBox="0 0 24 24" fill="currentColor" style="width:30px;height:30px;transform:rotate(135deg);"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </button>
+        <span>Reddet</span>
+      </div>
     </div>
-    <div id="activeCallActions" class="call-controls">
-      <button id="muteBtn" class="icon-btn" onclick="toggleMute()" title="Mikrofon Aç/Kapa">🎤</button>
-      <button id="speakerBtn" class="icon-btn" onclick="toggleSpeaker()" title="Hoparlör (Diyafon) Aç/Kapa">🔊</button>
-      <button id="camBtn" class="icon-btn" onclick="toggleCam()" title="Kamera Aç/Kapa">📷</button>
-      <button id="flipCamBtn" class="icon-btn" onclick="switchCamera()" title="Ön / Arka Kamera Çevir">🔄</button>
-      <button class="icon-btn game-glow" onclick="minimizeCallForGame()" title="Konuşurken Birlikte Oyun Oyna">
-        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M7.5 8.5h13c2.6 0 4.5 2 4.8 4.6l.6 4.2c.25 1.8-1.1 3.2-2.7 3.2-1 0-1.9-.5-2.5-1.3l-1.9-2.4H9.2l-1.9 2.4c-.6.8-1.5 1.3-2.5 1.3-1.6 0-2.95-1.4-2.7-3.2l.6-4.2C3 10.5 4.9 8.5 7.5 8.5z"/>
-          <path d="M7.2 13.4h3.6M9 11.6v3.6"/>
-          <circle cx="18.3" cy="12.2" r="1.1" fill="currentColor" stroke="none"/>
-          <circle cx="20.6" cy="14.2" r="1.1" fill="currentColor" stroke="none"/>
-          <circle cx="16.4" cy="14.2" r="1.1" fill="currentColor" stroke="none"/>
-          <circle cx="18.3" cy="15.8" r="1.1" fill="currentColor" stroke="none"/>
-        </svg>
-      </button>
-      <button class="icon-btn" style="background:var(--danger);border-color:var(--danger);color:#fff;" onclick="endCall(true)" title="Aramayı Bitir">🔴</button>
+
+    <!-- Aktif Görüşme: WhatsApp Tarzı Sade Alt Menü -->
+    <div id="activeCallActions" class="call-controls-dock">
+      <div class="call-action-item">
+        <button id="speakerBtn" class="call-circle-btn" onclick="toggleSpeaker()" title="Hoparlör (Diyafon) Aç/Kapa">🔊</button>
+        <span>Hoparlör</span>
+      </div>
+      <div class="call-action-item">
+        <button id="muteBtn" class="call-circle-btn" onclick="toggleMute()" title="Mikrofon Sessiz">🎤</button>
+        <span>Sessiz</span>
+      </div>
+      <div id="camBtnWrap" class="call-action-item">
+        <button id="camBtn" class="call-circle-btn" onclick="toggleCam()" title="Kamera Aç/Kapa">📷</button>
+        <span>Kamera</span>
+      </div>
+      <div id="flipCamWrap" class="call-action-item">
+        <button id="flipCamBtn" class="call-circle-btn" onclick="switchCamera()" title="Ön / Arka Kamera Çevir">🔄</button>
+        <span>Çevir</span>
+      </div>
+      <div id="gameCallWrap" class="call-action-item">
+        <button class="call-circle-btn" onclick="minimizeCallForGame()" title="Konuşurken Oyun Oyna">🎮</button>
+        <span>Oyun</span>
+      </div>
+      <div class="call-action-item">
+        <button class="call-circle-btn call-hangup" onclick="endCall(true)" title="Aramayı Kapat">
+          <svg viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;transform:rotate(135deg);"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </button>
+        <span>Kapat</span>
+      </div>
     </div>
   </div>
 
@@ -452,9 +534,9 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=13"></script>
-  <script src="/static/games.js?v=13"></script>
-  <script src="/static/party_games.js?v=13"></script>
-  <script src="/static/tavla.js?v=13"></script>
+  <script src="/static/app.js?v=14"></script>
+  <script src="/static/games.js?v=14"></script>
+  <script src="/static/party_games.js?v=14"></script>
+  <script src="/static/tavla.js?v=14"></script>
 </body>
 </html>

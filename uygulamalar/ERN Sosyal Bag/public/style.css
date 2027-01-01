@@ -1012,29 +1012,31 @@ body.chat-open .chat-pane {
 }
 .invite-banner.open { display: flex; }
 
-/* Video/Voice Call Overlay */
+/* Video/Voice Call Overlay — Premium WhatsApp/iPhone Stil */
 .call-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.94);
+  background: radial-gradient(circle at 50% 18%, #172554 0%, #0a1024 58%, #040712 100%);
   color: #fff;
   z-index: 6000;
   display: none;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 16px;
-  gap: 14px;
+  justify-content: space-between;
+  padding: max(24px, env(safe-area-inset-top)) 16px max(26px, env(safe-area-inset-bottom));
+  gap: 12px;
 }
 .call-overlay.open { display: flex; }
 .call-videos {
   position: relative;
-  width: min(680px, 100%);
-  aspect-ratio: 16 / 10;
-  background: #0f172a;
-  border-radius: 16px;
+  width: min(640px, 100%);
+  flex: 1;
+  max-height: 58vh;
+  background: rgba(15, 23, 42, 0.72);
+  border-radius: 26px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   display: grid;
   place-items: center;
 }
@@ -1050,11 +1052,71 @@ body.chat-open .chat-pane {
   border: 2px solid #fff;
   background: #1e293b;
 }
-.call-controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-.call-controls .icon-btn { width: 48px; height: 48px; font-size: 20px; border-radius: 50%; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); color: #fff; }
-.call-controls .icon-btn.call-btn-active { background: #d4af37; border-color: #f3d27a; color: #0a0f1e; box-shadow: 0 0 14px rgba(212,175,55,0.45); }
+.call-type-badge {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  background: rgba(34, 197, 94, 0.22);
+  border: 1px solid #22c55e;
+  color: #86efac;
+  animation: callBadgePulse 1.4s ease-in-out infinite;
+}
+.call-type-badge.video {
+  background: rgba(212, 175, 55, 0.22);
+  border-color: #f3d27a;
+  color: #fde047;
+}
+@keyframes callBadgePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+.call-incoming-actions { display: flex; gap: 46px; align-items: center; justify-content: center; margin-top: 6px; }
+.call-controls, .call-controls-dock {
+  display: flex;
+  gap: 16px;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 14px 20px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  max-width: 100%;
+}
+.call-action-item { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.88); }
+.call-circle-btn {
+  width: 58px; height: 58px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.22);
+  background: rgba(255,255,255,0.14);
+  color: #fff;
+  font-size: 24px;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.call-circle-btn:active { transform: scale(0.93); }
+.call-circle-btn.call-btn-active { background: #d4af37; border-color: #f3d27a; color: #0a0f1e; box-shadow: 0 0 16px rgba(212,175,55,0.5); }
+.call-circle-btn.call-accept {
+  width: 68px; height: 68px;
+  background: #16a34a; border-color: #4ade80; color: #fff;
+  box-shadow: 0 8px 24px rgba(22, 163, 74, 0.55);
+}
+.call-circle-btn.call-hangup {
+  width: 64px; height: 64px;
+  background: #dc2626; border-color: #f87171; color: #fff;
+  box-shadow: 0 8px 24px rgba(220, 38, 38, 0.55);
+}
+.call-incoming-actions .call-circle-btn.call-hangup { width: 68px; height: 68px; }
 @media (max-width: 600px) {
-  .call-videos { aspect-ratio: 3 / 4; max-height: 62vh; }
+  .call-videos { aspect-ratio: 3 / 4; max-height: 56vh; }
+  .call-circle-btn { width: 54px; height: 54px; font-size: 22px; }
+  .call-circle-btn.call-accept, .call-incoming-actions .call-circle-btn.call-hangup { width: 66px; height: 66px; }
 }
 
 @media (max-width: 420px) {
