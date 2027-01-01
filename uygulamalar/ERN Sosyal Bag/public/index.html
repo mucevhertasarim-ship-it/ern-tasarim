@@ -492,7 +492,9 @@
     </div>
     <div class="call-videos" id="callVideosBox">
       <video id="remoteVideo" autoplay playsinline poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" style="opacity:0;"></video>
+      <img id="remoteRelayImg" alt="" style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2;" />
       <video id="localVideo" autoplay playsinline muted poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" style="display:none;"></video>
+      <audio id="remoteAudio" autoplay playsinline style="position:fixed;width:1px;height:1px;bottom:0;left:0;opacity:0.01;pointer-events:none;"></audio>
       <div id="callAudioPlaceholder" style="position:absolute;font-size:56px;">📞</div>
     </div>
     <button id="unmuteCallBtn" class="btn btn-success" style="display:none;padding:10px 20px;font-size:15px;" onclick="forceResumeRemoteAudio()">🔊 Sesi Aç (Dokun)</button>
@@ -649,10 +651,10 @@
     <img id="photoLightboxImg" src="" alt="Fotoğraf" onclick="event.stopPropagation()" style="max-width:96vw;max-height:90dvh;border-radius:12px;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,0.75);" />
   </div>
 
-  <script src="/static/app.js?v=27"></script>
-  <script src="/static/games.js?v=27"></script>
-  <script src="/static/party_games.js?v=27"></script>
-  <script src="/static/tavla.js?v=27"></script>
-  <script src="/static/conference.js?v=27"></script>
+  <script src="/static/app.js?v=29"></script>
+  <script src="/static/games.js?v=29"></script>
+  <script src="/static/party_games.js?v=29"></script>
+  <script src="/static/tavla.js?v=29"></script>
+  <script src="/static/conference.js?v=29"></script>
 </body>
 </html>

@@ -140,13 +140,22 @@ function pickTavlaModeAndStart(mode) {
 
 const _tavlaOrigHandleWS = handleGameWSMessage;
 handleGameWSMessage = function (msg) {
-  if (msg.type === "game-accept" && gameState.current === "tavla") {
+  if (msg.type === "game-accept" && (gameState.current === "tavla" || msg.game === "tavla")) {
     gameState.waitingAccept = false;
+    gameState.current = "tavla";
+    try {
+      document.getElementById("gameInviteBanner").classList.remove("open");
+      openModal("gameModal");
+      document.getElementById("gameMenuView").style.display = "none";
+      document.getElementById("gamePlayView").style.display = "flex";
+    } catch (_) {}
     showRichToast("🎲 Tavla Başladı!", `${msg.fromName} masaya oturdu!`);
-    if (gameState.tavla) {
-      sendGameSync({ type: "game-move", game: "tavla", state: gameState.tavla });
-      renderTavla();
+    if (!gameState.tavla) {
+      initTavla("erkek");
     }
+    setBoardFullscreen(true);
+    sendGameSync({ type: "game-move", game: "tavla", state: gameState.tavla });
+    renderTavla();
     return;
   }
   if (msg.type === "game-move" && msg.game === "tavla" && msg.state) {

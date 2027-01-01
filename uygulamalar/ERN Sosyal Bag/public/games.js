@@ -231,14 +231,46 @@ function handleGameWSMessage(msg) {
     document.getElementById("gameInviteBanner").classList.add("open");
   } else if (msg.type === "game-accept") {
     gameState.waitingAccept = false;
+    // Davet kabul edilince bekleyen her türlü pencereyi temizle ve oyunu anında aç!
+    try {
+      document.getElementById("gameInviteBanner").classList.remove("open");
+      if (typeof closeModal === "function") {
+        closeModal("roomInviteModal");
+        closeModal("centerNoticeModal");
+      }
+      const callOv = document.getElementById("callOverlay");
+      if (callOv && callOv.classList.contains("open") && typeof minimizeCallForGame === "function") {
+        minimizeCallForGame();
+      }
+      openModal("gameModal");
+      document.getElementById("gameMenuView").style.display = "none";
+      document.getElementById("gamePlayView").style.display = "flex";
+    } catch (_) {}
+    const gKind = msg.game || gameState.current;
+    if (gKind && gameState.current !== gKind) {
+      startBoardGame(gKind, false);
+    }
     showRichToast("🎮 Davet Kabul Edildi!", `${msg.fromName} oyuna katıldı, başla!`);
-    if (gameState.current === "morris") renderMorris();
-    else if (gameState.current === "dama") renderDama();
-    else if (gameState.current === "chess") renderChess();
-    else if (gameState.current === "hangman") {
+    if (gameState.current === "morris") {
+      if (!gameState.morris) initMorris();
+      if (typeof setBoardFullscreen === "function") setBoardFullscreen(true);
+      renderMorris();
+    } else if (gameState.current === "dama") {
+      if (!gameState.dama) initDama();
+      if (typeof setBoardFullscreen === "function") setBoardFullscreen(true);
+      renderDama();
+    } else if (gameState.current === "chess") {
+      if (!gameState.chess) initChess();
+      if (typeof setBoardFullscreen === "function") setBoardFullscreen(true);
+      renderChess();
+    } else if (gameState.current === "hangman") {
+      if (!gameState.hangman) initHangman();
+      if (typeof setBoardFullscreen === "function") setBoardFullscreen(true);
       sendGameSync({ type: "game-move", game: "hangman", state: gameState.hangman });
       renderHangman();
     } else if (gameState.current === "quiz") {
+      if (!gameState.quiz) initQuiz();
+      if (typeof setBoardFullscreen === "function") setBoardFullscreen(true);
       sendGameSync({ type: "game-move", game: "quiz", state: gameState.quiz });
       renderQuiz();
     }

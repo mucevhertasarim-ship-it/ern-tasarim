@@ -203,7 +203,7 @@ async def broadcast_presence() -> None:
 
 
 async def ws_handler(request: web.Request) -> web.WebSocketResponse:
-    ws = web.WebSocketResponse(max_msg_size=15 * 1024 * 1024)
+    ws = web.WebSocketResponse(max_msg_size=15 * 1024 * 1024, heartbeat=20.0)
     await ws.prepare(request)
 
     my_phone = None
@@ -434,6 +434,36 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                         await CLIENTS[target_norm]["ws"].send_str(json.dumps(payload, ensure_ascii=False))
                     except Exception:
                         pass
+
+            elif mtype == "ws-audio":
+                target_norm = normalize_phone(data.get("toId"))
+                if not my_phone or not target_norm or target_norm not in CLIENTS:
+                    continue
+                try:
+                    await CLIENTS[target_norm]["ws"].send_str(json.dumps({
+                        "type": "ws-audio",
+                        "fromId": my_phone,
+                        "sr": data.get("sr", 16000),
+                        "pcm": data.get("pcm", ""),
+                    }, ensure_ascii=False))
+                except Exception:
+                    pass
+
+            elif mtype == "ws-video":
+                target_norm = normalize_phone(data.get("toId"))
+                if not my_phone or not target_norm or target_norm not in CLIENTS:
+                    continue
+                frame = data.get("frame") or ""
+                if len(frame) > 180_000:
+                    continue
+                try:
+                    await CLIENTS[target_norm]["ws"].send_str(json.dumps({
+                        "type": "ws-video",
+                        "fromId": my_phone,
+                        "frame": frame,
+                    }, ensure_ascii=False))
+                except Exception:
+                    pass
 
             elif mtype == "conf-join":
                 if not my_phone or my_phone not in CLIENTS:
@@ -754,6 +784,7 @@ async def sync_contacts_handler(request: web.Request) -> web.Response:
                 "phone": norm,
                 "displayPhone": u.get("displayPhone", format_phone(norm)),
                 "name": u.get("name", "Kullanıcı"),
+                "photo": u.get("photo") or "",
                 "online": (norm in CLIENTS) or is_bg_online(norm),
                 "installed": True,
             }
@@ -848,7 +879,7 @@ async def info_handler(_request: web.Request) -> web.Response:
     return web.json_response(
         {
             "app": "ERN Sosyal Bağ",
-            "version": "2.1.0",
+            "version": "2.4.0",
             "localIp": get_local_ip(),
             "port": PORT,
             "downloadUrl": "https://erntasarim.com/uygulamalar",

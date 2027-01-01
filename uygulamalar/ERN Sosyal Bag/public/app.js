@@ -128,7 +128,12 @@ async function syncContactsDirectory() {
     const data = await res.json();
     const matches = data.matches || {};
     for (const [norm, info] of Object.entries(matches)) {
-      state.registeredUsers[norm] = { name: info.name, displayPhone: info.displayPhone };
+      const prev = state.registeredUsers[norm] || {};
+      state.registeredUsers[norm] = {
+        name: info.name || prev.name || "",
+        displayPhone: info.displayPhone || prev.displayPhone || "",
+        photo: info.photo || prev.photo || ""
+      };
       if (info.online) state.onlinePhones.add(norm);
     }
     renderContacts();
@@ -1564,34 +1569,222 @@ function applySpeakerRoute(on) {
       window.AndroidAudio.setSpeakerphone(state.isSpeakerOn);
     }
   } catch (_) {}
+  const remoteAud = document.getElementById("remoteAudio");
+  if (remoteAud) {
+    remoteAud.muted = false;
+    remoteAud.volume = 1.0;
+    remoteAud.play().catch(() => {});
+  }
   const remoteVid = document.getElementById("remoteVideo");
   if (remoteVid) {
-    remoteVid.muted = false;
-    remoteVid.volume = 1.0;
     remoteVid.play().catch(() => {});
   }
   updateCallControlButtons();
 }
 
 function forceResumeRemoteAudio() {
+  const remoteAud = document.getElementById("remoteAudio");
   const remoteVid = document.getElementById("remoteVideo");
   const btn = document.getElementById("unmuteCallBtn");
-  if (remoteVid) {
-    remoteVid.muted = false;
-    remoteVid.volume = 1.0;
-    remoteVid.play().then(() => {
+  try {
+    if (wsRelay.playCtx && wsRelay.playCtx.state === "suspended") wsRelay.playCtx.resume();
+    if (wsRelay.capCtx && wsRelay.capCtx.state === "suspended") wsRelay.capCtx.resume();
+  } catch (_) {}
+  const target = (remoteAud && remoteAud.srcObject) ? remoteAud : remoteVid;
+  if (target) {
+    target.muted = false;
+    target.volume = 1.0;
+    target.play().then(() => {
       if (btn) btn.style.display = "none";
     }).catch(() => {});
   }
 }
 
+// ---------------- SUNUCU ÜZERİNDEN YEDEK CANLI SES + GÖRÜNTÜ RÖLESİ (4G/5G NAT GARANTİSİ!) ----------------
+const wsRelay = {
+  active: false,
+  capCtx: null,
+  capSrc: null,
+  capProc: null,
+  playCtx: null,
+  nextPlayTime: 0,
+  fallbackTimer: null,
+  videoTimer: null,
+  videoCanvas: null,
+  rxChunks: 0,
+  txChunks: 0,
+  rxFrames: 0
+};
+
+function startWsVideoRelayLoop() {
+  clearInterval(wsRelay.videoTimer);
+  wsRelay.videoTimer = setInterval(() => {
+    if (!wsRelay.active || !state.callTargetId || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+    if (!state.localStream || state.isCamOff) return;
+    const vTracks = state.localStream.getVideoTracks();
+    if (!vTracks.length || !vTracks[0].enabled) return;
+    const lv = document.getElementById("localVideo");
+    if (!lv || lv.readyState < 2 || !lv.videoWidth) return;
+    try {
+      if (!wsRelay.videoCanvas) wsRelay.videoCanvas = document.createElement("canvas");
+      const cw = 320;
+      const ch = Math.max(180, Math.round((lv.videoHeight / lv.videoWidth) * cw));
+      wsRelay.videoCanvas.width = cw;
+      wsRelay.videoCanvas.height = ch;
+      const ctx = wsRelay.videoCanvas.getContext("2d");
+      ctx.drawImage(lv, 0, 0, cw, ch);
+      const frame = wsRelay.videoCanvas.toDataURL("image/jpeg", 0.52);
+      if (state.ws.bufferedAmount < 120000) {
+        state.ws.send(JSON.stringify({
+          type: "ws-video",
+          toId: state.callTargetId,
+          frame
+        }));
+      }
+    } catch (_) {}
+  }, 160);
+}
+
+function handleIncomingWsVideo(msg) {
+  if (!state.callTargetId || !msg.frame) return;
+  if (!wsRelay.active) startWsAudioRelay();
+  const img = document.getElementById("remoteRelayImg");
+  if (img) {
+    img.src = msg.frame;
+    img.style.display = "block";
+  }
+  const box = document.getElementById("callVideosBox");
+  if (box) box.classList.add("has-video");
+  const ph = document.getElementById("callAudioPlaceholder");
+  if (ph) ph.style.display = "none";
+  wsRelay.rxFrames++;
+  if (wsRelay.rxFrames === 1 || wsRelay.rxFrames % 20 === 0) updateCallDiag();
+}
+
+function startWsAudioRelay() {
+  if (wsRelay.active || !state.callTargetId) return;
+  wsRelay.active = true;
+  wsRelay.rxChunks = 0;
+  wsRelay.txChunks = 0;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    wsRelay.playCtx = new AC();
+    if (wsRelay.playCtx.state === "suspended") wsRelay.playCtx.resume().catch(() => {});
+    wsRelay.nextPlayTime = wsRelay.playCtx.currentTime;
+
+    if (state.localStream && state.localStream.getAudioTracks().length > 0) {
+      wsRelay.capCtx = new AC();
+      if (wsRelay.capCtx.state === "suspended") wsRelay.capCtx.resume().catch(() => {});
+      const inRate = wsRelay.capCtx.sampleRate || 48000;
+      const outRate = 16000;
+      const ratio = inRate / outRate;
+      const audioOnly = new MediaStream(state.localStream.getAudioTracks());
+      wsRelay.capSrc = wsRelay.capCtx.createMediaStreamSource(audioOnly);
+      wsRelay.capProc = wsRelay.capCtx.createScriptProcessor(4096, 1, 1);
+      wsRelay.capProc.onaudioprocess = (ev) => {
+        if (!wsRelay.active || state.isMuted || !state.callTargetId || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+        const inp = ev.inputBuffer.getChannelData(0);
+        const outLen = Math.floor(inp.length / ratio);
+        const pcm = new Int16Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const s = Math.max(-1, Math.min(1, inp[Math.floor(i * ratio)] || 0));
+          pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        }
+        const bytes = new Uint8Array(pcm.buffer);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        wsRelay.txChunks++;
+        state.ws.send(JSON.stringify({
+          type: "ws-audio",
+          toId: state.callTargetId,
+          sr: outRate,
+          pcm: btoa(bin)
+        }));
+      };
+      wsRelay.capSrc.connect(wsRelay.capProc);
+      const silentGain = wsRelay.capCtx.createGain();
+      silentGain.gain.value = 0;
+      wsRelay.capProc.connect(silentGain);
+      silentGain.connect(wsRelay.capCtx.destination);
+    }
+    startWsVideoRelayLoop();
+    if (!state.callStartTs) startCallTimer();
+    updateCallDiag();
+  } catch (_) {}
+}
+
+function handleIncomingWsAudio(msg) {
+  if (!state.callTargetId || !msg.pcm) return;
+  if (!wsRelay.active) startWsAudioRelay();
+  if (!wsRelay.playCtx) return;
+  try {
+    if (wsRelay.playCtx.state === "suspended") wsRelay.playCtx.resume().catch(() => {});
+    const bin = atob(msg.pcm);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const pcm = new Int16Array(bytes.buffer);
+    const sr = Number(msg.sr) || 16000;
+    const buf = wsRelay.playCtx.createBuffer(1, pcm.length, sr);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+    const src = wsRelay.playCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(wsRelay.playCtx.destination);
+    const now = wsRelay.playCtx.currentTime;
+    if (wsRelay.nextPlayTime < now || wsRelay.nextPlayTime > now + 0.45) {
+      wsRelay.nextPlayTime = now + 0.04;
+    }
+    src.start(wsRelay.nextPlayTime);
+    wsRelay.nextPlayTime += buf.duration;
+    wsRelay.rxChunks++;
+    if (wsRelay.rxChunks === 1 || wsRelay.rxChunks % 15 === 0) updateCallDiag();
+  } catch (_) {}
+}
+
+function stopWsAudioRelay() {
+  clearTimeout(wsRelay.fallbackTimer);
+  clearInterval(wsRelay.videoTimer);
+  wsRelay.fallbackTimer = null;
+  wsRelay.videoTimer = null;
+  wsRelay.active = false;
+  try { if (wsRelay.capProc) wsRelay.capProc.disconnect(); } catch (_) {}
+  try { if (wsRelay.capSrc) wsRelay.capSrc.disconnect(); } catch (_) {}
+  try { if (wsRelay.capCtx) wsRelay.capCtx.close(); } catch (_) {}
+  try { if (wsRelay.playCtx) wsRelay.playCtx.close(); } catch (_) {}
+  wsRelay.capProc = null;
+  wsRelay.capSrc = null;
+  wsRelay.capCtx = null;
+  wsRelay.playCtx = null;
+  wsRelay.rxChunks = 0;
+  wsRelay.txChunks = 0;
+  wsRelay.rxFrames = 0;
+  const img = document.getElementById("remoteRelayImg");
+  if (img) { img.style.display = "none"; img.removeAttribute("src"); }
+}
+
+function scheduleWsAudioFallback() {
+  clearTimeout(wsRelay.fallbackTimer);
+  wsRelay.fallbackTimer = setTimeout(() => {
+    const ice = state.pc ? state.pc.iceConnectionState : "none";
+    if (state.callTargetId && ice !== "connected" && ice !== "completed") {
+      startWsAudioRelay();
+    }
+  }, 3800);
+}
+
 function updateCallDiag() {
   const el = document.getElementById("callAudioDiag");
   if (!el) return;
-  const ice = state.pc ? state.pc.iceConnectionState : "-";
+  const ice = state.pc ? state.pc.iceConnectionState : "hazırlanıyor";
   const rAud = state.remoteStream ? state.remoteStream.getAudioTracks().length : 0;
   const lAud = state.localStream ? state.localStream.getAudioTracks().length : 0;
-  el.textContent = `Ağ: ${ice} • Mikrofon: ${lAud > 0 ? "Açık" : "Yok"} • Gelen Ses: ${rAud > 0 ? "Aktif" : "Bekleniyor"}`;
+  if (wsRelay.active) {
+    const vidPart = wsRelay.rxFrames > 0 ? " • Görüntü: Aktif ✓" : "";
+    el.textContent = `🟢 Güvenli Röle • Mikrofon: ${lAud > 0 ? "Açık" : "Yok"} • Ses: ${wsRelay.rxChunks > 0 ? "Aktif ✓" : "Bağlanıyor..."}${vidPart}`;
+    return;
+  }
+  const iceTr = ice === "connected" || ice === "completed" ? "🟢 Doğrudan Bağlı" : ice === "checking" ? "🔄 Bağlanıyor..." : ice === "failed" ? "🔄 Yedek Ses Açılıyor..." : ice;
+  el.textContent = `${iceTr} • Mikrofon: ${lAud > 0 ? "Açık" : "Yok"} • Gelen Ses: ${rAud > 0 ? "Aktif ✓" : "Bekleniyor"}`;
 }
 
 function updateCallControlButtons() {
@@ -1663,22 +1856,32 @@ async function acquireLocalMedia(withVideo) {
 }
 
 function attachRemoteMedia(stream) {
+  const remoteAud = document.getElementById("remoteAudio");
   const remoteVid = document.getElementById("remoteVideo");
   const unmuteBtn = document.getElementById("unmuteCallBtn");
-  const hasRemoteVideo = stream.getVideoTracks().some(t => t.readyState === "live");
-  if (remoteVid) {
-    remoteVid.srcObject = stream;
-    remoteVid.muted = false;
-    remoteVid.volume = 1.0;
-    remoteVid.style.opacity = hasRemoteVideo ? "1" : "0";
-    const p = remoteVid.play();
-    if (p && typeof p.catch === "function") {
-      p.then(() => {
+  const audTracks = stream.getAudioTracks();
+  const vidTracks = stream.getVideoTracks();
+  const hasRemoteVideo = vidTracks.some(t => t.readyState === "live");
+
+  // Ses izini doğrudan ayrı <audio> öğesine bağla (Android WebView & Chrome'da opacity:0 video sessiz kalmaz!)
+  if (remoteAud && audTracks.length > 0) {
+    remoteAud.srcObject = new MediaStream(audTracks);
+    remoteAud.muted = false;
+    remoteAud.volume = 1.0;
+    const pa = remoteAud.play();
+    if (pa && typeof pa.catch === "function") {
+      pa.then(() => {
         if (unmuteBtn) unmuteBtn.style.display = "none";
       }).catch(() => {
         if (unmuteBtn) unmuteBtn.style.display = "inline-flex";
       });
     }
+  }
+  if (remoteVid) {
+    remoteVid.srcObject = hasRemoteVideo ? new MediaStream(vidTracks) : null;
+    remoteVid.muted = true; // Ses #remoteAudio üzerinden çalınır, yankı/çift ses olmaz!
+    remoteVid.style.opacity = hasRemoteVideo ? "1" : "0";
+    if (hasRemoteVideo) remoteVid.play().catch(() => {});
   }
   const box = document.getElementById("callVideosBox");
   if (box) box.classList.toggle("has-video", hasRemoteVideo);
@@ -1725,13 +1928,7 @@ async function startCall(withVideo) {
   state.facingMode = "user";
   state.pendingIceCandidates = [];
 
-  // Sesli aramada varsayılan Hoparlör kapalı (Ahize), görüntülüde Hoparlör açık!
-  try {
-    if (window.AndroidAudio && typeof window.AndroidAudio.setCallMode === "function") {
-      window.AndroidAudio.setCallMode(true, !!withVideo);
-    }
-  } catch (_) {}
-  state.isSpeakerOn = !!withVideo;
+  state.isSpeakerOn = true;
 
   const badge = document.getElementById("callTypeBadge");
   if (badge) {
@@ -1742,19 +1939,27 @@ async function startCall(withVideo) {
   setCallPlaceholderVisual(c.photo, c.name, !!withVideo);
   openCallOverlay(c.name, withVideo ? "📹 Görüntülü aranıyor..." : "📞 Sesli aranıyor...", false);
   updateCallControlButtons();
+  updateCallDiag();
 
-  // Kullanıcı dokunuşu içinde video/ses öğesini kilitsiz hale getir
-  const remoteVid0 = document.getElementById("remoteVideo");
-  if (remoteVid0) { remoteVid0.muted = false; remoteVid0.volume = 1.0; }
+  // Kullanıcı dokunuşu içinde ses öğesini kilitsiz hale getir
+  const remoteAud0 = document.getElementById("remoteAudio");
+  if (remoteAud0) { remoteAud0.muted = false; remoteAud0.volume = 1.0; }
 
   try {
     state.localStream = await acquireLocalMedia(!!withVideo);
+    // Mikrofon açıldıktan SONRA Android ses modunu uygula (AudioRecord çakışmasını önler!)
+    try {
+      if (window.AndroidAudio && typeof window.AndroidAudio.setCallMode === "function") {
+        window.AndroidAudio.setCallMode(true, state.isSpeakerOn);
+      }
+    } catch (_) {}
     const localHasVideo = state.localStream.getVideoTracks().length > 0;
     const localVid = document.getElementById("localVideo");
     localVid.srcObject = localHasVideo ? state.localStream : null;
     localVid.style.display = localHasVideo ? "block" : "none";
     document.getElementById("callAudioPlaceholder").style.display = localHasVideo ? "none" : "block";
     updateCallControlButtons();
+    updateCallDiag();
 
     createPeerConnection(targetPhone);
     state.localStream.getTracks().forEach(track => state.pc.addTrack(track, state.localStream));
@@ -1818,21 +2023,17 @@ function createPeerConnection(peerId) {
     updateCallDiag();
     if (st === "checking") {
       document.getElementById("callSubtitle").textContent = "🔄 Ses/görüntü bağlantısı kuruluyor...";
+      scheduleWsAudioFallback();
     } else if (st === "connected" || st === "completed") {
       clearTimeout(state.disconnectTimer);
+      stopWsAudioRelay();
       if (!state.callStartTs) startCallTimer();
     } else if (st === "disconnected") {
-      document.getElementById("callSubtitle").textContent = "⏳ Sinyal zayıf, yeniden bağlanıyor...";
-      clearTimeout(state.disconnectTimer);
-      state.disconnectTimer = setTimeout(() => {
-        if (state.pc && ["disconnected", "failed"].includes(state.pc.iceConnectionState)) {
-          showRichToast("Bağlantı Koptu", "İnternet bağlantısı kesildiği için görüşme sonlandı.");
-          endCall(false);
-        }
-      }, 9000);
+      document.getElementById("callSubtitle").textContent = "🔄 Yedek ses kanalına geçiliyor...";
+      startWsAudioRelay();
     } else if (st === "failed") {
       try { state.pc.restartIce(); } catch (_) {}
-      document.getElementById("callSubtitle").textContent = "🔄 Bağlantı yeniden deneniyor...";
+      startWsAudioRelay();
     }
   };
 
@@ -1932,13 +2133,7 @@ async function acceptIncomingCall() {
   state.isMuted = false;
   state.isCamOff = !msg.withVideo;
   state.facingMode = "user";
-  state.isSpeakerOn = !!msg.withVideo;
-
-  try {
-    if (window.AndroidAudio && typeof window.AndroidAudio.setCallMode === "function") {
-      window.AndroidAudio.setCallMode(true, state.isSpeakerOn);
-    }
-  } catch (_) {}
+  state.isSpeakerOn = true;
 
   const badge = document.getElementById("callTypeBadge");
   if (badge) {
@@ -1950,19 +2145,26 @@ async function acceptIncomingCall() {
   document.getElementById("activeCallActions").style.display = "flex";
   document.getElementById("callSubtitle").textContent = "🔄 Bağlanıyor...";
   updateCallControlButtons();
+  updateCallDiag();
 
-  // Kullanıcı dokunuşu içinde video/ses öğesini kilitsiz hale getir
-  const remoteVid1 = document.getElementById("remoteVideo");
-  if (remoteVid1) { remoteVid1.muted = false; remoteVid1.volume = 1.0; }
+  // Kullanıcı dokunuşu içinde ses öğesini kilitsiz hale getir
+  const remoteAud1 = document.getElementById("remoteAudio");
+  if (remoteAud1) { remoteAud1.muted = false; remoteAud1.volume = 1.0; }
 
   try {
     state.localStream = await acquireLocalMedia(!!msg.withVideo);
+    try {
+      if (window.AndroidAudio && typeof window.AndroidAudio.setCallMode === "function") {
+        window.AndroidAudio.setCallMode(true, state.isSpeakerOn);
+      }
+    } catch (_) {}
     const localHasVideo = state.localStream.getVideoTracks().length > 0;
     const localVid = document.getElementById("localVideo");
     localVid.srcObject = localHasVideo ? state.localStream : null;
     localVid.style.display = localHasVideo ? "block" : "none";
     document.getElementById("callAudioPlaceholder").style.display = msg.withVideo ? "none" : "block";
     updateCallControlButtons();
+    updateCallDiag();
 
     createPeerConnection(msg.fromId);
     state.localStream.getTracks().forEach(track => state.pc.addTrack(track, state.localStream));
@@ -1982,6 +2184,7 @@ async function acceptIncomingCall() {
       toId: msg.fromId,
       sdp: answer
     }));
+    scheduleWsAudioFallback();
   } catch (err) {
     showRichToast("Bağlantı Hatası", "Mikrofon veya kamera izni alınamadı (" + (err && err.name ? err.name : "Hata") + ").");
     endCall(true);
@@ -2132,7 +2335,10 @@ function restoreCallOverlay() {
 
 function endCall(notifyPeer) {
   stopRingtone();
+  stopWsAudioRelay();
   clearInterval(state.callTimerInt);
+  const remoteAudEnd = document.getElementById("remoteAudio");
+  if (remoteAudEnd) remoteAudEnd.srcObject = null;
   clearTimeout(state.disconnectTimer);
   state.callTimerInt = null;
   state.callStartTs = 0;
@@ -2304,8 +2510,13 @@ function connectWS() {
         try {
           await state.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
           await flushPendingIce();
+          scheduleWsAudioFallback();
         } catch (_) {}
       }
+    } else if (msg.type === "ws-audio") {
+      handleIncomingWsAudio(msg);
+    } else if (msg.type === "ws-video") {
+      handleIncomingWsVideo(msg);
     } else if (msg.type === "webrtc-ice") {
       if (msg.candidate) {
         if (state.pc && state.pc.remoteDescription) {
