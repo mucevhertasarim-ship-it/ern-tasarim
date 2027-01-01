@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/static/logo.png" />
   <link rel="icon" type="image/png" href="/static/logo.png" />
   <title>ERN Sosyal Bağ</title>
-  <link rel="stylesheet" href="/static/style.css?v=17" />
+  <link rel="stylesheet" href="/static/style.css?v=18" />
 </head>
 <body>
   <!-- Kalp Çerçeve için Responsive SVG ClipPath -->
@@ -534,15 +534,25 @@
     </div>
   </div>
 
+  <!-- ORTA EKRAN BÜYÜK BİLGİ / REDDEDİLDİ KUTUSU -->
+  <div id="centerNoticeModal" class="modal-backdrop" style="z-index:7500;" onclick="closeModal('centerNoticeModal')">
+    <div class="modal" onclick="event.stopPropagation()" style="max-width:340px;text-align:center;padding:24px 20px;gap:12px;border:1px solid rgba(239,68,68,0.45);">
+      <div id="centerNoticeIcon" style="font-size:48px;line-height:1;">📵</div>
+      <div id="centerNoticeTitle" style="font-size:19px;font-weight:800;">Arama Reddedildi</div>
+      <div id="centerNoticeText" style="font-size:14px;color:var(--muted);line-height:1.45;">Karşı taraf şu an müsait değil.</div>
+      <button class="btn btn-primary" style="width:100%;padding:11px;font-size:15px;" onclick="closeModal('centerNoticeModal')">Tamam</button>
+    </div>
+  </div>
+
   <!-- FOTOĞRAF TAM EKRAN BÜYÜTME (LIGHTBOX) -->
   <div id="photoLightbox" class="modal-backdrop" style="z-index:8000;background:rgba(2,6,23,0.94);" onclick="closePhotoLightbox()">
     <button type="button" class="fs-fab" style="top:16px;right:16px;" onclick="closePhotoLightbox()" title="Kapat">✕</button>
     <img id="photoLightboxImg" src="" alt="Fotoğraf" onclick="event.stopPropagation()" style="max-width:96vw;max-height:90dvh;border-radius:12px;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,0.75);" />
   </div>
 
-  <script src="/static/app.js?v=17"></script>
-  <script src="/static/games.js?v=17"></script>
-  <script src="/static/party_games.js?v=17"></script>
-  <script src="/static/tavla.js?v=17"></script>
+  <script src="/static/app.js?v=18"></script>
+  <script src="/static/games.js?v=18"></script>
+  <script src="/static/party_games.js?v=18"></script>
+  <script src="/static/tavla.js?v=18"></script>
 </body>
 </html>

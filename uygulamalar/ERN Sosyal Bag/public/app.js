@@ -30,6 +30,7 @@ const state = {
   myPhoto: localStorage.getItem("oc_my_photo") || "",
   typingPeers: {},
   readPeers: new Set(),
+  unreadCounts: JSON.parse(localStorage.getItem("oc_unread") || "{}"),
   circles: JSON.parse(localStorage.getItem("oc_circles") || "null") || [...DEFAULT_CIRCLES],
   contacts: JSON.parse(localStorage.getItem("oc_contacts") || "null") || [...DEFAULT_CONTACTS],
   onlinePhones: new Set(),
@@ -285,6 +286,16 @@ function showRichToast(title, text, imageUrl) {
   state.toastTimer = setTimeout(hideToast, 5500);
 }
 
+function showCenterAlert(icon, title, text) {
+  const ic = document.getElementById("centerNoticeIcon");
+  const ti = document.getElementById("centerNoticeTitle");
+  const tx = document.getElementById("centerNoticeText");
+  if (ic) ic.textContent = icon || "ℹ️";
+  if (ti) ti.textContent = title || "Bilgi";
+  if (tx) tx.textContent = text || "";
+  openModal("centerNoticeModal");
+}
+
 function hideToast() {
   document.getElementById("richToast").classList.remove("show");
 }
@@ -340,8 +351,11 @@ function renderContacts() {
     );
   }
 
-  // Sort: Pinned first, then installed/online, then name
+  // Sort: Unread first, then Pinned, then installed/online, then name
   contacts.sort((a, b) => {
+    const ua = state.unreadCounts[a.normPhone || a.id] || 0;
+    const ub = state.unreadCounts[b.normPhone || b.id] || 0;
+    if ((ub > 0) !== (ua > 0)) return ub > 0 ? 1 : -1;
     if (!!b.pinned !== !!a.pinned) return b.pinned ? 1 : -1;
     if (!!b.installed !== !!a.installed) return b.installed ? 1 : -1;
     if (!!b.live !== !!a.live) return b.live ? 1 : -1;
@@ -354,21 +368,34 @@ function renderContacts() {
   }
 
   listEl.innerHTML = contacts.map(c => {
+    const peerKey = c.normPhone || c.id;
+    const unread = state.unreadCounts[peerKey] || 0;
     const active = c.id === state.activeContactId ? "active" : "";
     const statusBadge = c.installed
       ? `<span class="oc-tag installed">✓ ERN Bağ</span>`
       : `<span class="oc-tag not-installed">Yüklü değil</span>`;
+    // Son mesaj önizlemesi (WhatsApp gibi)
+    let lastMsg = null;
+    for (let i = state.messages.length - 1; i >= 0; i--) {
+      const m = state.messages[i];
+      if ((m.fromId === peerKey && m.toId === state.myId) || (m.fromId === state.myId && m.toId === peerKey)) {
+        lastMsg = m;
+        break;
+      }
+    }
+    const lastPreview = lastMsg
+      ? (lastMsg.kind === "image" ? "📷 Fotoğraf" : lastMsg.kind === "audio" ? "🎙️ Sesli Mesaj" : (lastMsg.text || ""))
+      : "";
     return `
-      <div class="contact-item ${active}" onclick="selectContact('${c.id}')" oncontextmenu="openContactMenu(event, '${c.id}')">
+      <div class="contact-item ${active} ${unread > 0 ? "has-unread" : ""}" onclick="selectContact('${c.id}')" oncontextmenu="openContactMenu(event, '${c.id}')">
         <div class="avatar-wrap">${renderAvatarHtml(c)}</div>
         <div class="contact-meta">
           <div class="contact-row">
             <span class="contact-name">${c.pinned ? "📌 " : ""}${escapeHtml(c.name)}</span>
-            ${c.circle ? `<span class="contact-badge">${escapeHtml(c.circle)}</span>` : ""}
+            ${unread > 0 ? `<span class="unread-badge" title="${unread} okunmamış mesaj">${unread}</span>` : (c.circle ? `<span class="contact-badge">${escapeHtml(c.circle)}</span>` : "")}
           </div>
           <div class="contact-sub">
-            ${statusBadge}
-            <span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.phone || "Numara yok")}</span>
+            ${unread > 0 && lastPreview ? `<span style="color:var(--success);font-weight:700;overflow:hidden;text-overflow:ellipsis;">💬 ${escapeHtml(lastPreview)}</span>` : `${statusBadge}<span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(lastPreview || c.phone || "Numara yok")}</span>`}
           </div>
         </div>
         <div class="contact-quick-actions" onclick="event.stopPropagation()">
@@ -386,13 +413,20 @@ function getActiveContact() {
 function selectContact(id) {
   state.activeContactId = id;
   document.body.classList.add("chat-open");
+  const c = getActiveContact();
+  if (c) {
+    const peerKey = c.normPhone || c.id;
+    if (state.unreadCounts[peerKey]) {
+      delete state.unreadCounts[peerKey];
+      localStorage.setItem("oc_unread", JSON.stringify(state.unreadCounts));
+    }
+    if (c.normPhone && state.ws && state.ws.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify({ type: "chat-read", toId: c.normPhone }));
+    }
+  }
   renderContacts();
   renderChatHeader();
   renderMessages();
-  const c = getActiveContact();
-  if (c && c.normPhone && state.ws && state.ws.readyState === WebSocket.OPEN) {
-    state.ws.send(JSON.stringify({ type: "chat-read", toId: c.normPhone }));
-  }
 }
 
 function closeChatView() {
@@ -1977,17 +2011,24 @@ function connectWS() {
       renderMessages();
       if (m.fromId !== state.myId) {
         const curActive = getActiveContact();
-        if (curActive && (curActive.normPhone === m.fromId || curActive.id === m.fromId) && document.body.classList.contains("chat-open")) {
+        const isViewingThisChat = !!(curActive && (curActive.normPhone === m.fromId || curActive.id === m.fromId) && document.body.classList.contains("chat-open"));
+        if (isViewingThisChat) {
           if (state.ws && state.ws.readyState === WebSocket.OPEN) {
             state.ws.send(JSON.stringify({ type: "chat-read", toId: m.fromId }));
           }
+        } else {
+          state.unreadCounts[m.fromId] = (state.unreadCounts[m.fromId] || 0) + 1;
+          localStorage.setItem("oc_unread", JSON.stringify(state.unreadCounts));
         }
+        renderContacts();
         const previewImg = m.kind === "image" ? m.media : null;
         const prefix = m.kind === "image" ? "📷 " : m.kind === "broadcast" ? "📢 " : "💬 ";
         showRichToast(`${prefix}${m.fromName}`, m.text || "Yeni mesaj", previewImg);
         if (document.hidden) {
           sendSystemNotification(`${prefix}${m.fromName}`, m.text || "Yeni mesaj");
         }
+      } else {
+        renderContacts();
       }
     } else if (msg.type === "delete-message") {
       if (msg.id) {
@@ -2037,8 +2078,8 @@ function connectWS() {
       showRichToast("Arama Sonlandı", "Karşı taraf aramayı kapattı.");
       endCall(false);
     } else if (msg.type === "call-reject") {
-      showRichToast("Arama Reddedildi", "Karşı taraf şu an müsait değil.");
       endCall(false);
+      showCenterAlert("📵", "Arama Reddedildi", `${msg.fromName || "Karşı taraf"} aramanı reddetti (şu an müsait değil).`);
     } else if (msg.type === "call-error") {
       showRichToast("Bağlanılamadı", msg.message);
       endCall(false);

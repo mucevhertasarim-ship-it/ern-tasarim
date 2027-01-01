@@ -448,6 +448,25 @@ body.chat-open .chat-pane {
 .contact-meta { flex: 1; min-width: 0; }
 .contact-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .contact-name { font-weight: 700; font-size: calc(var(--app-font-size, 14px) + 0.5px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.contact-item.has-unread {
+  border-color: rgba(34, 197, 94, 0.55);
+  background: rgba(34, 197, 94, 0.08);
+}
+.unread-badge {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #22c55e;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(34, 197, 94, 0.5);
+  flex-shrink: 0;
+}
 .contact-badge {
   font-size: 11px;
   padding: 2px 7px;

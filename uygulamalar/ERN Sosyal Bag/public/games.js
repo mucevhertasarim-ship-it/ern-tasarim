@@ -205,8 +205,12 @@ function handleGameWSMessage(msg) {
       renderQuiz();
     }
   } else if (msg.type === "game-reject") {
-    showRichToast("Oyun Reddedildi", `${msg.fromName} şu an müsait değil.`);
-    showGameMenu();
+    showGameMenu(true);
+    if (typeof showCenterAlert === "function") {
+      showCenterAlert("🎮", "Oyun Daveti Reddedildi", `${msg.fromName || "Karşı taraf"} oyun davetini reddetti.`);
+    } else {
+      showRichToast("Oyun Reddedildi", `${msg.fromName} şu an müsait değil.`);
+    }
   } else if (msg.type === "game-move") {
     gameState.waitingAccept = false;
     if (msg.game === "morris" && msg.state) { gameState.morris = msg.state; renderMorris(); }
@@ -218,10 +222,14 @@ function handleGameWSMessage(msg) {
     if (gameState.current === msg.game) startBoardGame(msg.game, false);
   } else if (msg.type === "game-leave") {
     const gName = GAME_TITLES[msg.game] || "Oyun";
-    showRichToast("🚪 Rakip Oyundan Çıktı", `${msg.fromName || "Karşı taraf"} ${gName} oyununu kapattı.`);
     if (gameState.current === msg.game) {
       if (typeof setBoardFullscreen === "function") setBoardFullscreen(false);
       showGameMenu(true);
+    }
+    if (typeof showCenterAlert === "function") {
+      showCenterAlert("🚪", "Rakip Oyundan Çıktı", `${msg.fromName || "Karşı taraf"} ${gName} oyununu kapattı.`);
+    } else {
+      showRichToast("🚪 Rakip Oyundan Çıktı", `${msg.fromName || "Karşı taraf"} ${gName} oyununu kapattı.`);
     }
   } else if (msg.type === "game-error") {
     showRichToast("Bağlanılamadı", msg.message);

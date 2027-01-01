@@ -69,6 +69,7 @@ startBoardGame = function (kind, waiting = false) {
     } else {
       initTavla(tavlaPendingMode || "erkek");
       tavlaPendingMode = null;
+      setBoardFullscreen(true);
       renderTavla();
     }
     return;
