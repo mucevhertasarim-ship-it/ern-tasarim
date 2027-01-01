@@ -421,12 +421,19 @@ function renderTavla() {
         ? (g.movesLeft.length ? `🟢 Sıra Sende! Kalan zar: [${g.movesLeft.join(", ")}]` : "🟢 Sıra Sende! Tahtadaki zarlara dokun")
         : `⏳ Sıra ${escapeHtml(gameState.peerName)} tarafında...`;
 
-  // 4 koordinat kilitli bölge (Sedef tahtanın gerçek üçgenlerine 100% sabit!)
+  // 4 koordinat kilitli bölge — Her oyuncu kendi taşlarını & evini ÖNÜNDE görür (Siyah için 180° gerçek masa çevirme!)
   let topLeft = "", topRight = "", botLeft = "", botRight = "";
-  for (let i = 13; i <= 18; i++) topLeft += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
-  for (let i = 19; i <= 24; i++) topRight += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
-  for (let i = 12; i >= 7; i--) botLeft += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
-  for (let i = 6; i >= 1; i--) botRight += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
+  if (gameState.mySide === "b") {
+    for (let i = 1; i <= 6; i++) topLeft += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
+    for (let i = 7; i <= 12; i++) topRight += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
+    for (let i = 24; i >= 19; i--) botLeft += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
+    for (let i = 18; i >= 13; i--) botRight += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
+  } else {
+    for (let i = 13; i <= 18; i++) topLeft += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
+    for (let i = 19; i <= 24; i++) topRight += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
+    for (let i = 12; i >= 7; i--) botLeft += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
+    for (let i = 6; i >= 1; i--) botRight += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
+  }
 
   const d1Face = renderDieSvg(g.dice.length ? g.dice[0] : 5);
   const d2Face = renderDieSvg(g.dice.length ? g.dice[1] : 6);

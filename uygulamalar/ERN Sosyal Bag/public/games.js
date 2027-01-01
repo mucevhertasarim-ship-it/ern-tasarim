@@ -737,8 +737,11 @@ function renderDama() {
         : `⏳ Sıra ${escapeHtml(gameState.peerName)} tarafında...`;
 
   let cells = "";
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
+  const flipDama = gameState.mySide === "b";
+  for (let ri = 0; ri < 8; ri++) {
+    const r = flipDama ? 7 - ri : ri;
+    for (let ci = 0; ci < 8; ci++) {
+      const c = flipDama ? 7 - ci : ci;
       const p = g.board[r][c];
       const isSel = g.selected && g.selected[0] === r && g.selected[1] === c;
       const isLeg = legal.some(m => m.r === r && m.c === c);
@@ -849,8 +852,11 @@ function renderChess() {
       : canPlayTurn(g.turn) ? "🟢 Sıra Sende! Taşını oyna" : `⏳ Sıra ${escapeHtml(gameState.peerName)} tarafında...`;
 
   let cells = "";
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
+  const flipChess = gameState.mySide === "b";
+  for (let ri = 0; ri < 8; ri++) {
+    const r = flipChess ? 7 - ri : ri;
+    for (let ci = 0; ci < 8; ci++) {
+      const c = flipChess ? 7 - ci : ci;
       const p = g.board[r][c];
       const isSel = g.selected && g.selected[0] === r && g.selected[1] === c;
       const isLeg = legal.some(([lr, lc]) => lr === r && lc === c);
