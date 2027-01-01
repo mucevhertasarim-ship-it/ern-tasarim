@@ -69,8 +69,11 @@ const _origHandleGameWS = handleGameWSMessage;
 handleGameWSMessage = function (msg) {
   if (msg.type === "uno-state") {
     const prevTurn = partyState.unoState ? partyState.unoState.turnId : null;
+    const prevWin = partyState.unoState ? partyState.unoState.winner : null;
     partyState.unoState = msg;
-    if (msg.status === "playing" && msg.turnId === state.myId && prevTurn !== state.myId && typeof playGameSound === "function") {
+    if (msg.winner && !prevWin && typeof playGameSound === "function") {
+      playGameSound(msg.winner === state.myName || msg.winnerId === state.myId ? "win" : "lose");
+    } else if (msg.status === "playing" && msg.turnId === state.myId && prevTurn !== state.myId && typeof playGameSound === "function") {
       playGameSound("turn");
     } else if (msg.status === "playing" && prevTurn && prevTurn !== msg.turnId && typeof playGameSound === "function") {
       playGameSound("stone");
@@ -81,7 +84,9 @@ handleGameWSMessage = function (msg) {
   if (msg.type === "dixit-state") {
     const prevPhase = partyState.dixitState ? partyState.dixitState.phase : null;
     partyState.dixitState = msg;
-    if (prevPhase && prevPhase !== msg.phase && typeof playGameSound === "function") {
+    if (msg.phase === "finished" && prevPhase !== "finished" && typeof playGameSound === "function") {
+      playGameSound("win");
+    } else if (prevPhase && prevPhase !== msg.phase && typeof playGameSound === "function") {
       playGameSound("turn");
     }
     if (gameState.current === "dixit") renderDixit();
@@ -90,7 +95,9 @@ handleGameWSMessage = function (msg) {
   if (msg.type === "vk-state") {
     const prevPhase = partyState.vkState ? partyState.vkState.phase : null;
     partyState.vkState = msg;
-    if (prevPhase && prevPhase !== msg.phase && typeof playGameSound === "function") {
+    if (msg.phase === "finished" && prevPhase !== "finished" && typeof playGameSound === "function") {
+      playGameSound("win");
+    } else if (prevPhase && prevPhase !== msg.phase && typeof playGameSound === "function") {
       playGameSound("turn");
     }
     if (gameState.current === "vampir") renderVk();

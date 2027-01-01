@@ -163,6 +163,69 @@ function startBoardGame(kind, waiting = false) {
   else if (kind === "quiz") { initQuiz(); renderQuiz(); }
 }
 
+const GAME_SOUNDS = {
+  dice: "/static/sounds/dice_roll.wav",
+  stone: "/static/sounds/stone_move.wav",
+  turn: "/static/sounds/your_turn.wav",
+  capture: "/static/sounds/capture.wav",
+  win: "/static/sounds/win_fanfare.wav",
+  lose: "/static/sounds/lose_tone.wav"
+};
+
+function playGameSound(kind) {
+  try {
+    if (window.AndroidAudio && typeof window.AndroidAudio.getRingerMode === "function") {
+      if (String(window.AndroidAudio.getRingerMode()) !== "normal") return;
+    }
+    const src = GAME_SOUNDS[kind];
+    if (!src) return;
+    const a = new Audio(src);
+    a.volume = kind === "win" ? 0.95 : 0.88;
+    a.play().catch(() => {});
+  } catch (_) {}
+}
+
+function playOutcomeSound(winnerSideOrBool) {
+  if (winnerSideOrBool === true || winnerSideOrBool === gameState.mySide) {
+    playGameSound("win");
+  } else if (winnerSideOrBool) {
+    playGameSound("lose");
+  }
+}
+
+function renderBoardHud(wStat, bStat, turn, winner) {
+  const wOwner = gameState.mySide === "w" ? `${state.myName || "Sen"} (Sen)` : (gameState.peerName || "Rakip");
+  const bOwner = gameState.mySide === "b" ? `${state.myName || "Sen"} (Sen)` : (gameState.peerName || "Rakip");
+  const wAct = !winner && turn === "w";
+  const bAct = !winner && turn === "b";
+  const myTurn = !winner && turn === gameState.mySide && !gameState.waitingAccept;
+  return `
+    <div class="tavla-hud">
+      <div class="tavla-player-pill ${wAct ? "active-turn" : ""}">
+        <span class="tavla-pill-disc w"></span>
+        <div class="tavla-pill-info">
+          <div class="tavla-pill-name">${escapeHtml(wOwner)} ${wAct ? "⭐" : ""}</div>
+          <div class="tavla-pill-stats">${wStat}</div>
+        </div>
+      </div>
+      <div class="tavla-hud-center">${winner ? "🏆 BİTTİ" : (myTurn ? "🟢 SIRA SENDE" : "⏳ RAKİP")}</div>
+      <div class="tavla-player-pill ${bAct ? "active-turn" : ""}">
+        <span class="tavla-pill-disc b"></span>
+        <div class="tavla-pill-info">
+          <div class="tavla-pill-name">${escapeHtml(bOwner)} ${bAct ? "⭐" : ""}</div>
+          <div class="tavla-pill-stats">${bStat}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function maybeNotifyMyTurn(prevTurn, nextTurn) {
+  if (nextTurn && nextTurn === gameState.mySide && prevTurn !== nextTurn) {
+    playGameSound("turn");
+  }
+}
+
 function sendGameSync(payload) {
   if (gameState.peerId && state.ws && state.ws.readyState === WebSocket.OPEN) {
     state.ws.send(JSON.stringify({ ...payload, toId: gameState.peerId }));
@@ -288,11 +351,47 @@ function handleGameWSMessage(msg) {
     }
   } else if (msg.type === "game-move") {
     gameState.waitingAccept = false;
-    if (msg.game === "morris" && msg.state) { gameState.morris = msg.state; renderMorris(); }
-    else if (msg.game === "dama" && msg.state) { gameState.dama = msg.state; renderDama(); }
-    else if (msg.game === "chess" && msg.state) { gameState.chess = msg.state; renderChess(); }
-    else if (msg.game === "hangman" && msg.state) { gameState.hangman = msg.state; renderHangman(); }
-    else if (msg.game === "quiz" && msg.state) { gameState.quiz = msg.state; renderQuiz(); }
+    if (msg.game === "morris" && msg.state) {
+      const prev = gameState.morris ? gameState.morris.turn : null;
+      const hadWin = gameState.morris && gameState.morris.winner;
+      gameState.morris = msg.state;
+      if (msg.state.winner && !hadWin) playOutcomeSound(msg.state.winner);
+      else { playGameSound("stone"); maybeNotifyMyTurn(prev, msg.state.turn); }
+      renderMorris();
+    } else if (msg.game === "dama" && msg.state) {
+      const prev = gameState.dama ? gameState.dama.turn : null;
+      const hadWin = gameState.dama && gameState.dama.winner;
+      gameState.dama = msg.state;
+      if (msg.state.winner && !hadWin) playOutcomeSound(msg.state.winner);
+      else { playGameSound("stone"); maybeNotifyMyTurn(prev, msg.state.turn); }
+      renderDama();
+    } else if (msg.game === "chess" && msg.state) {
+      const prev = gameState.chess ? gameState.chess.turn : null;
+      const hadWin = gameState.chess && gameState.chess.winner;
+      gameState.chess = msg.state;
+      if (msg.state.winner && !hadWin) playOutcomeSound(msg.state.winner);
+      else { playGameSound("stone"); maybeNotifyMyTurn(prev, msg.state.turn); }
+      renderChess();
+    } else if (msg.game === "hangman" && msg.state) {
+      const prev = gameState.hangman ? gameState.hangman.turn : null;
+      const prevSt = gameState.hangman ? gameState.hangman.status : "playing";
+      gameState.hangman = msg.state;
+      if (msg.state.status === "won" && prevSt !== "won") playOutcomeSound(msg.state.winner);
+      else if (msg.state.status === "lost" && prevSt !== "lost") playGameSound("lose");
+      else { playGameSound("stone"); maybeNotifyMyTurn(prev, msg.state.turn); }
+      renderHangman();
+    } else if (msg.game === "quiz" && msg.state) {
+      const hadFin = gameState.quiz && gameState.quiz.finished;
+      gameState.quiz = msg.state;
+      if (msg.state.finished && !hadFin) {
+        const ms = msg.state.scores[gameState.mySide] || 0;
+        const os = msg.state.scores[gameState.mySide === "w" ? "b" : "w"] || 0;
+        playGameSound(ms >= os ? "win" : "lose");
+      } else {
+        playGameSound("turn");
+      }
+      renderQuiz();
+    }
   } else if (msg.type === "game-reset") {
     if (gameState.current === msg.game) startBoardGame(msg.game, false);
   } else if (msg.type === "game-leave") {
@@ -310,7 +409,13 @@ function handleGameWSMessage(msg) {
     showRichToast("Bağlanılamadı", msg.message);
     showGameMenu();
   } else if (msg.type === "isim-sehir-state") {
+    const prevSt = gameState.isState ? gameState.isState.status : null;
     gameState.isState = msg;
+    if (msg.status === "playing" && prevSt !== "playing" && typeof playGameSound === "function") {
+      playGameSound("turn");
+    } else if (msg.status === "results" && prevSt !== "results" && typeof playGameSound === "function") {
+      playGameSound("win");
+    }
     if (gameState.current === "isimsehir") renderIsimSehir();
   }
 }
@@ -357,7 +462,8 @@ function clickMorrisPoint(idx) {
     }
     g.board[idx] = null;
     g.mustRemove = false;
-    if (g.toPlace[opp] === 0 && morrisCount(g.board, opp) < 3) g.winner = g.turn;
+    playGameSound("capture");
+    if (g.toPlace[opp] === 0 && morrisCount(g.board, opp) < 3) { g.winner = g.turn; playGameSound("win"); }
     else g.turn = opp;
     sendGameSync({ type: "game-move", game: "morris", state: g });
     renderMorris();
@@ -368,6 +474,7 @@ function clickMorrisPoint(idx) {
     if (g.board[idx] !== null) return;
     g.board[idx] = g.turn;
     g.toPlace[g.turn]--;
+    playGameSound("stone");
     if (morrisIsMill(g.board, idx, g.turn)) g.mustRemove = true;
     else g.turn = opp;
     sendGameSync({ type: "game-move", game: "morris", state: g });
@@ -386,6 +493,7 @@ function clickMorrisPoint(idx) {
     g.board[idx] = g.turn;
     g.board[g.selected] = null;
     g.selected = null;
+    playGameSound("stone");
     if (morrisIsMill(g.board, idx, g.turn)) g.mustRemove = true;
     else g.turn = opp;
     sendGameSync({ type: "game-move", game: "morris", state: g });
@@ -442,14 +550,14 @@ function renderMorris() {
 
   const lineColor = morrisCamActive ? "#fde047" : "#e5cfa3";
   const lines = [[0,2],[2,23],[23,21],[21,0],[3,5],[5,20],[20,18],[18,3],[6,8],[8,17],[17,15],[15,6],[1,7],[9,11],[12,14],[16,22]]
-    .map(([a, b]) => `<line x1="${MORRIS_COORDS[a][0]}" y1="${MORRIS_COORDS[a][1]}" x2="${MORRIS_COORDS[b][0]}" y2="${MORRIS_COORDS[b][1]}" stroke="${lineColor}" stroke-width="${morrisCamActive ? 2.1 : 1.7}" stroke-linecap="round"/>`).join("");
+    .map(([a, b]) => `<line x1="${MORRIS_COORDS[a][0]}" y1="${MORRIS_COORDS[a][1]}" x2="${MORRIS_COORDS[b][0]}" y2="${MORRIS_COORDS[b][1]}" stroke="${lineColor}" stroke-width="${morrisCamActive ? 2.4 : 2.1}" stroke-linecap="round"/>`).join("");
 
   const pts = MORRIS_COORDS.map(([x, y], i) => {
     const val = g.board[i];
     const sel = g.selected === i;
     const fill = val === "w" ? "url(#mWhiteGrad)" : val === "b" ? "url(#mBlackGrad)" : (morrisCamActive ? "rgba(15,23,42,0.65)" : "#5c4a38");
     const stroke = sel ? "#facc15" : val === "w" ? "#92400e" : val === "b" ? "#e2e8f0" : lineColor;
-    return `<circle cx="${x}" cy="${y}" r="${val ? 5.6 : 3.4}" fill="${fill}" stroke="${stroke}" stroke-width="${sel ? 2.4 : 1.5}" style="cursor:pointer;filter:drop-shadow(0 1.5px 2px rgba(0,0,0,0.65));" onclick="clickMorrisPoint(${i})"/>`;
+    return `<circle cx="${x}" cy="${y}" r="${val ? 6.8 : 4.0}" fill="${fill}" stroke="${stroke}" stroke-width="${sel ? 2.6 : 1.7}" style="cursor:pointer;filter:drop-shadow(0 1.5px 2px rgba(0,0,0,0.65));" onclick="clickMorrisPoint(${i})"/>`;
   }).join("");
 
   const defs = `
@@ -467,16 +575,37 @@ function renderMorris() {
     </defs>
   `;
 
+  const wOn = morrisCount(g.board, "w") + g.toPlace.w;
+  const bOn = morrisCount(g.board, "b") + g.toPlace.b;
+  const hud = renderBoardHud(`Taş: <strong>${wOn}</strong>`, `Taş: <strong>${bOn}</strong>`, g.turn, g.winner);
+  const isFs = typeof boardFullscreen !== "undefined" && boardFullscreen;
+  const fsMenu = isFs ? `
+    <button type="button" class="fs-fab" onclick="toggleFsDrawer()" title="Menü">☰</button>
+    <div id="fsDrawer" class="fs-drawer" style="display:none;">
+      <div style="font-size:12px;font-weight:700;color:#fde047;">${status}</div>
+      <button class="btn btn-sm ${morrisCamActive ? "btn-primary" : ""}" onclick="toggleFsDrawer();toggleMorrisCam();">${morrisCamActive ? "📷 Kamerayı Kapat" : "📷 Kamera Üstünde Oyna"}</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+        <button class="btn btn-sm" onclick="toggleFsDrawer();callGameOpponent(false);">📞 Ara</button>
+        <button class="btn btn-sm" onclick="toggleFsDrawer();callGameOpponent(true);">📹 Görüntü</button>
+      </div>
+      <button class="btn btn-sm" onclick="toggleBoardFullscreen()">🗗 Normal Boyut</button>
+      <button class="btn btn-sm" onclick="initMorris();sendGameSync({type:'game-reset',game:'morris'});renderMorris();">🔄 Yeni Oyun</button>
+      <button class="btn btn-sm btn-danger" onclick="setBoardFullscreen(false);showGameMenu();">← Oyunlara Dön</button>
+    </div>` : "";
+
   playEl.innerHTML = `
-    <div class="board-status" style="${morrisCamActive ? "background:rgba(15,23,42,0.78);color:#fff;backdrop-filter:blur(6px);" : ""}">${status}</div>
+    ${fsMenu}
+    ${hud}
+    <div class="board-status fs-hide" style="${morrisCamActive ? "background:rgba(15,23,42,0.78);color:#fff;backdrop-filter:blur(6px);" : ""}">${status}</div>
     <div class="morris-wrap ${morrisCamActive ? "morris-ar" : "morris-wood"}">
       ${morrisCamActive ? `<video id="morrisCamBg" autoplay playsinline muted class="morris-cam-bg"></video>` : ""}
       <svg viewBox="0 0 100 100" style="position:relative;z-index:2;">${defs}${lines}${pts}</svg>
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <div class="fs-hide" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <span style="font-size:12px;color:var(--muted);">🟢 Rakip: ${escapeHtml(gameState.peerName)} (${gameState.mySide === "w" ? "⚪ Krem Taş" : "⚫ Koyu Taş"})</span>
       <div style="display:flex;gap:6px;">
         <button class="btn btn-sm ${morrisCamActive ? "btn-primary" : ""}" onclick="toggleMorrisCam()">${morrisCamActive ? "📷 Kamerayı Kapat" : "📷 Kamera Üstünde Oyna"}</button>
+        <button class="btn btn-sm" onclick="toggleBoardFullscreen()">⛶ Tam Ekran</button>
         <button class="btn btn-sm" onclick="initMorris();sendGameSync({type:'game-reset',game:'morris'});renderMorris();">🔄 Yeni Oyun</button>
       </div>
     </div>
@@ -558,6 +687,7 @@ function clickDamaSq(r, c) {
 }
 
 function applyDamaMove(g, sr, sc, mv) {
+  playGameSound(mv.cap ? "capture" : "stone");
   const piece = g.board[sr][sc];
   g.board[mv.r][mv.c] = piece;
   g.board[sr][sc] = null;
@@ -628,8 +758,12 @@ function renderDama() {
       <button class="btn btn-sm" onclick="initDama();sendGameSync({type:'game-reset',game:'dama'});renderDama();">🔄 Yeni Oyun</button>
       <button class="btn btn-sm btn-danger" onclick="setBoardFullscreen(false);showGameMenu();">← Oyunlara Dön</button>
     </div>` : "";
+  const wLeft = g.board.flat().filter(x => x && x.color === "w").length;
+  const bLeft = g.board.flat().filter(x => x && x.color === "b").length;
+  const hud = renderBoardHud(`Kalan Taş: <strong>${wLeft}/16</strong>`, `Kalan Taş: <strong>${bLeft}/16</strong>`, g.turn, g.winner);
   playEl.innerHTML = `
     ${fsMenu}
+    ${hud}
     <div class="board-status fs-hide">${status}</div>
     <div class="board8-wrap">
       <img class="board8-bg-img" src="/static/chess_board.jpg" alt="Sedef Dama" draggable="false" />
@@ -695,9 +829,10 @@ function clickChessSq(r, c) {
   const [sr, sc] = g.selected;
   if (!getChessMoves(g.board, sr, sc).some(([lr, lc]) => lr === r && lc === c)) return;
   const moving = g.board[sr][sc], cap = g.board[r][c];
+  playGameSound(cap ? "capture" : "stone");
   g.board[r][c] = (moving[1] === "P" && (r === 0 || r === 7)) ? (moving[0] + "Q") : moving;
   g.board[sr][sc] = null; g.selected = null;
-  if (cap && cap[1] === "K") g.winner = g.turn;
+  if (cap && cap[1] === "K") { g.winner = g.turn; playGameSound("win"); }
   else g.turn = g.turn === "w" ? "b" : "w";
   sendGameSync({ type: "game-move", game: "chess", state: g });
   renderChess();
@@ -736,8 +871,12 @@ function renderChess() {
       <button class="btn btn-sm" onclick="initChess();sendGameSync({type:'game-reset',game:'chess'});renderChess();">🔄 Yeni Oyun</button>
       <button class="btn btn-sm btn-danger" onclick="setBoardFullscreen(false);showGameMenu();">← Oyunlara Dön</button>
     </div>` : "";
+  const wChess = g.board.flat().filter(x => x && x[0] === "w").length;
+  const bChess = g.board.flat().filter(x => x && x[0] === "b").length;
+  const hud = renderBoardHud(`Kalan Taş: <strong>${wChess}/16</strong>`, `Kalan Taş: <strong>${bChess}/16</strong>`, g.turn, g.winner);
   playEl.innerHTML = `
     ${fsMenu}
+    ${hud}
     <div class="board-status fs-hide">${status}</div>
     <div class="board8-wrap">
       <img class="board8-bg-img" src="/static/chess_board.jpg" alt="Sedef Dama" draggable="false" />

@@ -162,13 +162,18 @@ handleGameWSMessage = function (msg) {
   if (msg.type === "game-move" && msg.game === "tavla" && msg.state) {
     const prevTurn = gameState.tavla ? gameState.tavla.turn : null;
     const prevMoves = gameState.tavla ? (gameState.tavla.movesLeft || []).length : 0;
+    const hadWin = gameState.tavla && gameState.tavla.winner;
     const nextMoves = (msg.state.movesLeft || []).length;
     gameState.waitingAccept = false;
     gameState.tavla = msg.state;
     if (typeof playGameSound === "function") {
-      if (nextMoves > prevMoves) playGameSound("dice");
-      else playGameSound("stone");
-      if (typeof maybeNotifyMyTurn === "function") maybeNotifyMyTurn(prevTurn, msg.state.turn);
+      if (msg.state.winner && !hadWin) {
+        if (typeof playOutcomeSound === "function") playOutcomeSound(msg.state.winner);
+      } else {
+        if (nextMoves > prevMoves) playGameSound("dice");
+        else playGameSound("stone");
+        if (typeof maybeNotifyMyTurn === "function") maybeNotifyMyTurn(prevTurn, msg.state.turn);
+      }
     }
     renderTavla();
     return;
@@ -326,6 +331,7 @@ function executeTavlaMove(from, to, die) {
       g.bar[opp]++;
       g.pts[to] = { c: col, n: 1 };
       g.note = "💥 Kırdın! Rakip taşı bara gitti!";
+      if (typeof playGameSound === "function") playGameSound("capture");
     } else if (target && target.c === col) {
       target.n++;
     } else {
@@ -342,6 +348,7 @@ function executeTavlaMove(from, to, die) {
     g.movesLeft = [];
     const mars = g.off[opp] === 0 ? " (MARS! 🔥)" : "";
     g.note = `🏆 Tavla Bitti! Kazanan: ${col === "w" ? "Beyaz" : "Siyah"}${mars}`;
+    if (typeof playGameSound === "function") playGameSound("win");
   } else if (g.movesLeft.length === 0 || !tavlaHasAnyMove(g, col)) {
     if (g.movesLeft.length > 0) g.note = "Kalan zarla hamle yok; sıra rakibe geçti.";
     g.movesLeft = [];

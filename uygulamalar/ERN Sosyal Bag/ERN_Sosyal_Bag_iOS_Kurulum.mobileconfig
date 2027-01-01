@@ -24,7 +24,7 @@
             <key>PayloadType</key>
             <string>com.apple.webClip.managed</string>
             <key>PayloadUUID</key>
-            <string>4C41C511-B841-455F-99ED-D3F7791A6314</string>
+            <string>8FDF8F87-1ABF-484D-88D4-68E888082935</string>
             <key>PayloadVersion</key>
             <integer>1</integer>
             <key>Precomposed</key>
@@ -46,7 +46,7 @@
     <key>PayloadType</key>
     <string>Configuration</string>
     <key>PayloadUUID</key>
-    <string>1409138E-63EB-4AEF-9272-AFA1FBE0CC3A</string>
+    <string>8B56691B-E115-4D3F-891C-1DFB96A2CE2F</string>
     <key>PayloadVersion</key>
     <integer>1</integer>
 </dict>

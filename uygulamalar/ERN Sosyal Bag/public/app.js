@@ -58,32 +58,12 @@ const state = {
 };
 
 const ICE_CONFIG = {
-  iceCandidatePoolSize: 10,
+  iceCandidatePoolSize: 6,
   iceServers: [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
-    { urls: "stun:stun.cloudflare.com:3478" },
-    { urls: "stun:stun.relay.metered.ca:80" },
-    {
-      urls: "turn:standard.relay.metered.ca:80",
-      username: "openrelayproject",
-      credential: "openrelayprojectsecret"
-    },
-    {
-      urls: "turn:standard.relay.metered.ca:80?transport=tcp",
-      username: "openrelayproject",
-      credential: "openrelayprojectsecret"
-    },
-    {
-      urls: "turn:standard.relay.metered.ca:443",
-      username: "openrelayproject",
-      credential: "openrelayprojectsecret"
-    },
-    {
-      urls: "turns:standard.relay.metered.ca:443?transport=tcp",
-      username: "openrelayproject",
-      credential: "openrelayprojectsecret"
-    }
+    { urls: "stun:stun2.l.google.com:19302" },
+    { urls: "stun:stun.cloudflare.com:3478" }
   ]
 };
 
@@ -1625,6 +1605,7 @@ const wsRelay = {
   capSrc: null,
   capProc: null,
   nextPlayTime: 0,
+  lastRxPlayUntil: 0,
   fallbackTimer: null,
   statsTimer: null,
   videoTimer: null,
@@ -1683,9 +1664,13 @@ function handleIncomingWsVideo(msg) {
 
 function startWsAudioRelay() {
   if (wsRelay.active || !state.callTargetId) return;
+  // Doğrudan WebRTC zaten bağlıysa ASLA röleyi açma (çift ses & yankı önleme!)
+  if (state.pc && (state.pc.iceConnectionState === "connected" || state.pc.iceConnectionState === "completed")) return;
   wsRelay.active = true;
   wsRelay.rxChunks = 0;
   wsRelay.txChunks = 0;
+  const rv = document.getElementById("remoteVideo");
+  if (rv) rv.muted = true; // Röle aktifken WebRTC video sesini kapat (çift ses olmasın)
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!wsRelay.ctx || wsRelay.ctx.state === "closed") {
@@ -1708,11 +1693,17 @@ function startWsAudioRelay() {
       wsRelay.capProc = wsRelay.ctx.createScriptProcessor(4096, 1, 1);
       wsRelay.capProc.onaudioprocess = (ev) => {
         if (!wsRelay.active || state.isMuted || !state.callTargetId || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+        // Çıkış tamponunu kesin sıfırla (hoparlöre kendi sesin ASLA sızmasın!)
+        const outBuf = ev.outputBuffer && ev.outputBuffer.getChannelData(0);
+        if (outBuf) outBuf.fill(0);
+        // Karşı taraf konuşurken hoparlör yankısını bastır (echo ducking)
+        const nowT = wsRelay.ctx ? wsRelay.ctx.currentTime : 0;
+        const duck = nowT < wsRelay.lastRxPlayUntil ? 0.12 : 1.0;
         const inp = ev.inputBuffer.getChannelData(0);
         const outLen = Math.floor(inp.length / ratio);
         const pcm = new Int16Array(outLen);
         for (let i = 0; i < outLen; i++) {
-          const s = Math.max(-1, Math.min(1, inp[Math.floor(i * ratio)] || 0));
+          const s = Math.max(-1, Math.min(1, (inp[Math.floor(i * ratio)] || 0) * duck));
           pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
         }
         const bytes = new Uint8Array(pcm.buffer);
@@ -1729,7 +1720,7 @@ function startWsAudioRelay() {
       };
       wsRelay.capSrc.connect(wsRelay.capProc);
       const silentGain = wsRelay.ctx.createGain();
-      silentGain.gain.value = 0.0001;
+      silentGain.gain.value = 0;
       wsRelay.capProc.connect(silentGain);
       silentGain.connect(wsRelay.ctx.destination);
     }
@@ -1741,6 +1732,8 @@ function startWsAudioRelay() {
 
 function handleIncomingWsAudio(msg) {
   if (!state.callTargetId || !msg.pcm) return;
+  if (msg.fromId && msg.fromId === state.myId) return; // Kendi sesini asla geri çalma!
+  if (state.pc && (state.pc.iceConnectionState === "connected" || state.pc.iceConnectionState === "completed")) return;
   if (!wsRelay.active) startWsAudioRelay();
   if (!wsRelay.ctx || wsRelay.ctx.state === "closed") return;
   try {
@@ -1767,6 +1760,7 @@ function handleIncomingWsAudio(msg) {
     }
     src.start(wsRelay.nextPlayTime);
     wsRelay.nextPlayTime += buf.duration;
+    wsRelay.lastRxPlayUntil = wsRelay.nextPlayTime + 0.12;
     wsRelay.rxChunks++;
     if (wsRelay.rxChunks === 1 || wsRelay.rxChunks % 15 === 0) updateCallDiag();
   } catch (_) {}
@@ -1778,10 +1772,13 @@ function stopWsAudioRelay(closeCtx = false) {
   wsRelay.fallbackTimer = null;
   wsRelay.videoTimer = null;
   wsRelay.active = false;
+  wsRelay.lastRxPlayUntil = 0;
   try { if (wsRelay.capProc) wsRelay.capProc.disconnect(); } catch (_) {}
   try { if (wsRelay.capSrc) wsRelay.capSrc.disconnect(); } catch (_) {}
   wsRelay.capProc = null;
   wsRelay.capSrc = null;
+  const rv = document.getElementById("remoteVideo");
+  if (rv && rv.srcObject) { rv.muted = false; rv.volume = 1.0; rv.play().catch(() => {}); }
   if (closeCtx) {
     clearInterval(wsRelay.statsTimer);
     wsRelay.statsTimer = null;
@@ -1803,11 +1800,11 @@ function scheduleWsAudioFallback() {
   wsRelay.fallbackTimer = setTimeout(async () => {
     if (!state.callTargetId) return;
     const ice = state.pc ? state.pc.iceConnectionState : "none";
-    await pollWebRtcAudioStats();
-    if ((ice !== "connected" && ice !== "completed") || wsRelay.webrtcRxBytes === 0) {
+    // YALNIZCA doğrudan WebRTC bağlanamadıysa röleyi aç!
+    if (ice !== "connected" && ice !== "completed") {
       startWsAudioRelay();
     }
-  }, 3600);
+  }, 4500);
   wsRelay.statsTimer = setInterval(async () => {
     if (!state.callTargetId || !state.pc) return;
     await pollWebRtcAudioStats();
@@ -1968,6 +1965,10 @@ async function startCall(withVideo) {
   const c = getActiveContact();
   if (!c) return;
   const targetPhone = c.normPhone;
+  if (targetPhone && targetPhone === state.myId) {
+    showCenterAlert("⚠️", "Kendi Numaranı Arayamazsın", "İki cihazda aynı numara açık! Test için bilgisayara farklı bir numara gir.");
+    return;
+  }
   if (!targetPhone || !c.live) {
     showRichToast(
       "Canlı Arama İçin",
@@ -1984,7 +1985,8 @@ async function startCall(withVideo) {
   state.facingMode = "user";
   state.pendingIceCandidates = [];
 
-  state.isSpeakerOn = true;
+  // Sesli aramada varsayılan Ahize (Hoparlör kapalı), görüntülüde Hoparlör açık!
+  state.isSpeakerOn = !!withVideo;
 
   const badge = document.getElementById("callTypeBadge");
   if (badge) {
@@ -2013,7 +2015,10 @@ async function startCall(withVideo) {
     const localHasVideo = state.localStream.getVideoTracks().length > 0;
     const localVid = document.getElementById("localVideo");
     localVid.srcObject = localHasVideo ? state.localStream : null;
+    localVid.muted = true;
+    localVid.volume = 0;
     localVid.style.display = localHasVideo ? "block" : "none";
+    if (localHasVideo) localVid.play().catch(() => {});
     document.getElementById("callAudioPlaceholder").style.display = localHasVideo ? "none" : "block";
     updateCallControlButtons();
     updateCallDiag();
@@ -2190,7 +2195,7 @@ async function acceptIncomingCall() {
   state.isMuted = false;
   state.isCamOff = !msg.withVideo;
   state.facingMode = "user";
-  state.isSpeakerOn = true;
+  state.isSpeakerOn = !!msg.withVideo;
 
   const badge = document.getElementById("callTypeBadge");
   if (badge) {
@@ -2219,7 +2224,10 @@ async function acceptIncomingCall() {
     const localHasVideo = state.localStream.getVideoTracks().length > 0;
     const localVid = document.getElementById("localVideo");
     localVid.srcObject = localHasVideo ? state.localStream : null;
+    localVid.muted = true;
+    localVid.volume = 0;
     localVid.style.display = localHasVideo ? "block" : "none";
+    if (localHasVideo) localVid.play().catch(() => {});
     document.getElementById("callAudioPlaceholder").style.display = msg.withVideo ? "none" : "block";
     updateCallControlButtons();
     updateCallDiag();
