@@ -21,7 +21,7 @@ let tavlaPendingMode = null;
 function setBoardFullscreen(on) {
   boardFullscreen = !!on;
   const gm = document.getElementById("gameModal");
-  const isBoard = ["tavla", "dama", "chess"].includes(gameState.current);
+  const isBoard = ["tavla", "dama", "chess", "morris"].includes(gameState.current);
   const isScrollGame = boardFullscreen && !!gameState.current && !isBoard;
   if (gm) {
     gm.classList.toggle("board-fullscreen", boardFullscreen);
@@ -58,6 +58,7 @@ function toggleBoardFullscreen() {
   if (gameState.current === "tavla" && gameState.tavla) renderTavla();
   else if (gameState.current === "dama") renderDama();
   else if (gameState.current === "chess") renderChess();
+  else if (gameState.current === "morris") renderMorris();
 }
 
 function toggleFsDrawer() {
@@ -159,8 +160,16 @@ handleGameWSMessage = function (msg) {
     return;
   }
   if (msg.type === "game-move" && msg.game === "tavla" && msg.state) {
+    const prevTurn = gameState.tavla ? gameState.tavla.turn : null;
+    const prevMoves = gameState.tavla ? (gameState.tavla.movesLeft || []).length : 0;
+    const nextMoves = (msg.state.movesLeft || []).length;
     gameState.waitingAccept = false;
     gameState.tavla = msg.state;
+    if (typeof playGameSound === "function") {
+      if (nextMoves > prevMoves) playGameSound("dice");
+      else playGameSound("stone");
+      if (typeof maybeNotifyMyTurn === "function") maybeNotifyMyTurn(prevTurn, msg.state.turn);
+    }
     renderTavla();
     return;
   }
@@ -277,6 +286,7 @@ function tavlaHasAnyMove(g, col) {
 function rollTavlaDice() {
   const g = gameState.tavla;
   if (!g || g.winner || !canPlayTurn(g.turn) || g.movesLeft.length > 0) return;
+  if (typeof playGameSound === "function") playGameSound("dice");
   const d1 = 1 + Math.floor(Math.random() * 6);
   const d2 = 1 + Math.floor(Math.random() * 6);
   g.dice = [d1, d2];
@@ -297,6 +307,7 @@ function rollTavlaDice() {
 
 function executeTavlaMove(from, to, die) {
   const g = gameState.tavla;
+  if (typeof playGameSound === "function") playGameSound("stone");
   const col = g.turn;
   const opp = col === "w" ? "b" : "w";
 
@@ -414,6 +425,31 @@ function renderTavla() {
   const d2Face = renderDieSvg(g.dice.length ? g.dice[1] : 6);
   const modeLabel = g.mode === "kiz" ? "🎀 Kız Tavlası" : "🪵 Erkek Tavlası";
 
+  const whiteOwner = gameState.mySide === "w" ? `${state.myName || "Sen"} (Sen)` : (gameState.peerName || "Rakip");
+  const blackOwner = gameState.mySide === "b" ? `${state.myName || "Sen"} (Sen)` : (gameState.peerName || "Rakip");
+  const wActive = !g.winner && g.turn === "w";
+  const bActive = !g.winner && g.turn === "b";
+
+  const hudHtml = `
+    <div class="tavla-hud">
+      <div class="tavla-player-pill ${wActive ? "active-turn" : ""}">
+        <span class="tavla-pill-disc w"></span>
+        <div class="tavla-pill-info">
+          <div class="tavla-pill-name">${escapeHtml(whiteOwner)} ${wActive ? "⭐" : ""}</div>
+          <div class="tavla-pill-stats">Toplanan: <strong>${g.off.w}/15</strong>${g.bar.w ? ` • 💥 Kırık: <strong>${g.bar.w}</strong>` : ""}</div>
+        </div>
+      </div>
+      <div class="tavla-hud-center">${myTurn && !g.winner ? (g.movesLeft.length ? `🎲 [${g.movesLeft.join("-")}]` : "🟢 SIRA SENDE") : (g.winner ? "🏆 BİTTİ" : "⏳ RAKİP")}</div>
+      <div class="tavla-player-pill ${bActive ? "active-turn" : ""}">
+        <span class="tavla-pill-disc b"></span>
+        <div class="tavla-pill-info">
+          <div class="tavla-pill-name">${escapeHtml(blackOwner)} ${bActive ? "⭐" : ""}</div>
+          <div class="tavla-pill-stats">Toplanan: <strong>${g.off.b}/15</strong>${g.bar.b ? ` • 💥 Kırık: <strong>${g.bar.b}</strong>` : ""}</div>
+        </div>
+      </div>
+    </div>
+  `;
+
   const fsMenu = boardFullscreen ? `
     <button type="button" class="fs-fab" onclick="toggleFsDrawer()" title="Menü">☰</button>
     <div id="fsDrawer" class="fs-drawer" style="display:none;">
@@ -430,6 +466,7 @@ function renderTavla() {
 
   playEl.innerHTML = `
     ${fsMenu}
+    ${hudHtml}
     <div class="fs-hide" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;width:100%;">
       <span class="contact-badge" style="font-size:12px;font-weight:800;">${modeLabel}</span>
       <span style="font-size:12px;font-weight:700;color:var(--text);">${status}</span>
@@ -445,17 +482,15 @@ function renderTavla() {
       <div class="tavla-zone tr">${topRight}</div>
       <div class="tavla-zone bl">${botLeft}</div>
       <div class="tavla-zone br">${botRight}</div>
-      <div class="tavla-bar-zone top-bar" onclick="clickTavlaPoint('bar')" title="Kırık Taşlar">${g.bar.b ? `⚫${g.bar.b}` : ""}${g.bar.w ? `⚪${g.bar.w}` : ""}</div>
-      <div class="tavla-bar-zone bot-bar" title="Toplanan Taşlar">⚪${g.off.w}<br/>⚫${g.off.b}</div>
+      <div class="tavla-bar-zone top-bar" onclick="clickTavlaPoint('bar')" title="Kırık Taşlar">
+        ${g.bar.w ? `<span class="tavla-bar-badge w">⚪ ${g.bar.w}</span>` : ""}
+        ${g.bar.b ? `<span class="tavla-bar-badge b">⚫ ${g.bar.b}</span>` : ""}
+      </div>
       <button type="button" class="tavla-dice-overlay ${canRollNow ? "can-roll" : ""}" onclick="${canRollNow ? "rollTavlaDice()" : ""}" title="${canRollNow ? "Zar atmak için dokun!" : "Zarlar"}">
         <span class="tavla-die">${d1Face}</span>
         <span class="tavla-die">${d2Face}</span>
-        ${canRollNow ? `<span class="tavla-die-hint">Dokun</span>` : ""}
+        ${canRollNow ? `<span class="tavla-die-hint">Zar At</span>` : ""}
       </button>
-    </div>
-    <div class="fs-hide" style="font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;width:100%;">
-      <span>${gameState.mySide === "w" ? "⚪ Beyaz Sensin (24→1)" : "⚫ Siyah Sensin (1→24)"}</span>
-      <span>Toplanan: ⚪${g.off.w}/15 • ⚫${g.off.b}/15</span>
     </div>
   `;
 }

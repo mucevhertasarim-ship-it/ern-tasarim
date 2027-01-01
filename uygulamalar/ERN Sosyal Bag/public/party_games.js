@@ -68,17 +68,31 @@ rejectGameInvite = function (reason = "reject") {
 const _origHandleGameWS = handleGameWSMessage;
 handleGameWSMessage = function (msg) {
   if (msg.type === "uno-state") {
+    const prevTurn = partyState.unoState ? partyState.unoState.turnId : null;
     partyState.unoState = msg;
+    if (msg.status === "playing" && msg.turnId === state.myId && prevTurn !== state.myId && typeof playGameSound === "function") {
+      playGameSound("turn");
+    } else if (msg.status === "playing" && prevTurn && prevTurn !== msg.turnId && typeof playGameSound === "function") {
+      playGameSound("stone");
+    }
     if (gameState.current === "uno") renderUno();
     return;
   }
   if (msg.type === "dixit-state") {
+    const prevPhase = partyState.dixitState ? partyState.dixitState.phase : null;
     partyState.dixitState = msg;
+    if (prevPhase && prevPhase !== msg.phase && typeof playGameSound === "function") {
+      playGameSound("turn");
+    }
     if (gameState.current === "dixit") renderDixit();
     return;
   }
   if (msg.type === "vk-state") {
+    const prevPhase = partyState.vkState ? partyState.vkState.phase : null;
     partyState.vkState = msg;
+    if (prevPhase && prevPhase !== msg.phase && typeof playGameSound === "function") {
+      playGameSound("turn");
+    }
     if (gameState.current === "vampir") renderVk();
     return;
   }

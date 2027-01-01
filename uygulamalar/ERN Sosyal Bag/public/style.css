@@ -942,8 +942,15 @@ body.chat-open .chat-pane {
 #gameModal.board-fullscreen.scroll-game .is-grid {
   grid-template-columns: repeat(3, 1fr);
 }
+#gameModal.board-fullscreen .morris-wrap {
+  width: min(82dvh, 88vw) !important;
+  height: min(82dvh, 88vw) !important;
+  max-width: none !important;
+  margin: 0 auto;
+  flex: none !important;
+}
 #gameModal.board-fullscreen.scroll-game .morris-wrap {
-  width: min(76dvh, 72vw);
+  width: min(82dvh, 84vw);
   margin: 0 auto;
 }
 .morris-wrap {
@@ -970,15 +977,94 @@ body.chat-open .chat-pane {
   z-index: 1;
   opacity: 0.92;
 }
+/* Tavla Üst Oyuncu & Büyük Taş Sayacı Çubuğu */
+.tavla-hud {
+  width: min(97vw, 820px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 48px 2px 4px;
+  flex-shrink: 0;
+  z-index: 20;
+}
+.tavla-player-pill {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.tavla-player-pill.active-turn {
+  border-color: #fde047;
+  background: rgba(52, 34, 8, 0.94);
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.45);
+}
+.tavla-pill-disc {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.tavla-pill-disc.w {
+  background: radial-gradient(circle at 35% 30%, #fffef7 0%, #f5e6c4 60%, #c9a66b 100%);
+  border: 2px solid #8a6026;
+}
+.tavla-pill-disc.b {
+  background: radial-gradient(circle at 35% 30%, #57534e 0%, #1c1917 62%, #09090b 100%);
+  border: 2px solid #d6d3d1;
+}
+.tavla-pill-info { min-width: 0; line-height: 1.2; }
+.tavla-pill-name {
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tavla-pill-stats {
+  font-size: 12px;
+  color: #fde68a;
+  font-weight: 700;
+}
+.tavla-hud-center {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #fde047;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid rgba(253, 224, 71, 0.55);
+  padding: 5px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.tavla-bar-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 900;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid #fde047;
+  color: #fff;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.65);
+}
 #gameModal.board-fullscreen .tavla-board {
-  width: min(97vw, calc(95dvh * 1080 / 760)) !important;
+  width: min(96vw, calc(82dvh * 1080 / 760)) !important;
   height: auto !important;
   aspect-ratio: 1080 / 760 !important;
   flex: none !important;
 }
 #gameModal.board-fullscreen .board8-wrap {
-  width: min(95vw, 95dvh) !important;
-  height: min(95vw, 95dvh) !important;
+  width: min(82vw, 82dvh) !important;
+  height: min(82vw, 82dvh) !important;
   max-width: none !important;
   flex: none !important;
 }
@@ -1206,7 +1292,7 @@ body.chat-open .chat-pane {
 }
 /* Dev Ekran / Yatay Tam Ekran Tavla + Dama + Satranç + Tüm Oyunlar */
 #gameModal.tavla-fullscreen .tavla-board {
-  width: min(96vw, calc(94dvh * 1080 / 760)) !important;
+  width: min(96vw, calc(82dvh * 1080 / 760)) !important;
   height: auto !important;
   aspect-ratio: 1080 / 760 !important;
   flex: none !important;
@@ -1428,6 +1514,7 @@ body.chat-open .chat-pane {
   right: 10px;
   width: min(140px, 32%);
   aspect-ratio: 4 / 3;
+  z-index: 10;
   object-fit: cover;
   border-radius: 10px;
   border: 2px solid #fff;
