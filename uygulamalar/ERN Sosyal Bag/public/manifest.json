@@ -1,0 +1,15 @@
+{
+  "name": "ERN Sosyal Bağ — Özel İletişim & Oyun",
+  "short_name": "ERN Sosyal Bağ",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0f1e",
+  "theme_color": "#d4af37",
+  "icons": [
+    {
+      "src": "/static/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

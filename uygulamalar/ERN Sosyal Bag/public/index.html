@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ERN Sosyal Bağ" />
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="apple-touch-icon" href="/static/logo.png" />
+  <link rel="icon" type="image/png" href="/static/logo.png" />
+  <title>ERN Sosyal Bağ</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- Kalp Çerçeve için Responsive SVG ClipPath -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none;">
+    <defs>
+      <clipPath id="heartClip" clipPathUnits="objectBoundingBox">
+        <path d="M 0.5,0.92 C 0.5,0.92 0.06,0.64 0.06,0.34 C 0.06,0.18 0.18,0.08 0.31,0.08 C 0.40,0.08 0.46,0.13 0.5,0.20 C 0.54,0.13 0.60,0.08 0.69,0.08 C 0.82,0.08 0.94,0.18 0.94,0.34 C 0.94,0.64 0.5,0.92 0.5,0.92 Z" />
+      </clipPath>
+    </defs>
+  </svg>
+
+  <!-- Kişi İşlem Menüsü (⋮) -->
+  <div id="contactMenu" class="context-menu" role="menu"></div>
+
+  <!-- ÖZEL TEMA & YAZI AYARLARI MODALI (🎨) -->
+  <div id="themeModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">🎨 Tema ve Yazı Ayarları</div>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeModal('themeModal')">✕</button>
+      </div>
+
+      <div class="field">
+        <label>1. Arka Plan &amp; 2. Renk Teması (İstediğin Rengi Seç)</label>
+        <div class="color-custom-grid">
+          <label class="color-pick-card">
+            <span>Arka Plan</span>
+            <input id="customBgColor" type="color" value="#0b1120" oninput="applyCustomStyleFromInputs()" />
+          </label>
+          <label class="color-pick-card">
+            <span>Renk Teması</span>
+            <input id="customPrimaryColor" type="color" value="#0284c7" oninput="applyCustomStyleFromInputs()" />
+          </label>
+          <label class="color-pick-card">
+            <span>Yazı Rengi</span>
+            <input id="customTextColor" type="color" value="#f8fafc" oninput="applyCustomStyleFromInputs()" />
+          </label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>3. Yazı Tipi</label>
+        <select id="customFontFamily" onchange="applyCustomStyleFromInputs()">
+          <option value="modern">Modern (Varsayılan)</option>
+          <option value="rounded">Yumuşak / Yuvarlak</option>
+          <option value="serif">Klasik (Kitap Yazısı)</option>
+          <option value="mono">Daktilo (Kod Yazısı)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Yazı Boyutu: <strong id="customFontSizeVal">14px</strong></label>
+        <input id="customFontSize" type="range" min="12" max="20" step="1" value="14" oninput="applyCustomStyleFromInputs()" />
+      </div>
+
+      <div style="display:flex;gap:8px;">
+        <button class="btn" style="flex:1;" onclick="resetCustomTheme()">↺ Varsayılana Dön</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="closeModal('themeModal')">✓ Kaydet ve Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Üstten Açılan Zengin Resimli Bildirim -->
+  <div id="richToast" class="rich-toast" onclick="hideToast()">
+    <div id="toastThumb" class="rich-toast-thumb">📷</div>
+    <div class="rich-toast-body">
+      <div class="rich-toast-title">
+        <span id="toastTitle">Bildirim</span>
+        <span style="font-weight:500;color:var(--muted);">Şimdi</span>
+      </div>
+      <div id="toastText" class="rich-toast-text"></div>
+    </div>
+  </div>
+
+  <!-- Canlı Oyun Daveti Bildirimi -->
+  <div id="gameInviteBanner" class="invite-banner">
+    <div style="font-weight:800;font-size:14px;" id="gameInviteTitle">🎮 Oyun Daveti!</div>
+    <div style="font-size:13px;color:var(--muted);" id="gameInviteDesc">Arkadaşın seni oyuna davet ediyor.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <button class="btn btn-success" onclick="acceptGameInvite()">✓ Kabul Et</button>
+      <button class="btn btn-danger" onclick="rejectGameInvite()">✕ Reddet</button>
+    </div>
+  </div>
+
+  <!-- Görüşme Sürerken Oyun Oynayabilme Çubuğu -->
+  <div id="miniCallBar" class="mini-call-bar">
+    <span id="miniCallLabel">📞 Görüşme devam ediyor...</span>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;border-color:transparent;" onclick="restoreCallOverlay()">📺 Ekrana Dön</button>
+      <button class="btn btn-sm btn-danger" onclick="endCall(true)">🔴</button>
+    </div>
+  </div>
+
+  <!-- Üst Bar — Temiz İkonlar (Asla Sıkışmaz!) -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="/static/logo.png" alt="ERN Sosyal Bağ" class="brand-logo" style="object-fit:cover;padding:0;border:1px solid rgba(212,175,55,0.5);" />
+      <div class="brand-text">
+        <div class="brand-name">ERN Sosyal Bağ</div>
+        <div class="brand-sub" id="networkStatus" onclick="openLoginSettings()" style="cursor:pointer;" title="Adını veya numaranı değiştir">Bağlanıyor...</div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button class="icon-btn game-glow" onclick="openGameHub()" title="Oyunlar (Dokuz Taş, Dama, Satranç, İsim-Şehir, Kelime Avı, Bilgi Yarışması)">
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7.5 8.5h13c2.6 0 4.5 2 4.8 4.6l.6 4.2c.25 1.8-1.1 3.2-2.7 3.2-1 0-1.9-.5-2.5-1.3l-1.9-2.4H9.2l-1.9 2.4c-.6.8-1.5 1.3-2.5 1.3-1.6 0-2.95-1.4-2.7-3.2l.6-4.2C3 10.5 4.9 8.5 7.5 8.5z"/>
+          <path d="M7.2 13.4h3.6M9 11.6v3.6"/>
+          <circle cx="18.3" cy="12.2" r="1.1" fill="currentColor" stroke="none"/>
+          <circle cx="20.6" cy="14.2" r="1.1" fill="currentColor" stroke="none"/>
+          <circle cx="16.4" cy="14.2" r="1.1" fill="currentColor" stroke="none"/>
+          <circle cx="18.3" cy="15.8" r="1.1" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+      <button class="icon-btn" onclick="openThemeModal()" title="Özel Tema ve Yazı Ayarları">🎨</button>
+      <button class="icon-btn" onclick="openSecondTab()" title="2. Kişi Olarak Test Et">🧪</button>
+      <button class="icon-btn" onclick="openShareModal()" title="Arkadaşına Öner">🔗</button>
+    </div>
+  </header>
+
+  <!-- Ana Gövde (Liste <-> Tam Ekran Sohbet Geçişli) -->
+  <main class="app-shell">
+    <!-- EKRAN 1: Çemberler & Kişiler Listesi -->
+    <section class="sidebar">
+      <div id="circleTabs" class="circle-tabs-wrap"></div>
+
+      <div class="sidebar-tools">
+        <input id="searchInput" class="search-input" type="text" placeholder="Kişi veya numara ara..." oninput="renderContacts()" />
+        <button class="icon-btn primary" onclick="openAddContactModal()" title="Yeni Kişi Ekle">➕</button>
+      </div>
+
+      <div id="contactList" class="contact-list"></div>
+
+      <div class="sidebar-footer">
+        <button class="nav-pill accent" onclick="openBroadcastModal()" title="Sınırsız Toplu Mesaj">📢 <span class="nav-lbl">Toplu</span></button>
+        <button class="nav-pill" onclick="openGameHub()" title="Oyunlar">🎮 <span class="nav-lbl">Oyunlar</span></button>
+        <button class="nav-pill" onclick="testRichNotification()" title="Resimli Bildirim Test">🔔 <span class="nav-lbl">Bildirim</span></button>
+      </div>
+    </section>
+
+    <!-- EKRAN 2: Tam Ekran Sohbet & Arama (Liste gizlenir, ← ile dönülür) -->
+    <section class="chat-pane">
+      <div class="chat-header">
+        <div class="chat-peer">
+          <button class="icon-btn" onclick="closeChatView()" title="Listeye Dön">←</button>
+          <div id="activeAvatarWrap" class="avatar-wrap" style="width:40px;height:40px;"></div>
+          <div class="chat-peer-info">
+            <div id="activeName" class="chat-peer-title">Kişi</div>
+            <div id="activeMeta" class="chat-peer-sub"></div>
+          </div>
+        </div>
+        <div class="chat-actions">
+          <button class="icon-btn" onclick="startCall(false)" title="Sesli Ara">📞</button>
+          <button class="icon-btn" onclick="startCall(true)" title="Görüntülü Ara">📹</button>
+          <button class="icon-btn game-glow" onclick="openGameHub(true)" title="Birlikte Oyun Oyna">
+            <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7.5 8.5h13c2.6 0 4.5 2 4.8 4.6l.6 4.2c.25 1.8-1.1 3.2-2.7 3.2-1 0-1.9-.5-2.5-1.3l-1.9-2.4H9.2l-1.9 2.4c-.6.8-1.5 1.3-2.5 1.3-1.6 0-2.95-1.4-2.7-3.2l.6-4.2C3 10.5 4.9 8.5 7.5 8.5z"/>
+              <path d="M7.2 13.4h3.6M9 11.6v3.6"/>
+              <circle cx="18.3" cy="12.2" r="1.1" fill="currentColor" stroke="none"/>
+              <circle cx="20.6" cy="14.2" r="1.1" fill="currentColor" stroke="none"/>
+              <circle cx="16.4" cy="14.2" r="1.1" fill="currentColor" stroke="none"/>
+              <circle cx="18.3" cy="15.8" r="1.1" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
+          <button class="icon-btn" onclick="openActiveContactMenu(event)" title="Kişi İşlemleri">⋮</button>
+        </div>
+      </div>
+
+      <div id="messages" class="messages"></div>
+
+      <div class="composer">
+        <input id="photoInput" type="file" accept="image/*" hidden onchange="handlePhotoSelected(event)" />
+        <button class="icon-btn" onclick="document.getElementById('photoInput').click()" title="Fotoğraf Gönder">📷</button>
+        <button id="voiceBtn" class="icon-btn" onclick="toggleVoiceRecord()" title="Sesli Mesaj">🎙️</button>
+        <input id="msgInput" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter') sendTextMessage()" />
+        <button class="icon-btn primary" onclick="sendTextMessage()" title="Gönder">➤</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- GİRİŞ MODALI (Sadece İlk Açılışta) -->
+  <div id="loginModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">👋 ERN Sosyal Bağ'a Hoş Geldin</div>
+      </div>
+      <p style="font-size:13px;color:var(--muted);line-height:1.45;">
+        Görünecek adını ve telefon numaranı bir kez gir, bir daha sormayacak.
+      </p>
+      <div class="field">
+        <label>Görünecek Adın</label>
+        <input id="loginName" type="text" placeholder="Örn: Özkan" />
+      </div>
+      <div class="field">
+        <label>Telefon Numaran</label>
+        <input id="loginPhone" type="tel" placeholder="Örn: 0532 123 45 67" onkeydown="if(event.key==='Enter') completeLogin()" />
+      </div>
+      <button class="btn btn-primary" style="padding:11px;" onclick="completeLogin()">Giriş Yap →</button>
+    </div>
+  </div>
+
+  <!-- OYUN MERKEZİ & OYUN TAHTASI MODALI -->
+  <div id="gameModal" class="modal-backdrop">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button id="gameBackBtn" class="icon-btn" style="display:none;width:32px;height:32px;font-size:15px;" onclick="showGameMenu()" title="Oyun Listesine Dön">←</button>
+          <div id="gameModalTitle" class="modal-title">🎮 Oyun Merkezi</div>
+        </div>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeGameModal()">✕</button>
+      </div>
+
+      <!-- Oyun Seçim Menüsü -->
+      <div id="gameMenuView" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="field">
+          <label>Karşılıklı Oynayacağın Çevrimiçi Kişi (2 Kişilik Oyunlar İçin)</label>
+          <div style="display:flex;gap:6px;">
+            <select id="gameOpponentSelect" style="flex:1;"></select>
+            <button class="btn btn-sm" type="button" onclick="openSecondTab()" title="Test için 2. kişi aç">🧪 Test</button>
+          </div>
+        </div>
+        <div id="gameTargetHint" style="font-size:12px;color:var(--muted);"></div>
+        <div class="game-cards">
+          <div class="game-card" onclick="launchGame('morris')">
+            <div class="game-card-icon">⚪⚫</div>
+            <div class="game-card-title">Dokuz Taş</div>
+            <div class="game-card-sub">Karşılıklı Strateji</div>
+          </div>
+          <div class="game-card" onclick="launchGame('dama')">
+            <div class="game-card-icon">🟤⚪</div>
+            <div class="game-card-title">Türk Daması</div>
+            <div class="game-card-sub">Karşılıklı 8x8</div>
+          </div>
+          <div class="game-card" onclick="launchGame('chess')">
+            <div class="game-card-icon">♟️👑</div>
+            <div class="game-card-title">Satranç</div>
+            <div class="game-card-sub">Karşılıklı Tam Tahta</div>
+          </div>
+          <div class="game-card" onclick="launchGame('isimsehir')">
+            <div class="game-card-icon">📝🏆</div>
+            <div class="game-card-title">İsim - Şehir</div>
+            <div class="game-card-sub">6 Kategori • Grup Oyunu</div>
+          </div>
+          <div class="game-card" onclick="launchGame('hangman')">
+            <div class="game-card-icon">🔤🎯</div>
+            <div class="game-card-title">Kelime Avı</div>
+            <div class="game-card-sub">Adam Asmaca Kapışma</div>
+          </div>
+          <div class="game-card" onclick="launchGame('quiz')">
+            <div class="game-card-icon">❓🧠</div>
+            <div class="game-card-title">Bilgi Yarışması</div>
+            <div class="game-card-sub">Genel Kültür Kapışma</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aktif Oyun Alanı -->
+      <div id="gamePlayView" style="display:none;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+
+  <!-- SINIRSIZ TOPLU MESAJ MODALI -->
+  <div id="broadcastModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">📢 Sınırsız Toplu Mesaj</div>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeModal('broadcastModal')">✕</button>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;cursor:pointer;">
+          <input id="selectAllBroadcast" type="checkbox" checked onchange="toggleSelectAllBroadcast(this.checked)" />
+          Tümünü Seç (Sınır Yok!)
+        </label>
+        <div id="broadcastQuickCircles" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
+      </div>
+      <div id="broadcastList" class="broadcast-list"></div>
+      <div class="field">
+        <label>Mesajın</label>
+        <textarea id="broadcastText" rows="3" placeholder="Herkese gitmesini istediğin mesajı yaz..."></textarea>
+      </div>
+      <button class="btn btn-primary" onclick="sendBroadcast()">Seçili Herkese Gönder</button>
+    </div>
+  </div>
+
+  <!-- ARKADAŞINA ÖNER MODALI (erntasarim.com/uygulamalar) -->
+  <div id="shareModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">🔗 Arkadaşına Öner</div>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeModal('shareModal')">✕</button>
+      </div>
+      <p style="font-size:13px;color:var(--muted);line-height:1.45;">
+        Arkadaşına <strong>erntasarim.com/uygulamalar</strong> üzerinden indirme linkini tek tıkla gönder.
+      </p>
+      <div class="field">
+        <label>Paylaşılacak Mesaj</label>
+        <textarea id="shareText" rows="3" readonly></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn btn-success" onclick="shareViaWhatsApp()">💬 WhatsApp</button>
+        <button class="btn btn-primary" onclick="copyShareText()">📋 Kopyala</button>
+      </div>
+      <div id="localPhoneTip" style="font-size:12px;color:var(--muted);background:var(--surface-2);padding:9px;border-radius:10px;border:1px solid var(--border);"></div>
+    </div>
+  </div>
+
+  <!-- FOTOĞRAF ÇERÇEVE ŞEKLİ MODALI -->
+  <div id="shapeModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">🖼️ Çerçeve Şekli</div>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeModal('shapeModal')">✕</button>
+      </div>
+      <div class="shape-grid">
+        <button class="shape-option" onclick="setContactShape('rounded')">⬜<br/>Kırık Kare</button>
+        <button class="shape-option" onclick="setContactShape('heart')">❤️<br/>Kalp</button>
+        <button class="shape-option" onclick="setContactShape('circle')">⭕<br/>Yuvarlak</button>
+        <button class="shape-option" onclick="setContactShape('star')">⭐<br/>Yıldız</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- YENİ KİŞİ EKLEME / DÜZENLEME MODALI -->
+  <div id="addContactModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div id="contactModalTitle" class="modal-title">➕ Yeni Kişi Ekle</div>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeModal('addContactModal')">✕</button>
+      </div>
+      <div class="field">
+        <label>Telefon Numarası</label>
+        <div style="display:flex;gap:6px;">
+          <input id="newContactPhone" type="tel" style="flex:1;" placeholder="05xx xxx xx xx" oninput="autoLookupPhone()" onkeydown="if(event.key==='Enter') lookupPhoneNumber()" />
+          <button class="btn btn-primary btn-sm" type="button" onclick="lookupPhoneNumber()">🔍 Bul</button>
+        </div>
+      </div>
+      <div id="lookupResult" style="display:none;font-size:12.5px;padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);"></div>
+      <div class="field">
+        <label>Ad Soyad / Takma Ad</label>
+        <input id="newContactName" type="text" placeholder="Adını yaz..." />
+      </div>
+      <div class="field">
+        <label>Çember (İsteğe Bağlı)</label>
+        <select id="newContactCircle"></select>
+      </div>
+      <div class="field">
+        <label>Fotoğraf (İsteğe Bağlı)</label>
+        <input id="newContactPhoto" type="file" accept="image/*" />
+      </div>
+      <button id="contactModalSubmit" class="btn btn-primary" onclick="saveNewContact()">Listeye Ekle</button>
+    </div>
+  </div>
+
+  <!-- YENİ ÇEMBER EKLEME MODALI -->
+  <div id="addCircleModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">⭕ Yeni Çember</div>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeModal('addCircleModal')">✕</button>
+      </div>
+      <div class="field">
+        <label>Çember Adı</label>
+        <input id="newCircleName" type="text" placeholder="Örn: Komşular, Halı Saha..." />
+      </div>
+      <button class="btn btn-primary" onclick="saveNewCircle()">Ekle</button>
+    </div>
+  </div>
+
+  <!-- SESLİ / GÖRÜNTÜLÜ ARAMA EKRANI -->
+  <div id="callOverlay" class="call-overlay">
+    <div style="text-align:center;">
+      <div id="callTitle" style="font-size:20px;font-weight:800;">Aranıyor...</div>
+      <div id="callSubtitle" style="font-size:13px;opacity:0.75;margin-top:4px;">P2P (Cihazdan Cihaza)</div>
+    </div>
+    <div class="call-videos">
+      <video id="remoteVideo" autoplay playsinline></video>
+      <video id="localVideo" autoplay playsinline muted></video>
+      <div id="callAudioPlaceholder" style="position:absolute;font-size:48px;">📞</div>
+    </div>
+    <div id="incomingActions" class="call-controls" style="display:none;">
+      <button class="btn btn-success" onclick="acceptIncomingCall()">📞 Kabul Et</button>
+      <button class="btn btn-danger" onclick="rejectIncomingCall()">✖️ Reddet</button>
+    </div>
+    <div id="activeCallActions" class="call-controls">
+      <button id="muteBtn" class="icon-btn" onclick="toggleMute()" title="Mikrofon Aç/Kapa">🎤</button>
+      <button id="camBtn" class="icon-btn" onclick="toggleCam()" title="Kamera Aç/Kapa">📷</button>
+      <button class="icon-btn game-glow" onclick="minimizeCallForGame()" title="Konuşurken Birlikte Oyun Oyna">
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7.5 8.5h13c2.6 0 4.5 2 4.8 4.6l.6 4.2c.25 1.8-1.1 3.2-2.7 3.2-1 0-1.9-.5-2.5-1.3l-1.9-2.4H9.2l-1.9 2.4c-.6.8-1.5 1.3-2.5 1.3-1.6 0-2.95-1.4-2.7-3.2l.6-4.2C3 10.5 4.9 8.5 7.5 8.5z"/>
+          <path d="M7.2 13.4h3.6M9 11.6v3.6"/>
+          <circle cx="18.3" cy="12.2" r="1.1" fill="currentColor" stroke="none"/>
+          <circle cx="20.6" cy="14.2" r="1.1" fill="currentColor" stroke="none"/>
+          <circle cx="16.4" cy="14.2" r="1.1" fill="currentColor" stroke="none"/>
+          <circle cx="18.3" cy="15.8" r="1.1" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+      <button class="icon-btn" style="background:var(--danger);border-color:var(--danger);color:#fff;" onclick="endCall(true)" title="Aramayı Bitir">🔴</button>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+  <script src="/static/games.js"></script>
+</body>
+</html>
