@@ -1895,12 +1895,25 @@ window.acceptFromNativeLockScreen = function () {
   if (state.pendingOffer) {
     acceptIncomingCall();
     try { window.AndroidAudio && window.AndroidAudio.onCallScreenReady && window.AndroidAudio.onCallScreenReady(); } catch (_) {}
+    return;
+  }
+  if ((typeof gameState !== "undefined" && gameState.pendingInvite) ||
+      (typeof partyState !== "undefined" && partyState.pendingRoomInvite) ||
+      (typeof confState !== "undefined" && confState.pendingInvite)) {
+    if (typeof acceptGameInvite === "function") acceptGameInvite();
+    try { window.AndroidAudio && window.AndroidAudio.onCallScreenReady && window.AndroidAudio.onCallScreenReady(); } catch (_) {}
   }
 };
 
-window.rejectFromNativeLockScreen = function () {
+window.rejectFromNativeLockScreen = function (reason) {
   if (state.pendingOffer || state.callTargetId) {
     rejectIncomingCall();
+    return;
+  }
+  if ((typeof gameState !== "undefined" && gameState.pendingInvite) ||
+      (typeof partyState !== "undefined" && partyState.pendingRoomInvite) ||
+      (typeof confState !== "undefined" && confState.pendingInvite)) {
+    if (typeof rejectGameInvite === "function") rejectGameInvite(reason || "reject");
   }
 };
 
@@ -2393,7 +2406,23 @@ async function testSystemPermissions() {
       notifText = "Desteklenmiyor";
     }
   } catch (_) {}
-  statusEl.innerHTML = `🎤 Mikrofon: <strong>${micOk ? "🟢 Açık" : "🔴 Yok / İzin Yok"}</strong><br/>📷 Kamera: <strong>${camOk ? "🟢 Açık" : "⚪ Yok / İzin Yok"}</strong><br/>🔔 Bildirimler: <strong>${notifText}</strong>`;
+  let androidExtra = "";
+  try {
+    if (window.AndroidAudio && typeof window.AndroidAudio.getInstantCallPermStatus === "function") {
+      const [ov, fsi, bat] = String(window.AndroidAudio.getInstantCallPermStatus()).split(",");
+      androidExtra = `<br/>📱 Üstte / Tam Ekran Açma: <strong>${ov === "1" && fsi === "1" ? "🟢 Aktif" : "🟡 İzin Gerekli"}</strong><br/>🔋 Arka Plan Sessiz Dinleme: <strong>${bat === "1" ? "🟢 Aktif" : "🟡 Pil İzni Gerekli"}</strong>`;
+    }
+  } catch (_) {}
+  statusEl.innerHTML = `🎤 Mikrofon: <strong>${micOk ? "🟢 Açık" : "🔴 Yok / İzin Yok"}</strong><br/>📷 Kamera: <strong>${camOk ? "🟢 Açık" : "⚪ Yok / İzin Yok"}</strong><br/>🔔 Bildirimler: <strong>${notifText}</strong>${androidExtra}`;
+}
+
+function requestInstantCallPermissions() {
+  if (window.AndroidAudio && typeof window.AndroidAudio.openInstantCallPermissions === "function") {
+    window.AndroidAudio.openInstantCallPermissions();
+    showRichToast("📱 Anında Arama İzni", "Açılan ekranda ERN Sosyal Bağ iznini aç — sonra her arama anında tam ekran açılır!");
+  } else {
+    showRichToast("📱 Android Uygulama Özelliği", "Bu ayar telefonundaki ERN Sosyal Bağ Android uygulamasında aktif olur.");
+  }
 }
 
 function openLoginSettings() {

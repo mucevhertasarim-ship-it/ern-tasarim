@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/static/logo.png" />
   <link rel="icon" type="image/png" href="/static/logo.png" />
   <title>ERN Sosyal Bağ</title>
-  <link rel="stylesheet" href="/static/style.css?v=22" />
+  <link rel="stylesheet" href="/static/style.css?v=23" />
 </head>
 <body>
   <!-- Kalp Çerçeve için Responsive SVG ClipPath -->
@@ -259,6 +259,7 @@
           <button type="button" class="btn btn-sm" onclick="testSystemPermissions()">🎤📷 İzinleri Kontrol Et</button>
           <button type="button" class="btn btn-sm" onclick="closeModal('loginModal');openThemeModal();">🎨 Tema &amp; Yazı</button>
         </div>
+        <button type="button" class="btn btn-sm" style="margin-top:6px;width:100%;" onclick="requestInstantCallPermissions()">📱 Kilit Ekranında Anında Açma İzni (Android)</button>
         <div id="permStatusBox" style="display:none;margin-top:6px;font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);line-height:1.6;"></div>
       </div>
       <button id="loginSubmitBtn" class="btn btn-primary" style="padding:11px;" onclick="completeLogin()">Kaydet ve Devam Et →</button>
@@ -350,8 +351,8 @@
     <!-- Tüm Oyunlar İçin Evrensel Tam Ekran Menü Düğmesi -->
     <button id="globalGameFsBtn" class="fs-fab" style="display:none;" onclick="toggleGlobalFsDrawer()" title="Oyun Menüsü">☰</button>
     <div id="globalGameFsDrawer" class="fs-drawer" style="display:none;">
-      <button id="globalFsVoiceBtn" class="btn btn-success btn-sm" style="display:none;" onclick="toggleGlobalFsDrawer();startCallFromGame(false);">📞 Sesli Ara</button>
-      <button id="globalFsVideoBtn" class="btn btn-primary btn-sm" style="display:none;" onclick="toggleGlobalFsDrawer();startCallFromGame(true);">📹 Görüntülü Ara</button>
+      <button id="globalFsVoiceBtn" class="btn btn-success btn-sm" style="display:none;" onclick="toggleGlobalFsDrawer();callGameOpponent(false);">📞 Sesli Ara</button>
+      <button id="globalFsVideoBtn" class="btn btn-primary btn-sm" style="display:none;" onclick="toggleGlobalFsDrawer();callGameOpponent(true);">📹 Görüntülü Ara</button>
       <button class="btn btn-sm" onclick="toggleGlobalFsDrawer();showGameMenu();">← Oyun Menüsü</button>
       <button class="btn btn-sm" onclick="toggleGlobalFsDrawer();toggleBoardFullscreen();">⛶ Normal Ekran</button>
       <button class="btn btn-danger btn-sm" onclick="toggleGlobalFsDrawer();closeGameModal();">✕ Oyundan Çık</button>
@@ -648,10 +649,10 @@
     <img id="photoLightboxImg" src="" alt="Fotoğraf" onclick="event.stopPropagation()" style="max-width:96vw;max-height:90dvh;border-radius:12px;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,0.75);" />
   </div>
 
-  <script src="/static/app.js?v=22"></script>
-  <script src="/static/games.js?v=22"></script>
-  <script src="/static/party_games.js?v=22"></script>
-  <script src="/static/tavla.js?v=22"></script>
-  <script src="/static/conference.js?v=22"></script>
+  <script src="/static/app.js?v=24"></script>
+  <script src="/static/games.js?v=24"></script>
+  <script src="/static/party_games.js?v=24"></script>
+  <script src="/static/tavla.js?v=24"></script>
+  <script src="/static/conference.js?v=24"></script>
 </body>
 </html>

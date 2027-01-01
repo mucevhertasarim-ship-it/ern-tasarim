@@ -343,6 +343,16 @@ function leaveConference(silent = false) {
 async function handleConferenceWSMessage(msg) {
   if (msg.type === "conf-invite") {
     confState.pendingInvite = msg;
+    try {
+      if (window.AndroidAudio && typeof window.AndroidAudio.shouldAutoAcceptCall === "function" && window.AndroidAudio.shouldAutoAcceptCall()) {
+        acceptGameInvite();
+        window.AndroidAudio.onCallScreenReady && window.AndroidAudio.onCallScreenReady();
+        return true;
+      }
+      if (window.AndroidAudio && typeof window.AndroidAudio.onCallScreenReady === "function") {
+        window.AndroidAudio.onCallScreenReady();
+      }
+    } catch (_) {}
     startRingtone(msg.fromId);
     const kindTxt = msg.withVideo ? "📹 Görüntülü Konferans" : "🎙️ Sesli Konferans";
     if (typeof setGameInviteAvatar === "function") setGameInviteAvatar(msg.fromId, msg.withVideo ? "📹" : "🎙️");

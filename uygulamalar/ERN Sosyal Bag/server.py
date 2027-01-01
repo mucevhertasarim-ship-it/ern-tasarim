@@ -20,9 +20,23 @@ CLIENTS: dict[str, dict] = {}
 BG_ONLINE: dict[str, float] = {}
 # Buffered ringing calls for locked/waking phones: target_norm -> offer payload + ts
 PENDING_CALLS: dict[str, dict] = {}
+PENDING_INVITES: dict[str, dict] = {}
 PENDING_ICE: dict[str, list[dict]] = {}
 PENDING_NOTIFS: dict[str, list[dict]] = {}
 USER_WAKE_EVENTS: dict[str, asyncio.Event] = {}
+
+GAME_LABELS = {
+    "tavla": "Tavla",
+    "dama": "Türk Daması",
+    "chess": "Satranç",
+    "morris": "Dokuz Taş",
+    "isimsehir": "İsim-Şehir",
+    "hangman": "Kelime Avı",
+    "quiz": "Bilgi Yarışması",
+    "uno": "UNO",
+    "dixit": "Dixit",
+    "vampir": "Vampir Köylü",
+}
 
 
 def is_bg_online(phone: str) -> bool:
@@ -275,6 +289,14 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                     except Exception:
                         pass
 
+                # Eğer telefon kilitliyken bekleyen bir oyun/konferans daveti varsa hemen WebView'a düşür!
+                pi = PENDING_INVITES.get(my_phone)
+                if pi and (time.time() - pi.get("_ts", 0)) < 45 and pi.get("_ws_payload"):
+                    try:
+                        await ws.send_str(json.dumps(pi["_ws_payload"], ensure_ascii=False))
+                    except Exception:
+                        pass
+
             elif mtype == "chat":
                 if not my_phone or my_phone not in CLIENTS:
                     continue
@@ -326,6 +348,7 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                             pass
                     elif tid != my_phone and is_bg_online(tid):
                         PENDING_NOTIFS.setdefault(tid, []).append({
+                            "fromId": my_phone,
                             "fromName": record["fromName"],
                             "text": record.get("text") or "Yeni mesaj",
                             "ts": record["ts"],
@@ -457,20 +480,35 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 room_code = str(data.get("roomCode") or "TOPLANTI-1").strip().upper()[:24]
                 with_video = bool(data.get("withVideo"))
                 targets = data.get("targets") or []
-                inv_evt = json.dumps({
+                inv_payload = {
                     "type": "conf-invite",
                     "roomCode": room_code,
                     "withVideo": with_video,
                     "fromId": my_phone,
                     "fromName": CLIENTS[my_phone]["name"],
-                }, ensure_ascii=False)
+                }
+                inv_evt = json.dumps(inv_payload, ensure_ascii=False)
+                title_txt = "📹 Görüntülü Konferans" if with_video else "🎙️ Sesli Konferans"
                 for t in targets:
                     tn = normalize_phone(t)
-                    if tn and tn != my_phone and tn in CLIENTS:
-                        try:
-                            await CLIENTS[tn]["ws"].send_str(inv_evt)
-                        except Exception:
-                            pass
+                    if tn and tn != my_phone and (tn in CLIENTS or is_bg_online(tn)):
+                        PENDING_INVITES[tn] = {
+                            "kind": "conf",
+                            "title": title_txt,
+                            "fromId": my_phone,
+                            "fromName": CLIENTS[my_phone]["name"],
+                            "withVideo": with_video,
+                            "roomCode": room_code,
+                            "_ws_payload": inv_payload,
+                            "_ts": time.time(),
+                            "ts": int(time.time() * 1000),
+                        }
+                        wake_user(tn)
+                        if tn in CLIENTS:
+                            try:
+                                await CLIENTS[tn]["ws"].send_str(inv_evt)
+                            except Exception:
+                                pass
 
             elif mtype in ("conf-offer", "conf-answer", "conf-ice", "conf-reject"):
                 target_norm = normalize_phone(data.get("toId"))
@@ -487,7 +525,9 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
 
             elif mtype in ("game-invite", "game-accept", "game-reject", "game-move", "game-reset", "game-leave"):
                 target_norm = normalize_phone(data.get("toId"))
-                if not my_phone or not target_norm or target_norm not in CLIENTS:
+                reachable_ws = bool(target_norm and target_norm in CLIENTS)
+                reachable_bg = bool(target_norm and is_bg_online(target_norm))
+                if not my_phone or not target_norm or (not reachable_ws and not (mtype == "game-invite" and reachable_bg)):
                     if my_phone and my_phone in CLIENTS and mtype == "game-invite":
                         await ws.send_str(json.dumps({
                             "type": "game-error",
@@ -497,10 +537,28 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 payload = dict(data)
                 payload["fromId"] = my_phone
                 payload["fromName"] = CLIENTS[my_phone]["name"]
-                try:
-                    await CLIENTS[target_norm]["ws"].send_str(json.dumps(payload, ensure_ascii=False))
-                except Exception:
-                    pass
+                if mtype == "game-invite":
+                    glabel = GAME_LABELS.get(str(data.get("game") or ""), "Oyun")
+                    PENDING_INVITES[target_norm] = {
+                        "kind": "game",
+                        "title": f"🎲 {glabel} Oynamak İstiyor",
+                        "fromId": my_phone,
+                        "fromName": CLIENTS[my_phone]["name"],
+                        "game": data.get("game"),
+                        "_ws_payload": payload,
+                        "_ts": time.time(),
+                        "ts": int(time.time() * 1000),
+                    }
+                    wake_user(target_norm)
+                elif mtype in ("game-accept", "game-reject", "game-leave"):
+                    PENDING_INVITES.pop(my_phone, None)
+                    PENDING_INVITES.pop(target_norm, None)
+                    wake_user(target_norm)
+                if reachable_ws:
+                    try:
+                        await CLIENTS[target_norm]["ws"].send_str(json.dumps(payload, ensure_ascii=False))
+                    except Exception:
+                        pass
 
             elif mtype == "isim-sehir-join":
                 if not my_phone or my_phone not in CLIENTS:
@@ -597,20 +655,35 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                     continue
                 targets = data.get("targets") or []
                 sent = 0
+                glabel = GAME_LABELS.get(str(data.get("game") or ""), "Grup Oyunu")
                 for raw_t in targets:
                     t_norm = normalize_phone(raw_t)
-                    if t_norm and t_norm != my_phone and t_norm in CLIENTS:
-                        try:
-                            await CLIENTS[t_norm]["ws"].send_str(json.dumps({
-                                "type": "room-invite",
-                                "fromId": my_phone,
-                                "fromName": CLIENTS[my_phone]["name"],
-                                "game": data.get("game"),
-                                "roomCode": data.get("roomCode"),
-                            }, ensure_ascii=False))
-                            sent += 1
-                        except Exception:
-                            pass
+                    if t_norm and t_norm != my_phone and (t_norm in CLIENTS or is_bg_online(t_norm)):
+                        rm_payload = {
+                            "type": "room-invite",
+                            "fromId": my_phone,
+                            "fromName": CLIENTS[my_phone]["name"],
+                            "game": data.get("game"),
+                            "roomCode": data.get("roomCode"),
+                        }
+                        PENDING_INVITES[t_norm] = {
+                            "kind": "room",
+                            "title": f"🎲 {glabel} Oynamak İstiyor",
+                            "fromId": my_phone,
+                            "fromName": CLIENTS[my_phone]["name"],
+                            "game": data.get("game"),
+                            "roomCode": data.get("roomCode"),
+                            "_ws_payload": rm_payload,
+                            "_ts": time.time(),
+                            "ts": int(time.time() * 1000),
+                        }
+                        wake_user(t_norm)
+                        if t_norm in CLIENTS:
+                            try:
+                                await CLIENTS[t_norm]["ws"].send_str(json.dumps(rm_payload, ensure_ascii=False))
+                            except Exception:
+                                pass
+                        sent += 1
                 await ws.send_str(json.dumps({
                     "type": "room-invite-sent",
                     "count": sent,
@@ -718,19 +791,41 @@ async def poll_handler(request: web.Request) -> web.Response:
         call_obj = None
         pc = PENDING_CALLS.get(norm)
         if pc and (now - pc.get("_ts", 0)) < 45:
+            fid = pc.get("fromId") or ""
+            fname = str(pc.get("fromName") or "").strip()
+            if not fname or fname == "Misafir":
+                stored_u = STORE.get("users", {}).get(fid, {})
+                fname = str(stored_u.get("name") or "").strip() or format_phone(fid) or fid
             call_obj = {
-                "fromId": pc.get("fromId"),
-                "fromName": pc.get("fromName"),
+                "fromId": fid,
+                "fromName": fname,
+                "fromPhone": format_phone(fid),
                 "withVideo": bool(pc.get("withVideo")),
                 "ts": pc.get("ts", int(now * 1000)),
+            }
+        invite_obj = None
+        pi = PENDING_INVITES.get(norm)
+        if pi and (now - pi.get("_ts", 0)) < 45:
+            ifid = pi.get("fromId") or ""
+            ifname = str(pi.get("fromName") or "").strip()
+            if not ifname or ifname == "Misafir":
+                stored_u = STORE.get("users", {}).get(ifid, {})
+                ifname = str(stored_u.get("name") or "").strip() or format_phone(ifid) or ifid
+            invite_obj = {
+                "kind": pi.get("kind", "game"),
+                "title": pi.get("title", "🎲 Oyun Daveti"),
+                "fromId": ifid,
+                "fromName": ifname,
+                "fromPhone": format_phone(ifid),
+                "ts": pi.get("ts", int(now * 1000)),
             }
         msgs = [m for m in PENDING_NOTIFS.get(norm, []) if m.get("ts", 0) > since]
         if msgs:
             PENDING_NOTIFS[norm] = []
-        return call_obj, msgs
+        return call_obj, invite_obj, msgs
 
-    call_obj, msgs = build_resp()
-    if not call_obj and not msgs:
+    call_obj, invite_obj, msgs = build_resp()
+    if not call_obj and not invite_obj and not msgs:
         ev = asyncio.Event()
         USER_WAKE_EVENTS[norm] = ev
         try:
@@ -741,10 +836,10 @@ async def poll_handler(request: web.Request) -> web.Response:
             if USER_WAKE_EVENTS.get(norm) is ev:
                 USER_WAKE_EVENTS.pop(norm, None)
         BG_ONLINE[norm] = time.time()
-        call_obj, msgs = build_resp()
+        call_obj, invite_obj, msgs = build_resp()
 
     return web.json_response(
-        {"call": call_obj, "messages": msgs, "serverTs": int(time.time() * 1000)},
+        {"call": call_obj, "invite": invite_obj, "messages": msgs, "serverTs": int(time.time() * 1000)},
         headers={"Access-Control-Allow-Origin": "*"},
     )
 
@@ -753,7 +848,7 @@ async def info_handler(_request: web.Request) -> web.Response:
     return web.json_response(
         {
             "app": "ERN Sosyal Bağ",
-            "version": "1.7.0",
+            "version": "2.1.0",
             "localIp": get_local_ip(),
             "port": PORT,
             "downloadUrl": "https://erntasarim.com/uygulamalar",

@@ -85,6 +85,17 @@ handleGameWSMessage = function (msg) {
   if (msg.type === "room-invite") {
     partyState.pendingRoomInvite = msg;
     gameState.pendingInvite = null;
+    try {
+      if (window.AndroidAudio && typeof window.AndroidAudio.shouldAutoAcceptCall === "function" && window.AndroidAudio.shouldAutoAcceptCall()) {
+        acceptGameInvite();
+        window.AndroidAudio.onCallScreenReady && window.AndroidAudio.onCallScreenReady();
+        return;
+      }
+      if (window.AndroidAudio && typeof window.AndroidAudio.onCallScreenReady === "function") {
+        window.AndroidAudio.onCallScreenReady();
+      }
+    } catch (_) {}
+    if (typeof startRingtone === "function") startRingtone(msg.fromId);
     const title = GAME_TITLES[msg.game] || "Grup Oyunu";
     if (typeof setGameInviteAvatar === "function") setGameInviteAvatar(msg.fromId, "🎲");
     document.getElementById("gameInviteTitle").textContent = `${title} Oynamak İstiyor!`;

@@ -168,6 +168,7 @@ function sendGameSync(payload) {
 }
 
 function acceptGameInvite() {
+  if (typeof stopRingtone === "function") stopRingtone();
   const inv = gameState.pendingInvite;
   document.getElementById("gameInviteBanner").classList.remove("open");
   if (!inv) return;
@@ -198,6 +199,7 @@ function setGameInviteAvatar(fromId, fallbackEmoji) {
 }
 
 function rejectGameInvite(reason = "reject") {
+  if (typeof stopRingtone === "function") stopRingtone();
   const inv = gameState.pendingInvite;
   document.getElementById("gameInviteBanner").classList.remove("open");
   gameState.pendingInvite = null;
@@ -210,6 +212,17 @@ function handleGameWSMessage(msg) {
   if (msg.type === "game-invite") {
     gameState.pendingInvite = msg;
     const gTitle = GAME_TITLES[msg.game] || "Oyun";
+    try {
+      if (window.AndroidAudio && typeof window.AndroidAudio.shouldAutoAcceptCall === "function" && window.AndroidAudio.shouldAutoAcceptCall()) {
+        acceptGameInvite();
+        window.AndroidAudio.onCallScreenReady && window.AndroidAudio.onCallScreenReady();
+        return;
+      }
+      if (window.AndroidAudio && typeof window.AndroidAudio.onCallScreenReady === "function") {
+        window.AndroidAudio.onCallScreenReady();
+      }
+    } catch (_) {}
+    if (typeof startRingtone === "function") startRingtone(msg.fromId);
     setGameInviteAvatar(msg.fromId, "🎮");
     document.getElementById("gameInviteTitle").textContent = `${gTitle} Oynamak İstiyor!`;
     document.getElementById("gameInviteDesc").textContent = `${msg.fromName} seni ${gTitle} oynamaya davet ediyor.`;
