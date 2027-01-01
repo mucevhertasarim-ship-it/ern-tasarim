@@ -52,13 +52,17 @@ acceptGameInvite = function () {
 };
 
 const _origRejectInvite = rejectGameInvite;
-rejectGameInvite = function () {
+rejectGameInvite = function (reason = "reject") {
   if (partyState.pendingRoomInvite) {
+    const inv = partyState.pendingRoomInvite;
     partyState.pendingRoomInvite = null;
     document.getElementById("gameInviteBanner").classList.remove("open");
+    if (inv.fromId && state.ws && state.ws.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify({ type: "game-reject", toId: inv.fromId, game: inv.game, reason }));
+    }
     return;
   }
-  return _origRejectInvite();
+  return _origRejectInvite(reason);
 };
 
 const _origHandleGameWS = handleGameWSMessage;
@@ -82,8 +86,9 @@ handleGameWSMessage = function (msg) {
     partyState.pendingRoomInvite = msg;
     gameState.pendingInvite = null;
     const title = GAME_TITLES[msg.game] || "Grup Oyunu";
-    document.getElementById("gameInviteTitle").textContent = `🎮 ${title} Oda Daveti!`;
-    document.getElementById("gameInviteDesc").textContent = `${msg.fromName} seni "${msg.roomCode}" odasına davet ediyor. Katıl'a bas, direkt gir!`;
+    if (typeof setGameInviteAvatar === "function") setGameInviteAvatar(msg.fromId, "🎲");
+    document.getElementById("gameInviteTitle").textContent = `${title} Oynamak İstiyor!`;
+    document.getElementById("gameInviteDesc").textContent = `${msg.fromName} seni "${msg.roomCode}" odasına davet ediyor.`;
     document.getElementById("gameInviteBanner").classList.add("open");
     return;
   }
@@ -244,6 +249,7 @@ function openUnoView() {
   document.getElementById("gameBackBtn").style.display = "inline-flex";
   document.getElementById("gameMenuView").style.display = "none";
   document.getElementById("gamePlayView").style.display = "flex";
+  if (typeof setBoardFullscreen === "function") setBoardFullscreen(true);
   joinUnoRoom(partyState.unoRoom || "UNO-1");
 }
 
@@ -395,6 +401,7 @@ function openDixitView() {
   document.getElementById("gameBackBtn").style.display = "inline-flex";
   document.getElementById("gameMenuView").style.display = "none";
   document.getElementById("gamePlayView").style.display = "flex";
+  if (typeof setBoardFullscreen === "function") setBoardFullscreen(true);
   joinDixitRoom(partyState.dixitRoom || "DIXIT-1");
 }
 
@@ -560,6 +567,7 @@ function openVkView() {
   document.getElementById("gameBackBtn").style.display = "inline-flex";
   document.getElementById("gameMenuView").style.display = "none";
   document.getElementById("gamePlayView").style.display = "flex";
+  if (typeof setBoardFullscreen === "function") setBoardFullscreen(true);
   joinVkRoom(partyState.vkRoom || "VAMPIR-1");
 }
 

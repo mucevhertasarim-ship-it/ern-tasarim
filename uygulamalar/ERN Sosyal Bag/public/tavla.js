@@ -21,20 +21,36 @@ let tavlaPendingMode = null;
 function setBoardFullscreen(on) {
   boardFullscreen = !!on;
   const gm = document.getElementById("gameModal");
+  const isBoard = ["tavla", "dama", "chess"].includes(gameState.current);
+  const isScrollGame = boardFullscreen && !!gameState.current && !isBoard;
   if (gm) {
     gm.classList.toggle("board-fullscreen", boardFullscreen);
-    gm.classList.toggle("tavla-fullscreen", boardFullscreen);
+    gm.classList.toggle("tavla-fullscreen", boardFullscreen && isBoard);
+    gm.classList.toggle("scroll-game", isScrollGame);
   }
+  const gBtn = document.getElementById("globalGameFsBtn");
+  const gDrw = document.getElementById("globalGameFsDrawer");
+  if (gBtn) gBtn.style.display = isScrollGame ? "inline-flex" : "none";
+  if (gDrw) gDrw.style.display = "none";
+  const gv = document.getElementById("globalFsVoiceBtn");
+  const gvid = document.getElementById("globalFsVideoBtn");
+  if (gv) gv.style.display = (isScrollGame && gameState.peerId) ? "inline-flex" : "none";
+  if (gvid) gvid.style.display = (isScrollGame && gameState.peerId) ? "inline-flex" : "none";
+
   try {
-    const isBoard = ["tavla", "dama", "chess"].includes(gameState.current);
     if (window.AndroidAudio && typeof window.AndroidAudio.setLandscape === "function") {
-      window.AndroidAudio.setLandscape(boardFullscreen && isBoard);
+      window.AndroidAudio.setLandscape(boardFullscreen);
     }
     if (screen.orientation && screen.orientation.lock) {
-      if (boardFullscreen && isBoard) screen.orientation.lock("landscape").catch(() => {});
+      if (boardFullscreen) screen.orientation.lock("landscape").catch(() => {});
       else if (screen.orientation.unlock) screen.orientation.unlock();
     }
   } catch (_) {}
+}
+
+function toggleGlobalFsDrawer() {
+  const el = document.getElementById("globalGameFsDrawer");
+  if (el) el.style.display = el.style.display === "none" ? "flex" : "none";
 }
 
 function toggleBoardFullscreen() {
@@ -74,8 +90,9 @@ startBoardGame = function (kind, waiting = false) {
     }
     return;
   }
-  setTavlaFullscreen(false);
-  return _tavlaOrigStartBoard(kind, waiting);
+  const res = _tavlaOrigStartBoard(kind, waiting);
+  setBoardFullscreen(true);
+  return res;
 };
 
 const _tavlaOrigClose = closeGameModal;
@@ -393,6 +410,10 @@ function renderTavla() {
     <div id="fsDrawer" class="fs-drawer" style="display:none;">
       <div style="font-size:12px;font-weight:700;color:#fde047;">${modeLabel} • ${status}</div>
       ${canBearOffNow ? `<button class="btn btn-success btn-sm" onclick="clickTavlaPoint('off')">✨ Taş Topla</button>` : ""}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+        <button class="btn btn-sm" onclick="toggleFsDrawer();callGameOpponent(false);">📞 Ara</button>
+        <button class="btn btn-sm" onclick="toggleFsDrawer();callGameOpponent(true);">📹 Görüntü</button>
+      </div>
       <button class="btn btn-sm" onclick="toggleBoardFullscreen()">🗗 Normal Boyut</button>
       <button class="btn btn-sm" onclick="setBoardFullscreen(false);renderTavlaModePicker();">🔄 Yeni Oyun</button>
       <button class="btn btn-sm btn-danger" onclick="setBoardFullscreen(false);showGameMenu();">← Oyunlara Dön</button>

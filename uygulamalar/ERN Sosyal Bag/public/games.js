@@ -95,6 +95,10 @@ function showGameMenu(skipNotify = false) {
   gameState.waitingAccept = false;
   document.getElementById("gameModalTitle").textContent = "🎮 Oyun Merkezi";
   document.getElementById("gameBackBtn").style.display = "none";
+  const qv = document.getElementById("gameQuickVoiceBtn");
+  const qvid = document.getElementById("gameQuickVideoBtn");
+  if (qv) qv.style.display = "none";
+  if (qvid) qvid.style.display = "none";
   document.getElementById("gameMenuView").style.display = "flex";
   document.getElementById("gamePlayView").style.display = "none";
 }
@@ -143,6 +147,10 @@ function startBoardGame(kind, waiting = false) {
   gameState.waitingAccept = waiting;
   document.getElementById("gameModalTitle").textContent = GAME_TITLES[kind];
   document.getElementById("gameBackBtn").style.display = "inline-flex";
+  const qv = document.getElementById("gameQuickVoiceBtn");
+  const qvid = document.getElementById("gameQuickVideoBtn");
+  if (qv) qv.style.display = gameState.peerId ? "inline-flex" : "none";
+  if (qvid) qvid.style.display = gameState.peerId ? "inline-flex" : "none";
   document.getElementById("gameMenuView").style.display = "none";
   document.getElementById("gamePlayView").style.display = "flex";
 
@@ -176,20 +184,35 @@ function acceptGameInvite() {
   startBoardGame(inv.game, false);
 }
 
-function rejectGameInvite() {
+function setGameInviteAvatar(fromId, fallbackEmoji) {
+  const box = document.getElementById("gameInviteAvatar");
+  if (!box) return;
+  const norm = normalizePhone(fromId);
+  const c = getAllContacts().find(x => x.normPhone === norm || x.id === norm);
+  const photo = (c && c.photo) || (state.registeredUsers[norm] && state.registeredUsers[norm].photo) || "";
+  if (photo) {
+    box.innerHTML = `<img src="${photo}" alt="Profil" style="width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid #d4af37;box-shadow:0 8px 22px rgba(0,0,0,0.45);" />`;
+  } else {
+    box.innerHTML = `<div style="width:76px;height:76px;border-radius:50%;background:rgba(212,175,55,0.16);border:2px solid #d4af37;display:grid;place-items:center;font-size:36px;">${fallbackEmoji || "🎮"}</div>`;
+  }
+}
+
+function rejectGameInvite(reason = "reject") {
   const inv = gameState.pendingInvite;
   document.getElementById("gameInviteBanner").classList.remove("open");
   gameState.pendingInvite = null;
   if (inv && state.ws && state.ws.readyState === WebSocket.OPEN) {
-    state.ws.send(JSON.stringify({ type: "game-reject", toId: inv.fromId, game: inv.game }));
+    state.ws.send(JSON.stringify({ type: "game-reject", toId: inv.fromId, game: inv.game, reason }));
   }
 }
 
 function handleGameWSMessage(msg) {
   if (msg.type === "game-invite") {
     gameState.pendingInvite = msg;
-    document.getElementById("gameInviteTitle").textContent = `🎮 ${GAME_TITLES[msg.game] || "Oyun"} Daveti!`;
-    document.getElementById("gameInviteDesc").textContent = `${msg.fromName} seninle karşılıklı oynamak istiyor.`;
+    const gTitle = GAME_TITLES[msg.game] || "Oyun";
+    setGameInviteAvatar(msg.fromId, "🎮");
+    document.getElementById("gameInviteTitle").textContent = `${gTitle} Oynamak İstiyor!`;
+    document.getElementById("gameInviteDesc").textContent = `${msg.fromName} seni ${gTitle} oynamaya davet ediyor.`;
     document.getElementById("gameInviteBanner").classList.add("open");
   } else if (msg.type === "game-accept") {
     gameState.waitingAccept = false;
@@ -206,10 +229,15 @@ function handleGameWSMessage(msg) {
     }
   } else if (msg.type === "game-reject") {
     showGameMenu(true);
+    const isBusy = msg.reason === "busy";
     if (typeof showCenterAlert === "function") {
-      showCenterAlert("🎮", "Oyun Daveti Reddedildi", `${msg.fromName || "Karşı taraf"} oyun davetini reddetti.`);
+      if (isBusy) {
+        showCenterAlert("⏳", "Şu An Meşgul / Oynayamaz", `${msg.fromName || "Karşı taraf"} şu an meşgul olduğunu belirtti.`);
+      } else {
+        showCenterAlert("🎮", "Oyun Daveti Reddedildi", `${msg.fromName || "Karşı taraf"} oyun davetini reddetti.`);
+      }
     } else {
-      showRichToast("Oyun Reddedildi", `${msg.fromName} şu an müsait değil.`);
+      showRichToast(isBusy ? "Şu An Meşgul" : "Oyun Reddedildi", `${msg.fromName} şu an müsait değil.`);
     }
   } else if (msg.type === "game-move") {
     gameState.waitingAccept = false;
@@ -482,6 +510,10 @@ function renderDama() {
     <button type="button" class="fs-fab" onclick="toggleFsDrawer()" title="Menü">☰</button>
     <div id="fsDrawer" class="fs-drawer" style="display:none;">
       <div style="font-size:12px;font-weight:700;color:#fde047;">${status}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+        <button class="btn btn-sm" onclick="toggleFsDrawer();callGameOpponent(false);">📞 Ara</button>
+        <button class="btn btn-sm" onclick="toggleFsDrawer();callGameOpponent(true);">📹 Görüntü</button>
+      </div>
       <button class="btn btn-sm" onclick="toggleBoardFullscreen()">🗗 Normal Boyut</button>
       <button class="btn btn-sm" onclick="initDama();sendGameSync({type:'game-reset',game:'dama'});renderDama();">🔄 Yeni Oyun</button>
       <button class="btn btn-sm btn-danger" onclick="setBoardFullscreen(false);showGameMenu();">← Oyunlara Dön</button>
@@ -586,6 +618,10 @@ function renderChess() {
     <button type="button" class="fs-fab" onclick="toggleFsDrawer()" title="Menü">☰</button>
     <div id="fsDrawer" class="fs-drawer" style="display:none;">
       <div style="font-size:12px;font-weight:700;color:#fde047;">${status}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+        <button class="btn btn-sm" onclick="toggleFsDrawer();callGameOpponent(false);">📞 Ara</button>
+        <button class="btn btn-sm" onclick="toggleFsDrawer();callGameOpponent(true);">📹 Görüntü</button>
+      </div>
       <button class="btn btn-sm" onclick="toggleBoardFullscreen()">🗗 Normal Boyut</button>
       <button class="btn btn-sm" onclick="initChess();sendGameSync({type:'game-reset',game:'chess'});renderChess();">🔄 Yeni Oyun</button>
       <button class="btn btn-sm btn-danger" onclick="setBoardFullscreen(false);showGameMenu();">← Oyunlara Dön</button>
@@ -616,6 +652,7 @@ function openIsimSehirView() {
   document.getElementById("gameBackBtn").style.display = "inline-flex";
   document.getElementById("gameMenuView").style.display = "none";
   document.getElementById("gamePlayView").style.display = "flex";
+  if (typeof setBoardFullscreen === "function") setBoardFullscreen(true);
   joinIsimSehirRoom(gameState.isRoom || "OYUN-1");
 }
 

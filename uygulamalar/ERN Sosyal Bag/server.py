@@ -36,6 +36,8 @@ def wake_user(phone: str) -> None:
 
 # Multiplayer İsim-Şehir rooms: room_code -> state
 ISIM_SEHIR_ROOMS: dict[str, dict] = {}
+# Multi-person Voice & Video Conference rooms: room_code -> { withVideo, peers: { phone: { name, photo } } }
+CONF_ROOMS: dict[str, dict] = {}
 TURKISH_LETTERS = list("ABCÇDEFGHİKLMNOÖPRSŞTUÜVYZ")
 
 
@@ -410,6 +412,79 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                     except Exception:
                         pass
 
+            elif mtype == "conf-join":
+                if not my_phone or my_phone not in CLIENTS:
+                    continue
+                room_code = str(data.get("roomCode") or "TOPLANTI-1").strip().upper()[:24]
+                room = CONF_ROOMS.setdefault(room_code, {"withVideo": bool(data.get("withVideo")), "peers": {}})
+                existing_peers = [
+                    {"id": pid, "name": p["name"], "photo": p.get("photo", "")}
+                    for pid, p in room["peers"].items() if pid != my_phone and pid in CLIENTS
+                ]
+                my_entry = {"id": my_phone, "name": CLIENTS[my_phone]["name"], "photo": CLIENTS[my_phone].get("photo") or ""}
+                room["peers"][my_phone] = {"name": my_entry["name"], "photo": my_entry["photo"]}
+                await ws.send_str(json.dumps({
+                    "type": "conf-peers",
+                    "roomCode": room_code,
+                    "peers": existing_peers,
+                }, ensure_ascii=False))
+                join_evt = json.dumps({"type": "conf-peer-joined", "roomCode": room_code, "peer": my_entry}, ensure_ascii=False)
+                for pid in list(room["peers"].keys()):
+                    if pid != my_phone and pid in CLIENTS:
+                        try:
+                            await CLIENTS[pid]["ws"].send_str(join_evt)
+                        except Exception:
+                            pass
+
+            elif mtype == "conf-leave":
+                room_code = str(data.get("roomCode") or "").strip().upper()[:24]
+                room = CONF_ROOMS.get(room_code)
+                if room and my_phone in room.get("peers", {}):
+                    del room["peers"][my_phone]
+                    left_evt = json.dumps({"type": "conf-peer-left", "roomCode": room_code, "peerId": my_phone}, ensure_ascii=False)
+                    for pid in list(room["peers"].keys()):
+                        if pid in CLIENTS:
+                            try:
+                                await CLIENTS[pid]["ws"].send_str(left_evt)
+                            except Exception:
+                                pass
+                    if not room["peers"]:
+                        CONF_ROOMS.pop(room_code, None)
+
+            elif mtype == "conf-invite":
+                if not my_phone or my_phone not in CLIENTS:
+                    continue
+                room_code = str(data.get("roomCode") or "TOPLANTI-1").strip().upper()[:24]
+                with_video = bool(data.get("withVideo"))
+                targets = data.get("targets") or []
+                inv_evt = json.dumps({
+                    "type": "conf-invite",
+                    "roomCode": room_code,
+                    "withVideo": with_video,
+                    "fromId": my_phone,
+                    "fromName": CLIENTS[my_phone]["name"],
+                }, ensure_ascii=False)
+                for t in targets:
+                    tn = normalize_phone(t)
+                    if tn and tn != my_phone and tn in CLIENTS:
+                        try:
+                            await CLIENTS[tn]["ws"].send_str(inv_evt)
+                        except Exception:
+                            pass
+
+            elif mtype in ("conf-offer", "conf-answer", "conf-ice", "conf-reject"):
+                target_norm = normalize_phone(data.get("toId"))
+                if not my_phone or not target_norm or target_norm not in CLIENTS:
+                    continue
+                payload = dict(data)
+                payload["fromId"] = my_phone
+                payload["fromName"] = CLIENTS[my_phone]["name"]
+                payload["fromPhoto"] = CLIENTS[my_phone].get("photo") or ""
+                try:
+                    await CLIENTS[target_norm]["ws"].send_str(json.dumps(payload, ensure_ascii=False))
+                except Exception:
+                    pass
+
             elif mtype in ("game-invite", "game-accept", "game-reject", "game-move", "game-reset", "game-leave"):
                 target_norm = normalize_phone(data.get("toId"))
                 if not my_phone or not target_norm or target_norm not in CLIENTS:
@@ -547,6 +622,20 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
     finally:
         if my_phone and my_phone in CLIENTS and CLIENTS[my_phone]["ws"] is ws:
             del CLIENTS[my_phone]
+            # Clean up any active conference rooms this peer was in
+            for rc in list(CONF_ROOMS.keys()):
+                rm = CONF_ROOMS.get(rc)
+                if rm and my_phone in rm["peers"]:
+                    rm["peers"].pop(my_phone, None)
+                    left_evt = json.dumps({"type": "conf-peer-left", "roomCode": rc, "peerId": my_phone}, ensure_ascii=False)
+                    for pid in list(rm["peers"].keys()):
+                        if pid in CLIENTS:
+                            try:
+                                await CLIENTS[pid]["ws"].send_str(left_evt)
+                            except Exception:
+                                pass
+                    if not rm["peers"]:
+                        CONF_ROOMS.pop(rc, None)
             await broadcast_presence()
 
     return ws
@@ -664,7 +753,7 @@ async def info_handler(_request: web.Request) -> web.Response:
     return web.json_response(
         {
             "app": "ERN Sosyal Bağ",
-            "version": "1.5.0",
+            "version": "1.7.0",
             "localIp": get_local_ip(),
             "port": PORT,
             "downloadUrl": "https://erntasarim.com/uygulamalar",

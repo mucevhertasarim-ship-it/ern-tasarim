@@ -119,17 +119,53 @@ button, input, select, textarea {
 /* Floating Mini Call Bar (when playing games while on a call!) */
 .mini-call-bar {
   display: none;
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7600;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 14px;
-  background: var(--success);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.94);
   color: #fff;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  flex-shrink: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  max-width: 92vw;
 }
 .mini-call-bar.active { display: flex; }
+.floating-pip {
+  position: fixed;
+  bottom: 14px;
+  right: 14px;
+  z-index: 7600;
+  width: 96px;
+  height: 128px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid #d4af37;
+  background: #0a0f1e;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+}
+.floating-pip video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.floating-pip-tag {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(0,0,0,0.6);
+  padding: 1px 6px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
 
 /* Top Header — Ultra-Clean, Zero Overlap on Any Screen */
 .topbar {
@@ -888,6 +924,28 @@ body.chat-open .chat-pane {
   justify-content: center; align-items: center;
   position: relative;
 }
+#gameModal.board-fullscreen.scroll-game .modal {
+  background: var(--surface);
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 10px 58px 12px 14px !important;
+  overflow-y: auto;
+}
+#gameModal.board-fullscreen.scroll-game #gamePlayView {
+  height: auto;
+  min-height: 100%;
+  justify-content: flex-start;
+  align-items: stretch;
+  max-width: 980px;
+  margin: 0 auto;
+}
+#gameModal.board-fullscreen.scroll-game .is-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+#gameModal.board-fullscreen.scroll-game .morris-wrap {
+  width: min(82dvh, 72vw);
+  margin: 0 auto;
+}
 #gameModal.board-fullscreen .tavla-board {
   width: min(97vw, calc(95dvh * 1080 / 760)) !important;
   height: auto !important;
@@ -1273,13 +1331,71 @@ body.chat-open .chat-pane {
   width: min(640px, 100%);
   flex: 1;
   max-height: 58vh;
-  background: rgba(15, 23, 42, 0.72);
+  background: transparent;
   border-radius: 26px;
   overflow: hidden;
-  border: 1px solid rgba(212, 175, 55, 0.28);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  border: none;
   display: grid;
   place-items: center;
+}
+.call-videos.has-video {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.conf-grid {
+  width: min(860px, 100%);
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  align-content: center;
+  overflow-y: auto;
+}
+.conf-tile {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 16px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.conf-tile video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.conf-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(212, 175, 55, 0.18);
+  border: 2px solid #d4af37;
+  color: #fde047;
+  font-size: 24px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  z-index: 2;
+}
+.conf-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.conf-name {
+  position: absolute;
+  bottom: 6px;
+  left: 8px;
+  z-index: 3;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 2px 8px;
+  border-radius: 99px;
 }
 .call-videos video#remoteVideo { width: 100%; height: 100%; object-fit: cover; }
 .call-videos video#localVideo {

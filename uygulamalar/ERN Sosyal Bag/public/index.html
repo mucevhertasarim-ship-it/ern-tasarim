@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/static/logo.png" />
   <link rel="icon" type="image/png" href="/static/logo.png" />
   <title>ERN Sosyal Bağ</title>
-  <link rel="stylesheet" href="/static/style.css?v=18" />
+  <link rel="stylesheet" href="/static/style.css?v=22" />
 </head>
 <body>
   <!-- Kalp Çerçeve için Responsive SVG ClipPath -->
@@ -86,23 +86,35 @@
     </div>
   </div>
 
-  <!-- Canlı Oyun Daveti Bildirimi -->
-  <div id="gameInviteBanner" class="invite-banner">
-    <div style="font-weight:800;font-size:14px;" id="gameInviteTitle">🎮 Oyun Daveti!</div>
-    <div style="font-size:13px;color:var(--muted);" id="gameInviteDesc">Arkadaşın seni oyuna davet ediyor.</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-      <button class="btn btn-success" onclick="acceptGameInvite()">✓ Kabul Et</button>
-      <button class="btn btn-danger" onclick="rejectGameInvite()">✕ Reddet</button>
+  <!-- Canlı Oyun Daveti — Orta Ekran Büyük Kart (Kabul Et / Meşgulüm / Reddet) -->
+  <div id="gameInviteBanner" class="modal-backdrop" style="z-index:7400;">
+    <div class="modal" style="max-width:350px;text-align:center;padding:24px 20px;gap:12px;border:1px solid rgba(212,175,55,0.5);">
+      <div id="gameInviteAvatar" style="margin:0 auto;"></div>
+      <div id="gameInviteTitle" style="font-weight:800;font-size:18px;color:#f3d27a;">🎮 Oyun Daveti!</div>
+      <div id="gameInviteDesc" style="font-size:14px;color:var(--muted);line-height:1.45;">Arkadaşın seninle oynamak istiyor.</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+        <button class="btn btn-success" style="padding:11px;font-size:15px;" onclick="acceptGameInvite()">✓ Kabul Et ve Başla</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="btn" style="padding:10px;background:rgba(245,158,11,0.18);border-color:#f59e0b;color:#fde047;font-weight:700;" onclick="rejectGameInvite('busy')">⏳ Meşgulüm</button>
+          <button class="btn btn-danger" style="padding:10px;" onclick="rejectGameInvite('reject')">✕ Reddet</button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- Görüşme Sürerken Oyun Oynayabilme Çubuğu -->
+  <!-- Görüşme Sürerken Oyun Oynayabilme Çubuğu (Her Oyunun Üstünde Görünür!) -->
   <div id="miniCallBar" class="mini-call-bar">
     <span id="miniCallLabel">📞 Görüşme devam ediyor...</span>
-    <div style="display:flex;gap:6px;">
-      <button class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;border-color:transparent;" onclick="restoreCallOverlay()">📺 Ekrana Dön</button>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;border-color:transparent;" onclick="toggleMute()" title="Sessiz">🎤</button>
+      <button class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;border-color:transparent;" onclick="restoreCallOverlay()">📺 Büyüt</button>
       <button class="btn btn-sm btn-danger" onclick="endCall(true)">🔴</button>
     </div>
+  </div>
+  <!-- Görüntülü Konuşurken Oyun Üstünde Yüzen Küçük Kamera Penceresi (PiP) -->
+  <div id="floatingPip" class="floating-pip" style="display:none;" onclick="restoreCallOverlay()" title="Görüntülü aramaya dönmek için dokun">
+    <video id="pipVideo" autoplay playsinline muted></video>
+    <span class="floating-pip-tag">📹 Canlı</span>
   </div>
 
   <!-- Üst Bar — Temiz İkonlar (Asla Sıkışmaz!) -->
@@ -152,8 +164,8 @@
 
       <div class="sidebar-footer">
         <button class="nav-pill accent" onclick="openBroadcastModal()" title="Sınırsız Toplu Mesaj">📢 <span class="nav-lbl">Toplu</span></button>
+        <button class="nav-pill" onclick="openConferenceSetup()" title="Sesli & Görüntülü Konferans">👥 <span class="nav-lbl">Konferans</span></button>
         <button class="nav-pill" onclick="openGameHub()" title="Oyunlar">🎮 <span class="nav-lbl">Oyunlar</span></button>
-        <button class="nav-pill" onclick="testRichNotification()" title="Resimli Bildirim Test">🔔 <span class="nav-lbl">Bildirim</span></button>
       </div>
     </section>
 
@@ -261,7 +273,11 @@
           <button id="gameBackBtn" class="icon-btn" style="display:none;width:32px;height:32px;font-size:15px;" onclick="showGameMenu()" title="Oyun Listesine Dön">←</button>
           <div id="gameModalTitle" class="modal-title">🎮 Oyun Merkezi</div>
         </div>
-        <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeGameModal()">✕</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="gameQuickVoiceBtn" class="icon-btn" style="display:none;width:32px;height:32px;font-size:15px;" onclick="callGameOpponent(false)" title="Oynarken Sesli Ara">📞</button>
+          <button id="gameQuickVideoBtn" class="icon-btn" style="display:none;width:32px;height:32px;font-size:15px;" onclick="callGameOpponent(true)" title="Oynarken Görüntülü Ara">📹</button>
+          <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeGameModal()">✕</button>
+        </div>
       </div>
 
       <!-- Oyun Seçim Menüsü -->
@@ -330,6 +346,15 @@
 
       <!-- Aktif Oyun Alanı -->
       <div id="gamePlayView" style="display:none;flex-direction:column;gap:10px;"></div>
+    </div>
+    <!-- Tüm Oyunlar İçin Evrensel Tam Ekran Menü Düğmesi -->
+    <button id="globalGameFsBtn" class="fs-fab" style="display:none;" onclick="toggleGlobalFsDrawer()" title="Oyun Menüsü">☰</button>
+    <div id="globalGameFsDrawer" class="fs-drawer" style="display:none;">
+      <button id="globalFsVoiceBtn" class="btn btn-success btn-sm" style="display:none;" onclick="toggleGlobalFsDrawer();startCallFromGame(false);">📞 Sesli Ara</button>
+      <button id="globalFsVideoBtn" class="btn btn-primary btn-sm" style="display:none;" onclick="toggleGlobalFsDrawer();startCallFromGame(true);">📹 Görüntülü Ara</button>
+      <button class="btn btn-sm" onclick="toggleGlobalFsDrawer();showGameMenu();">← Oyun Menüsü</button>
+      <button class="btn btn-sm" onclick="toggleGlobalFsDrawer();toggleBoardFullscreen();">⛶ Normal Ekran</button>
+      <button class="btn btn-danger btn-sm" onclick="toggleGlobalFsDrawer();closeGameModal();">✕ Oyundan Çık</button>
     </div>
   </div>
 
@@ -401,6 +426,7 @@
         <div id="contactModalTitle" class="modal-title">➕ Yeni Kişi Ekle</div>
         <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeModal('addContactModal')">✕</button>
       </div>
+      <button type="button" class="btn btn-success" style="width:100%;" onclick="openPhoneBookPicker()">📒 Telefon Rehberinden Seç (✓ ERN Bağlıları Gör)</button>
       <div class="field">
         <label>Telefon Numarası</label>
         <div style="display:flex;gap:6px;">
@@ -463,9 +489,9 @@
       <div id="callSubtitle" style="font-size:13.5px;opacity:0.85;margin-top:4px;">Bağlanıyor...</div>
       <div id="callAudioDiag" style="font-size:11.5px;opacity:0.65;margin-top:3px;"></div>
     </div>
-    <div class="call-videos">
-      <video id="remoteVideo" autoplay playsinline></video>
-      <video id="localVideo" autoplay playsinline muted></video>
+    <div class="call-videos" id="callVideosBox">
+      <video id="remoteVideo" autoplay playsinline poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" style="opacity:0;"></video>
+      <video id="localVideo" autoplay playsinline muted poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" style="display:none;"></video>
       <div id="callAudioPlaceholder" style="position:absolute;font-size:56px;">📞</div>
     </div>
     <button id="unmuteCallBtn" class="btn btn-success" style="display:none;padding:10px 20px;font-size:15px;" onclick="forceResumeRemoteAudio()">🔊 Sesi Aç (Dokun)</button>
@@ -518,7 +544,7 @@
   </div>
 
   <!-- GRUP OYUNUNA TOPLU ARKADAŞ DAVET MODALI (WhatsApp Tarzı Çoklu Seçim) -->
-  <div id="roomInviteModal" class="modal-backdrop">
+  <div id="roomInviteModal" class="modal-backdrop" style="z-index:8200;">
     <div class="modal">
       <div class="modal-header">
         <div id="roomInviteTitle" class="modal-title">📨 Arkadaş Seç ve Davet Et</div>
@@ -531,6 +557,78 @@
       </div>
       <div id="roomInviteList" class="broadcast-list" style="max-height:280px;overflow-y:auto;"></div>
       <button id="roomInviteSendBtn" class="btn btn-primary" onclick="sendRoomInvites()">📨 Davet Gönder</button>
+    </div>
+  </div>
+
+  <!-- SESLİ & GÖRÜNTÜLÜ KONFERANS KURULUM / DAVET MODALI -->
+  <div id="confSetupModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">👥 Sesli &amp; Görüntülü Konferans</div>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeModal('confSetupModal')">✕</button>
+      </div>
+      <div class="field">
+        <label>Konferans Odası Adı / Kodu</label>
+        <input id="confRoomCodeIn" type="text" value="TOPLANTI-1" placeholder="Örn: AILE-1" />
+      </div>
+      <div class="field">
+        <label>Çevrimiçi Arkadaşları Seç ve Davet Et (İsteğe Bağlı)</label>
+        <div id="confInviteList" class="broadcast-list" style="max-height:190px;overflow-y:auto;"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn btn-success" style="padding:11px;" onclick="startConference(false)">🎙️ Sesli Konferans</button>
+        <button class="btn btn-primary" style="padding:11px;" onclick="startConference(true)">📹 Görüntülü Konferans</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AKTİF KONFERANS TAM EKRAN ARAYÜZÜ -->
+  <div id="confOverlay" class="call-overlay" style="z-index:6100;">
+    <div style="text-align:center;">
+      <div id="confTitle" style="font-size:18px;font-weight:800;color:#f3d27a;">👥 Konferans</div>
+      <div id="confSubtitle" style="font-size:12.5px;opacity:0.8;margin-top:3px;">Bağlanıyor...</div>
+    </div>
+    <div id="confGrid" class="conf-grid"></div>
+    <div class="call-controls-dock">
+      <div class="call-action-item">
+        <button id="confSpkBtn" class="call-circle-btn" onclick="toggleConfSpeaker()" title="Hoparlör">🔊</button>
+        <span>Hoparlör</span>
+      </div>
+      <div class="call-action-item">
+        <button id="confMuteBtn" class="call-circle-btn" onclick="toggleConfMute()" title="Sessiz">🎤</button>
+        <span>Sessiz</span>
+      </div>
+      <div id="confCamWrap" class="call-action-item">
+        <button id="confCamBtn" class="call-circle-btn" onclick="toggleConfCam()" title="Kamera">📷</button>
+        <span>Kamera</span>
+      </div>
+      <div id="confFlipWrap" class="call-action-item">
+        <button id="confFlipBtn" class="call-circle-btn" onclick="switchConfCamera()" title="Ön / Arka Kamera">🔄</button>
+        <span>Çevir</span>
+      </div>
+      <div class="call-action-item">
+        <button class="call-circle-btn" onclick="openConfInviteMidCall()" title="Kişi Davet Et">📨</button>
+        <span>Davet</span>
+      </div>
+      <div class="call-action-item">
+        <button class="call-circle-btn call-hangup" onclick="leaveConference(false)" title="Konferanstan Ayrıl">
+          <svg viewBox="0 0 24 24" fill="currentColor" style="width:28px;height:28px;transform:rotate(135deg);"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </button>
+        <span>Ayrıl</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- TELEFON REHBERİ TARAYICI MODALI (✓ ERN Bağ Tikli Liste) -->
+  <div id="phoneBookModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">📒 Telefon Rehberi</div>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeModal('phoneBookModal')">✕</button>
+      </div>
+      <input id="phoneBookSearch" type="text" placeholder="🔍 Rehberde isim veya numara ara..." oninput="renderPhoneBookList()" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:13.5px;" />
+      <div id="phoneBookStatus" style="font-size:12.5px;color:var(--muted);">Rehber taranıyor...</div>
+      <div id="phoneBookList" class="broadcast-list" style="max-height:360px;overflow-y:auto;"></div>
     </div>
   </div>
 
@@ -550,9 +648,10 @@
     <img id="photoLightboxImg" src="" alt="Fotoğraf" onclick="event.stopPropagation()" style="max-width:96vw;max-height:90dvh;border-radius:12px;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,0.75);" />
   </div>
 
-  <script src="/static/app.js?v=18"></script>
-  <script src="/static/games.js?v=18"></script>
-  <script src="/static/party_games.js?v=18"></script>
-  <script src="/static/tavla.js?v=18"></script>
+  <script src="/static/app.js?v=22"></script>
+  <script src="/static/games.js?v=22"></script>
+  <script src="/static/party_games.js?v=22"></script>
+  <script src="/static/tavla.js?v=22"></script>
+  <script src="/static/conference.js?v=22"></script>
 </body>
 </html>

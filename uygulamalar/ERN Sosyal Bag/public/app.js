@@ -105,12 +105,17 @@ function getAllContacts() {
     const regInfo = norm ? state.registeredUsers[norm] : null;
     const isInstalled = !!regInfo;
     const isLiveOnline = !!(norm && state.onlinePhones.has(norm));
+    const regName = (regInfo && regInfo.name && regInfo.name !== "Misafir") ? regInfo.name : null;
+    const displayName = (regName && (c.autoName || !c.name || c.name === "Misafir" || c.name === c.phone))
+      ? regName
+      : (c.name || regName || c.phone || "Kişi");
     return {
       ...c,
+      name: displayName,
       photo: c.photo || (regInfo && regInfo.photo) || null,
       normPhone: norm,
       installed: isInstalled,
-      registeredName: regInfo ? regInfo.name : null,
+      registeredName: regName,
       live: isLiveOnline,
       online: isLiveOnline
     };
@@ -951,6 +956,179 @@ function deleteActiveContact() {
   deleteContact(state.activeContactId);
 }
 
+// ---------------- TELEFON REHBERİ TARAMA (✓ ERN BAĞ TİKLİ LİSTE) ----------------
+let phoneBookItems = [];
+
+async function openPhoneBookPicker() {
+  closeModal("addContactModal");
+  openModal("phoneBookModal");
+  const stEl = document.getElementById("phoneBookStatus");
+  const listEl = document.getElementById("phoneBookList");
+  const searchEl = document.getElementById("phoneBookSearch");
+  if (searchEl) searchEl.value = "";
+  stEl.textContent = "🔍 Telefon rehberi okunuyor ve ERN Sosyal Bağ kullananlar taranıyor...";
+  listEl.innerHTML = "";
+
+  // 1) Android APK yerel rehber okuyucu (en hızlı, tüm rehberi tarar!)
+  if (window.AndroidAudio && typeof window.AndroidAudio.readPhoneContacts === "function") {
+    try {
+      window.AndroidAudio.readPhoneContacts();
+      return;
+    } catch (_) {}
+  }
+
+  // 2) Mobil Chrome Web Contact Picker API
+  if (navigator.contacts && typeof navigator.contacts.select === "function") {
+    try {
+      const picked = await navigator.contacts.select(["name", "tel"], { multiple: true });
+      const raw = [];
+      for (const item of picked) {
+        const nm = (item.name && item.name[0]) || "";
+        const ph = (item.tel && item.tel[0]) || "";
+        if (ph) raw.push({ name: nm || ph, phone: ph });
+      }
+      await processPhoneBookEntries(raw);
+      return;
+    } catch (_) {}
+  }
+
+  // 3) Bilgisayar / desteklemeyen tarayıcı: sunucuda kayıtlı ERN Sosyal Bağ kullanıcılarını göster!
+  const fallback = Object.entries(state.registeredUsers || {})
+    .filter(([norm]) => norm !== state.myId)
+    .map(([norm, u]) => ({ name: u.name || u.displayPhone || norm, phone: u.displayPhone || norm }));
+  await processPhoneBookEntries(fallback, true);
+}
+
+window.onAndroidContactsLoaded = function (jsonStr) {
+  try {
+    const raw = JSON.parse(jsonStr || "[]");
+    processPhoneBookEntries(raw, false);
+  } catch (_) {
+    document.getElementById("phoneBookStatus").textContent = "⚠️ Rehber okunamadı.";
+  }
+};
+
+window.onAndroidContactsError = function (msg) {
+  document.getElementById("phoneBookStatus").textContent = "⚠️ " + (msg || "Rehber izni verilmedi. Telefon ayarlarından rehber izni verebilirsin.");
+};
+
+async function processPhoneBookEntries(rawList, isFallbackOnly = false) {
+  const stEl = document.getElementById("phoneBookStatus");
+  const phones = rawList.map(x => x.phone).filter(Boolean);
+  let matches = {};
+  if (phones.length) {
+    try {
+      const res = await fetch("/api/sync-contacts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phones })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        matches = data.matches || {};
+      }
+    } catch (_) {}
+  }
+
+  phoneBookItems = rawList
+    .map(item => {
+      const norm = normalizePhone(item.phone);
+      const m = matches[norm];
+      return {
+        norm,
+        name: item.name || (m && m.name) || item.phone,
+        regName: (m && m.name && m.name !== "Misafir") ? m.name : "",
+        phone: formatPhone(item.phone),
+        installed: !!m,
+        online: !!(m && m.online)
+      };
+    })
+    .filter(x => x.norm && x.norm !== state.myId);
+
+  // ERN Sosyal Bağ kullananları (✓ tikli) EN ÜSTE sırala!
+  phoneBookItems.sort((a, b) => {
+    if (b.installed !== a.installed) return b.installed ? 1 : -1;
+    if (b.online !== a.online) return b.online ? 1 : -1;
+    return a.name.localeCompare(b.name, "tr");
+  });
+
+  const installedCount = phoneBookItems.filter(x => x.installed).length;
+  stEl.innerHTML = isFallbackOnly
+    ? `📱 Bilgisayar tarayıcısında rehber kapalı; sistemde kayıtlı <strong>${installedCount}</strong> kişi gösteriliyor (telefondaki APK'da tüm rehberin taranır).`
+    : `✅ Rehberde <strong>${phoneBookItems.length}</strong> kişi tarandı • <strong style="color:var(--success);">✓ ${installedCount} kişi ERN Sosyal Bağ kullanıyor!</strong>`;
+  renderPhoneBookList();
+}
+
+function renderPhoneBookList() {
+  const listEl = document.getElementById("phoneBookList");
+  const q = ((document.getElementById("phoneBookSearch")?.value) || "").trim().toLowerCase();
+  const list = q
+    ? phoneBookItems.filter(x => x.name.toLowerCase().includes(q) || x.regName.toLowerCase().includes(q) || x.phone.includes(q))
+    : phoneBookItems;
+
+  if (!list.length) {
+    listEl.innerHTML = `<div style="padding:16px;text-align:center;font-size:13px;color:var(--muted);">Kişi bulunamadı.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = list.slice(0, 200).map(item => {
+    const alreadyAdded = state.contacts.some(c => normalizePhone(c.phone) === item.norm);
+    const badge = item.installed
+      ? `<span class="oc-tag installed" style="font-size:11.5px;font-weight:800;">✓ ERN Bağ ${item.online ? "• 🟢" : ""}</span>`
+      : `<span class="oc-tag not-installed">Yüklü değil</span>`;
+    const subName = (item.regName && item.regName.toLowerCase() !== item.name.toLowerCase())
+      ? ` (${escapeHtml(item.regName)})`
+      : "";
+    return `
+      <div class="broadcast-row" style="cursor:pointer;" onclick="addFromPhoneBook('${escapeHtml(item.norm)}')">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${item.installed ? "✅ " : ""}${escapeHtml(item.name)}${subName}
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-top:2px;">
+            ${badge}<span>${escapeHtml(item.phone)}</span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm ${alreadyAdded ? "" : (item.installed ? "btn-success" : "btn-primary")}" style="flex-shrink:0;">
+          ${alreadyAdded ? "Listede" : "+ Ekle"}
+        </button>
+      </div>
+    `;
+  }).join("");
+}
+
+function addFromPhoneBook(norm) {
+  const item = phoneBookItems.find(x => x.norm === norm);
+  if (!item) return;
+  const existing = state.contacts.find(c => normalizePhone(c.phone) === norm);
+  if (existing) {
+    closeModal("phoneBookModal");
+    selectContact(existing.id);
+    return;
+  }
+  const colors = ["#0284c7", "#059669", "#7c3aed", "#e11d48", "#ea580c", "#0891b2"];
+  const newC = {
+    id: norm,
+    name: item.regName || item.name,
+    autoName: true,
+    phone: item.phone,
+    circle: "",
+    ringtone: "",
+    shape: "rounded",
+    pinned: false,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    photo: null,
+    online: item.online
+  };
+  state.contacts.push(newC);
+  saveLocal();
+  closeModal("phoneBookModal");
+  renderContacts();
+  selectContact(newC.id);
+  syncContactsDirectory();
+  showRichToast("✅ Kişi Eklendi", `${newC.name} listene eklendi!`);
+}
+
 function openAddContactModal() {
   state.editingContactId = null;
   document.getElementById("contactModalTitle").textContent = "➕ Yeni Kişi Ekle";
@@ -1049,14 +1227,17 @@ function openEditContactModal() {
 }
 
 async function saveNewContact() {
-  let name = document.getElementById("newContactName").value.trim();
+  const typedName = document.getElementById("newContactName").value.trim();
+  const nameInputEl = document.getElementById("newContactName");
+  const isAuto = !typedName || nameInputEl.dataset.autofilled === "1";
+  let name = typedName;
   const rawPhone = document.getElementById("newContactPhone").value.trim();
   const norm = normalizePhone(rawPhone);
-  if (!name && norm) {
+  if ((!name || isAuto) && norm) {
     const known = state.registeredUsers[norm];
     if (known && known.name && known.name !== "Misafir") {
       name = known.name;
-    } else {
+    } else if (!name) {
       try {
         const res = await fetch(`/api/lookup?phone=${encodeURIComponent(rawPhone)}`);
         const d = await res.json();
@@ -1064,11 +1245,12 @@ async function saveNewContact() {
       } catch (_) {}
     }
   }
-  if (!name) {
-    showRichToast("Ad Gerekli", "Kişi için bir ad yaz veya önce numarayla 'Bul'a bas.");
+  if (!name && !norm) {
+    showRichToast("Numara Gerekli", "Lütfen en azından telefon numarasını yaz.");
     return;
   }
   const phone = rawPhone ? formatPhone(rawPhone) : "";
+  if (!name) name = phone || norm;
   const circle = document.getElementById("newContactCircle").value || "";
   const ringtone = (document.getElementById("newContactRingtone")?.value) || "";
   const fileInput = document.getElementById("newContactPhoto");
@@ -1100,6 +1282,7 @@ async function saveNewContact() {
     const newC = {
       id: norm || ("c_" + Date.now()),
       name,
+      autoName: isAuto,
       phone,
       circle,
       ringtone,
@@ -1434,7 +1617,8 @@ function updateCallControlButtons() {
   }
   const gameWrap = document.getElementById("gameCallWrap");
   if (gameWrap) {
-    gameWrap.style.display = state.isVideoCall ? "none" : "flex";
+    // Hem sesli hem görüntülü konuşurken oyun açılabilsin!
+    gameWrap.style.display = "flex";
   }
 }
 
@@ -1475,10 +1659,12 @@ async function acquireLocalMedia(withVideo) {
 function attachRemoteMedia(stream) {
   const remoteVid = document.getElementById("remoteVideo");
   const unmuteBtn = document.getElementById("unmuteCallBtn");
+  const hasRemoteVideo = stream.getVideoTracks().some(t => t.readyState === "live");
   if (remoteVid) {
     remoteVid.srcObject = stream;
     remoteVid.muted = false;
     remoteVid.volume = 1.0;
+    remoteVid.style.opacity = hasRemoteVideo ? "1" : "0";
     const p = remoteVid.play();
     if (p && typeof p.catch === "function") {
       p.then(() => {
@@ -1488,7 +1674,8 @@ function attachRemoteMedia(stream) {
       });
     }
   }
-  const hasRemoteVideo = stream.getVideoTracks().some(t => t.readyState === "live");
+  const box = document.getElementById("callVideosBox");
+  if (box) box.classList.toggle("has-video", hasRemoteVideo);
   document.getElementById("callAudioPlaceholder").style.display = hasRemoteVideo ? "none" : "block";
   updateCallDiag();
 }
@@ -1496,13 +1683,19 @@ function attachRemoteMedia(stream) {
 function setCallPlaceholderVisual(photoUrl, name, withVideo) {
   const ph = document.getElementById("callAudioPlaceholder");
   if (!ph) return;
+  const subTag = withVideo
+    ? `<div style="margin-top:12px;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:rgba(212,175,55,0.22);border:1px solid #f3d27a;color:#fde047;font-size:13.5px;font-weight:800;">📹 Görüntülü Arama</div>`
+    : "";
   if (photoUrl) {
-    ph.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
-      <img src="${photoUrl}" alt="${escapeHtml(name || "")}" style="width:136px;height:136px;border-radius:50%;object-fit:cover;border:3px solid #d4af37;box-shadow:0 10px 28px rgba(0,0,0,0.55);" />
-      <span style="font-size:20px;">${withVideo ? "📹" : "📞"}</span>
+    ph.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;">
+      <img src="${photoUrl}" alt="${escapeHtml(name || "")}" style="width:168px;height:168px;border-radius:50%;object-fit:cover;border:3px solid #d4af37;box-shadow:0 0 38px rgba(212,175,55,0.42), 0 12px 30px rgba(0,0,0,0.6);" />
+      ${subTag}
     </div>`;
   } else {
-    ph.textContent = withVideo ? "📹" : "📞";
+    ph.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;">
+      <div style="width:136px;height:136px;border-radius:50%;background:rgba(212,175,55,0.14);border:2px solid rgba(212,175,55,0.5);display:grid;place-items:center;font-size:52px;box-shadow:0 0 30px rgba(212,175,55,0.22);">${withVideo ? "📹" : "📞"}</div>
+      ${subTag}
+    </div>`;
   }
 }
 
@@ -1886,13 +2079,35 @@ async function switchCamera() {
 
 function minimizeCallForGame() {
   document.getElementById("callOverlay").classList.remove("open");
-  document.getElementById("miniCallLabel").textContent = `📞 ${state.callTargetName || "Görüşme"} sürüyor...`;
+  document.getElementById("miniCallLabel").textContent = `${state.isVideoCall ? "📹" : "📞"} ${state.callTargetName || "Görüşme"}`;
   document.getElementById("miniCallBar").classList.add("active");
+  // Görüntülü görüşmedeysek oyun ekranının köşesinde canlı küçük video penceresi aç!
+  const pipBox = document.getElementById("floatingPip");
+  const pipVid = document.getElementById("pipVideo");
+  if (pipBox && pipVid && state.isVideoCall && state.remoteStream) {
+    pipVid.srcObject = state.remoteStream;
+    pipVid.play().catch(() => {});
+    pipBox.style.display = "block";
+  }
   if (typeof openGameHub === "function") openGameHub(true);
+}
+
+function callGameOpponent(withVideo) {
+  if (typeof gameState === "undefined" || !gameState.peerId) {
+    showRichToast("Rakip Yok", "Önce karşılıklı bir oyun başlat veya kişiyi seç.");
+    return;
+  }
+  const target = getAllContacts().find(c => c.normPhone === gameState.peerId || c.id === gameState.peerId);
+  if (target) {
+    state.activeContactId = target.id;
+  }
+  startCall(withVideo);
 }
 
 function restoreCallOverlay() {
   document.getElementById("miniCallBar").classList.remove("active");
+  const pipBox = document.getElementById("floatingPip");
+  if (pipBox) pipBox.style.display = "none";
   document.getElementById("callOverlay").classList.add("open");
 }
 
@@ -1929,10 +2144,16 @@ function endCall(notifyPeer) {
   const remoteVid = document.getElementById("remoteVideo");
   const unmuteBtn = document.getElementById("unmuteCallBtn");
   const diag = document.getElementById("callAudioDiag");
-  if (localVid) localVid.srcObject = null;
-  if (remoteVid) remoteVid.srcObject = null;
+  if (localVid) { localVid.srcObject = null; localVid.style.display = "none"; }
+  if (remoteVid) { remoteVid.srcObject = null; remoteVid.style.opacity = "0"; }
+  const box = document.getElementById("callVideosBox");
+  if (box) box.classList.remove("has-video");
   if (unmuteBtn) unmuteBtn.style.display = "none";
   if (diag) diag.textContent = "";
+  const pipBox = document.getElementById("floatingPip");
+  const pipVid = document.getElementById("pipVideo");
+  if (pipBox) pipBox.style.display = "none";
+  if (pipVid) pipVid.srcObject = null;
   document.getElementById("callOverlay").classList.remove("open");
   document.getElementById("miniCallBar").classList.remove("active");
   state.callTargetId = null;
@@ -2083,6 +2304,8 @@ function connectWS() {
     } else if (msg.type === "call-error") {
       showRichToast("Bağlanılamadı", msg.message);
       endCall(false);
+    } else if (typeof handleConferenceWSMessage === "function" && msg.type && msg.type.startsWith("conf-")) {
+      await handleConferenceWSMessage(msg);
     } else if (
       typeof handleGameWSMessage === "function" &&
       (msg.type.startsWith("game-") || msg.type.startsWith("isim-sehir-") ||
