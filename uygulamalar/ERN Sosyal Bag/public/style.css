@@ -943,8 +943,32 @@ body.chat-open .chat-pane {
   grid-template-columns: repeat(3, 1fr);
 }
 #gameModal.board-fullscreen.scroll-game .morris-wrap {
-  width: min(82dvh, 72vw);
+  width: min(76dvh, 72vw);
   margin: 0 auto;
+}
+.morris-wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.morris-wrap.morris-wood {
+  background: radial-gradient(circle at 50% 40%, #44372b 0%, #2b221a 68%, #1d1610 100%);
+  border: 2px solid #9a7b4f;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(0, 0, 0, 0.45);
+}
+.morris-wrap.morris-ar {
+  background: #000;
+  border: 2px solid #fde047;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+.morris-cam-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+  opacity: 0.92;
 }
 #gameModal.board-fullscreen .tavla-board {
   width: min(97vw, calc(95dvh * 1080 / 760)) !important;

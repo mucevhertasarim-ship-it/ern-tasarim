@@ -1,14 +1,7 @@
 // ERN Sosyal Bağ — İstemci Uygulaması (WebSocket + WebRTC P2P)
 
 const DEFAULT_CIRCLES = ["Aile", "Akraba", "Arkadaş"];
-const DEFAULT_CONTACTS = [
-  { id: "demo_anne", name: "Anne", phone: "0532 000 00 01", circle: "Aile", shape: "heart", pinned: true, color: "#e11d48", demo: true, online: true },
-  { id: "demo_baba", name: "Baba", phone: "0532 000 00 02", circle: "Aile", shape: "rounded", pinned: true, color: "#0284c7", demo: true, online: true },
-  { id: "demo_abla", name: "Abla", phone: "0532 000 00 03", circle: "Aile", shape: "rounded", pinned: false, color: "#7c3aed", demo: true, online: false },
-  { id: "demo_dayi", name: "Ahmet Dayı", phone: "0533 000 00 04", circle: "Akraba", shape: "rounded", pinned: false, color: "#059669", demo: true, online: true },
-  { id: "demo_teyze", name: "Fatma Teyze", phone: "0533 000 00 05", circle: "Akraba", shape: "rounded", pinned: false, color: "#d97706", demo: true, online: false },
-  { id: "demo_kanka", name: "Murat (Yakın Arkadaş)", phone: "0535 000 00 06", circle: "Arkadaş", shape: "rounded", pinned: false, color: "#2563eb", demo: true, online: true }
-];
+const DEFAULT_CONTACTS = [];
 
 function normalizePhone(raw) {
   let d = String(raw || "").replace(/\D+/g, "");
@@ -25,14 +18,14 @@ function formatPhone(raw) {
 
 const state = {
   myId: normalizePhone(localStorage.getItem("oc_phone") || "") || "",
-  myName: localStorage.getItem("oc_name") || "Özkan",
-  myPhone: localStorage.getItem("oc_phone") || "0532 111 22 33",
+  myName: localStorage.getItem("oc_name") || "",
+  myPhone: localStorage.getItem("oc_phone") || "",
   myPhoto: localStorage.getItem("oc_my_photo") || "",
   typingPeers: {},
   readPeers: new Set(),
   unreadCounts: JSON.parse(localStorage.getItem("oc_unread") || "{}"),
   circles: JSON.parse(localStorage.getItem("oc_circles") || "null") || [...DEFAULT_CIRCLES],
-  contacts: JSON.parse(localStorage.getItem("oc_contacts") || "null") || [...DEFAULT_CONTACTS],
+  contacts: (JSON.parse(localStorage.getItem("oc_contacts") || "null") || []).filter(c => c && !c.demo && !String(c.id || "").startsWith("demo_")),
   onlinePhones: new Set(),
   registeredUsers: {},
   activeCircle: "Tümü",
@@ -684,8 +677,21 @@ function sendSystemNotification(title, body, onClickFn) {
 
 function startRingtone(callerPhone) {
   stopRingtone();
+  // Telefon sessiz / titreşim / rahatsız etme modundaysa ASLA zil çalma!
+  let phoneRingerMode = "normal";
+  try {
+    if (window.AndroidAudio && typeof window.AndroidAudio.getRingerMode === "function") {
+      phoneRingerMode = String(window.AndroidAudio.getRingerMode() || "normal");
+    }
+  } catch (_) {}
+  if (phoneRingerMode === "silent") {
+    return;
+  }
   if (navigator.vibrate) {
     try { navigator.vibrate([500, 300, 500, 1200, 500, 300, 500]); } catch (_) {}
+  }
+  if (phoneRingerMode === "vibrate") {
+    return;
   }
   const choice = getRingtoneForCaller(callerPhone);
   if (choice === "custom_file") {

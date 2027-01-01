@@ -89,6 +89,7 @@ function notifyGameLeave() {
 }
 
 function showGameMenu(skipNotify = false) {
+  if (typeof stopMorrisCam === "function") stopMorrisCam();
   if (!skipNotify) notifyGameLeave();
   clearInterval(gameState.isTimerInterval);
   gameState.current = null;
@@ -104,6 +105,7 @@ function showGameMenu(skipNotify = false) {
 }
 
 function closeGameModal() {
+  if (typeof stopMorrisCam === "function") stopMorrisCam();
   notifyGameLeave();
   clearInterval(gameState.isTimerInterval);
   gameState.current = null;
@@ -359,6 +361,39 @@ function clickMorrisPoint(idx) {
   }
 }
 
+let morrisCamStream = null;
+let morrisCamActive = false;
+
+function stopMorrisCam() {
+  morrisCamActive = false;
+  if (morrisCamStream) {
+    morrisCamStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+    morrisCamStream = null;
+  }
+}
+
+async function toggleMorrisCam() {
+  if (morrisCamActive) {
+    stopMorrisCam();
+    renderMorris();
+    return;
+  }
+  try {
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+    } catch (_) {
+      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+    morrisCamStream = stream;
+    morrisCamActive = true;
+    renderMorris();
+    showRichToast("📷 Kamera Modu Açıldı!", "Tahta artık canlı arka kameranın üzerinde — masanın üstünde gibi oyna!");
+  } catch (_) {
+    showRichToast("Kamera Açılamadı", "Kamera izni verilmedi veya bu cihazda kamera bulunamadı.");
+  }
+}
+
 function renderMorris() {
   const g = gameState.morris;
   const playEl = document.getElementById("gamePlayView");
@@ -373,25 +408,55 @@ function renderMorris() {
           ? (g.toPlace[g.turn] > 0 ? `🟢 Sıra Sende! Taş koy (Kalan: ${g.toPlace[g.turn]})` : "🟢 Sıra Sende! Taşını hareket ettir")
           : `⏳ Sıra ${escapeHtml(gameState.peerName)} tarafında...`;
 
+  const lineColor = morrisCamActive ? "#fde047" : "#e5cfa3";
   const lines = [[0,2],[2,23],[23,21],[21,0],[3,5],[5,20],[20,18],[18,3],[6,8],[8,17],[17,15],[15,6],[1,7],[9,11],[12,14],[16,22]]
-    .map(([a, b]) => `<line x1="${MORRIS_COORDS[a][0]}" y1="${MORRIS_COORDS[a][1]}" x2="${MORRIS_COORDS[b][0]}" y2="${MORRIS_COORDS[b][1]}" stroke="var(--muted)" stroke-width="1.3"/>`).join("");
+    .map(([a, b]) => `<line x1="${MORRIS_COORDS[a][0]}" y1="${MORRIS_COORDS[a][1]}" x2="${MORRIS_COORDS[b][0]}" y2="${MORRIS_COORDS[b][1]}" stroke="${lineColor}" stroke-width="${morrisCamActive ? 2.1 : 1.7}" stroke-linecap="round"/>`).join("");
 
   const pts = MORRIS_COORDS.map(([x, y], i) => {
     const val = g.board[i];
     const sel = g.selected === i;
-    const fill = val === "w" ? "#ffffff" : val === "b" ? "#111827" : "var(--surface-2)";
-    const stroke = sel ? "#f59e0b" : val ? "#334155" : "var(--muted)";
-    return `<circle cx="${x}" cy="${y}" r="${val ? 5.2 : 3.2}" fill="${fill}" stroke="${stroke}" stroke-width="${sel ? 2.2 : 1.3}" style="cursor:pointer;" onclick="clickMorrisPoint(${i})"/>`;
+    const fill = val === "w" ? "url(#mWhiteGrad)" : val === "b" ? "url(#mBlackGrad)" : (morrisCamActive ? "rgba(15,23,42,0.65)" : "#5c4a38");
+    const stroke = sel ? "#facc15" : val === "w" ? "#92400e" : val === "b" ? "#e2e8f0" : lineColor;
+    return `<circle cx="${x}" cy="${y}" r="${val ? 5.6 : 3.4}" fill="${fill}" stroke="${stroke}" stroke-width="${sel ? 2.4 : 1.5}" style="cursor:pointer;filter:drop-shadow(0 1.5px 2px rgba(0,0,0,0.65));" onclick="clickMorrisPoint(${i})"/>`;
   }).join("");
 
+  const defs = `
+    <defs>
+      <radialGradient id="mWhiteGrad" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="65%" stop-color="#f3e8d2"/>
+        <stop offset="100%" stop-color="#c4a472"/>
+      </radialGradient>
+      <radialGradient id="mBlackGrad" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#64748b"/>
+        <stop offset="55%" stop-color="#1e293b"/>
+        <stop offset="100%" stop-color="#020617"/>
+      </radialGradient>
+    </defs>
+  `;
+
   playEl.innerHTML = `
-    <div class="board-status">${status}</div>
-    <div class="morris-wrap"><svg viewBox="0 0 100 100">${lines}${pts}</svg></div>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <span style="font-size:12px;color:var(--muted);">🟢 Rakip: ${escapeHtml(gameState.peerName)} (${gameState.mySide === "w" ? "⚪ Sensin" : "⚫ Sensin"})</span>
-      <button class="btn btn-sm" onclick="initMorris();sendGameSync({type:'game-reset',game:'morris'});renderMorris();">🔄 Yeni Oyun</button>
+    <div class="board-status" style="${morrisCamActive ? "background:rgba(15,23,42,0.78);color:#fff;backdrop-filter:blur(6px);" : ""}">${status}</div>
+    <div class="morris-wrap ${morrisCamActive ? "morris-ar" : "morris-wood"}">
+      ${morrisCamActive ? `<video id="morrisCamBg" autoplay playsinline muted class="morris-cam-bg"></video>` : ""}
+      <svg viewBox="0 0 100 100" style="position:relative;z-index:2;">${defs}${lines}${pts}</svg>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span style="font-size:12px;color:var(--muted);">🟢 Rakip: ${escapeHtml(gameState.peerName)} (${gameState.mySide === "w" ? "⚪ Krem Taş" : "⚫ Koyu Taş"})</span>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sm ${morrisCamActive ? "btn-primary" : ""}" onclick="toggleMorrisCam()">${morrisCamActive ? "📷 Kamerayı Kapat" : "📷 Kamera Üstünde Oyna"}</button>
+        <button class="btn btn-sm" onclick="initMorris();sendGameSync({type:'game-reset',game:'morris'});renderMorris();">🔄 Yeni Oyun</button>
+      </div>
     </div>
   `;
+
+  if (morrisCamActive && morrisCamStream) {
+    const v = document.getElementById("morrisCamBg");
+    if (v) {
+      v.srcObject = morrisCamStream;
+      v.play().catch(() => {});
+    }
+  }
 }
 
 // =========================================================================
