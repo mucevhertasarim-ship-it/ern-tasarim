@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ERN Sosyal Bağ" />
+  <meta name="theme-color" content="#0a0f1e" />
+  <link rel="apple-touch-icon" href="logo.png" />
+  <link rel="icon" type="image/png" href="logo.png" />
+  <title>ERN Sosyal Bağ</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; width: 100%;
+      background: #0a0f1e; color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .splash {
+      text-align: center; padding: 32px; max-width: 340px;
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+    }
+    .splash img {
+      width: 112px; height: 112px; border-radius: 26px;
+      border: 2px solid rgba(212, 175, 55, 0.55);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+    h1 { font-size: 24px; font-weight: 800; color: #f3d27a; }
+    p { font-size: 13.5px; color: #94a3b8; line-height: 1.5; }
+    .spinner {
+      width: 34px; height: 34px; margin: 8px 0;
+      border: 3px solid rgba(212, 175, 55, 0.25);
+      border-top-color: #f3d27a; border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    button {
+      display: none; margin-top: 8px; padding: 10px 20px; border-radius: 12px;
+      border: none; background: #d4af37; color: #0a0f1e;
+      font-weight: 800; font-size: 14px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="splash">
+    <img src="logo.png" alt="ERN Sosyal Bağ" />
+    <h1>ERN Sosyal Bağ</h1>
+    <div class="spinner" id="sp"></div>
+    <p id="st">Güvenli bağlantı kuruluyor...</p>
+    <button id="retry" onclick="checkLoop()">Tekrar Dene</button>
+  </div>
+  <script>
+    const TARGET = "https://onlinecell.onrender.com/";
+    const HEALTH = "https://onlinecell.onrender.com/api/info";
+    let tries = 0;
+
+    async function checkLoop() {
+      tries = 0;
+      document.getElementById("retry").style.display = "none";
+      document.getElementById("sp").style.display = "block";
+      document.getElementById("st").textContent = "Güvenli bağlantı kuruluyor...";
+      step();
+    }
+
+    async function step() {
+      tries++;
+      if (tries === 2) {
+        document.getElementById("st").textContent = "Sunucu hazırlanıyor, birkaç saniye içinde açılacak...";
+      }
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 7000);
+        const res = await fetch(HEALTH, { cache: "no-store", signal: ctrl.signal });
+        clearTimeout(t);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.downloadUrl) {
+            document.getElementById("st").textContent = "Açılıyor...";
+            window.location.replace(TARGET);
+            return;
+          }
+        }
+      } catch (_) {}
+
+      if (tries < 25) {
+        setTimeout(step, 2500);
+      } else {
+        document.getElementById("sp").style.display = "none";
+        document.getElementById("st").textContent = "Bağlantı zaman aşımına uğradı. Lütfen tekrar dene.";
+        document.getElementById("retry").style.display = "inline-block";
+      }
+    }
+    step();
+  </script>
+</body>
+</html>

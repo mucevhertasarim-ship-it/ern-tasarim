@@ -263,7 +263,22 @@
           <div class="game-card" onclick="launchGame('quiz')">
             <div class="game-card-icon">❓🧠</div>
             <div class="game-card-title">Bilgi Yarışması</div>
-            <div class="game-card-sub">Genel Kültür Kapışma</div>
+            <div class="game-card-sub">150 Soru • Kademeli</div>
+          </div>
+          <div class="game-card" onclick="launchGame('uno')">
+            <div class="game-card-icon">🃏🌈</div>
+            <div class="game-card-title">UNO</div>
+            <div class="game-card-sub">2-8 Kişilik Kart Oyunu</div>
+          </div>
+          <div class="game-card" onclick="launchGame('dixit')">
+            <div class="game-card-icon">🎨✨</div>
+            <div class="game-card-title">Dixit</div>
+            <div class="game-card-sub">Hayal &amp; İpucu Kartları</div>
+          </div>
+          <div class="game-card" onclick="launchGame('vampir')">
+            <div class="game-card-icon">🧛🌙</div>
+            <div class="game-card-title">Vampir Köylü</div>
+            <div class="game-card-sub">30+ Kişi • Gizli Rol</div>
           </div>
         </div>
       </div>
@@ -412,7 +427,24 @@
     </div>
   </div>
 
+  <!-- GRUP OYUNUNA TOPLU ARKADAŞ DAVET MODALI -->
+  <div id="roomInviteModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div id="roomInviteTitle" class="modal-title">📨 Arkadaşları Odaya Davet Et</div>
+        <button class="icon-btn" style="width:32px;height:32px;font-size:14px;" onclick="closeModal('roomInviteModal')">✕</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;cursor:pointer;">
+        <input id="roomInviteAllCheck" type="checkbox" checked onchange="toggleRoomInviteAll(this.checked)" />
+        Tüm Çevrimiçi Arkadaşları Seç
+      </label>
+      <div id="roomInviteList" class="broadcast-list"></div>
+      <button class="btn btn-primary" onclick="sendRoomInvites()">📨 Seçilenlere Davet Gönder</button>
+    </div>
+  </div>
+
   <script src="/static/app.js"></script>
   <script src="/static/games.js"></script>
+  <script src="/static/party_games.js"></script>
 </body>
 </html>

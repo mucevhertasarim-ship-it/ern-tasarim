@@ -24,13 +24,13 @@
             <key>PayloadType</key>
             <string>com.apple.webClip.managed</string>
             <key>PayloadUUID</key>
-            <string>AD606D8E-9FC2-43D4-8F21-4D400FCE51CE</string>
+            <string>B56E94BF-05C7-4930-9A83-D8275157C185</string>
             <key>PayloadVersion</key>
             <integer>1</integer>
             <key>Precomposed</key>
             <true/>
             <key>URL</key>
-            <string>https://onlinecell.onrender.com/</string>
+            <string>https://erntasarim.com/uygulamalar/ERN%20Sosyal%20Bag/</string>
         </dict>
     </array>
     <key>PayloadDescription</key>
@@ -46,7 +46,7 @@
     <key>PayloadType</key>
     <string>Configuration</string>
     <key>PayloadUUID</key>
-    <string>5BFEF623-A0AE-4D56-A2DC-5F9733FF112A</string>
+    <string>35F8DFAB-3968-451A-B6BA-AEF7F5CB1A94</string>
     <key>PayloadVersion</key>
     <integer>1</integer>
 </dict>

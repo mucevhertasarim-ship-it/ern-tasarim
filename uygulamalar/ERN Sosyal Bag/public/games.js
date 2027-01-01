@@ -561,15 +561,21 @@ function renderIsimSehir() {
   `).join("");
 
   const roomBar = `
-    <div style="display:flex;gap:6px;align-items:center;">
-      <input id="isRoomInput" type="text" value="${escapeHtml(st.roomCode)}" style="flex:1;padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);font-weight:700;" />
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+      <input id="isRoomInput" type="text" value="${escapeHtml(st.roomCode)}" style="flex:1;min-width:90px;padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);font-weight:700;" />
       <button class="btn btn-sm" onclick="joinIsimSehirRoom(document.getElementById('isRoomInput').value)">Odaya Gir</button>
+      <button class="btn btn-primary btn-sm" onclick="openRoomInviteModal('isimsehir', '${escapeHtml(st.roomCode)}')">📨 Davet Et</button>
     </div>
-    <div style="font-size:12px;color:var(--muted);">Aynı oda kodunu (<strong>${escapeHtml(st.roomCode)}</strong>) giren herkes aynı anda oynar! (${st.players.length} oyuncu)</div>
+    <div style="font-size:12px;color:var(--muted);">Oda: <strong>${escapeHtml(st.roomCode)}</strong> • ${st.players.length} oyuncu bağlı (15+ kişiye kadar!)</div>
   `;
 
   if (st.status === "lobby") {
-    playEl.innerHTML = `${roomBar}<div style="display:flex;flex-direction:column;gap:5px;">${playersHtml}</div><button class="btn btn-primary" onclick="startIsimSehirRound()">🎲 Harf Çek ve Başlat!</button>`;
+    const isHost = !st.hostId || st.hostId === state.myId;
+    const enough = (st.players || []).length >= 2;
+    const startBtn = isHost
+      ? `<button class="btn btn-primary" onclick="startIsimSehirRound()" ${enough ? "" : "disabled style='opacity:0.55;cursor:not-allowed;'"}>${enough ? "🚀 Herkes Bağlandı — Harf Çek ve Başlat!" : "⏳ En az 2 kişi bağlanınca başlatabilirsin"}</button>`
+      : `<div style="font-size:12.5px;text-align:center;color:var(--muted);">⏳ Oda kurucusunun oyunu başlatması bekleniyor...</div>`;
+    playEl.innerHTML = `${roomBar}<div class="board-status">📝 Lobi — Herkes katılınca süre başlar (${st.players.length} kişi bağlı)</div><div style="display:flex;flex-direction:column;gap:5px;">${playersHtml}</div>${startBtn}`;
   } else if (st.status === "playing") {
     const me = st.players.find(p => p.id === state.myId);
     const submitted = me && me.submitted;

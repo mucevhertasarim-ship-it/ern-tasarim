@@ -5,6 +5,7 @@ import socket
 import time
 from pathlib import Path
 from aiohttp import web, WSMsgType
+from game_rooms import handle_party_game_message
 
 BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = BASE_DIR / "public"
@@ -332,6 +333,18 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 room = ISIM_SEHIR_ROOMS.get(room_code)
                 if not room:
                     continue
+                if len(room.get("players", {})) < 2:
+                    await ws.send_str(json.dumps({
+                        "type": "game-error",
+                        "message": "İsim-Şehir başlaması için odaya en az 2 oyuncu katılmalı! Önce '📨 Davet Et' ile arkadaşlarını çağır."
+                    }, ensure_ascii=False))
+                    continue
+                if room.get("hostId") and room.get("hostId") != my_phone:
+                    await ws.send_str(json.dumps({
+                        "type": "game-error",
+                        "message": "Oyunu sadece oda kurucusu başlatabilir."
+                    }, ensure_ascii=False))
+                    continue
                 import random
                 letter = str(data.get("letter") or "").strip().upper()
                 if not letter or len(letter) > 2:
@@ -381,6 +394,33 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                         if room.get("hostId") == my_phone:
                             room["hostId"] = next(iter(room["players"].keys()))
                         await broadcast_isim_sehir(room_code)
+
+            elif mtype == "room-invite":
+                if not my_phone or my_phone not in CLIENTS:
+                    continue
+                targets = data.get("targets") or []
+                sent = 0
+                for raw_t in targets:
+                    t_norm = normalize_phone(raw_t)
+                    if t_norm and t_norm != my_phone and t_norm in CLIENTS:
+                        try:
+                            await CLIENTS[t_norm]["ws"].send_str(json.dumps({
+                                "type": "room-invite",
+                                "fromId": my_phone,
+                                "fromName": CLIENTS[my_phone]["name"],
+                                "game": data.get("game"),
+                                "roomCode": data.get("roomCode"),
+                            }, ensure_ascii=False))
+                            sent += 1
+                        except Exception:
+                            pass
+                await ws.send_str(json.dumps({
+                    "type": "room-invite-sent",
+                    "count": sent,
+                }, ensure_ascii=False))
+
+            elif mtype and (mtype.startswith("uno-") or mtype.startswith("dixit-") or mtype.startswith("vk-")):
+                await handle_party_game_message(mtype, data, my_phone, CLIENTS)
 
     finally:
         if my_phone and my_phone in CLIENTS and CLIENTS[my_phone]["ws"] is ws:
@@ -441,13 +481,16 @@ async def index_handler(_request: web.Request) -> web.FileResponse:
 
 
 async def info_handler(_request: web.Request) -> web.Response:
-    return web.json_response({
-        "app": "ERN Sosyal Bağ",
-        "version": "1.0.0",
-        "localIp": get_local_ip(),
-        "port": PORT,
-        "downloadUrl": "https://erntasarim.com/uygulamalar",
-    })
+    return web.json_response(
+        {
+            "app": "ERN Sosyal Bağ",
+            "version": "1.2.0",
+            "localIp": get_local_ip(),
+            "port": PORT,
+            "downloadUrl": "https://erntasarim.com/uygulamalar",
+        },
+        headers={"Access-Control-Allow-Origin": "*"},
+    )
 
 
 def create_app() -> web.Application:

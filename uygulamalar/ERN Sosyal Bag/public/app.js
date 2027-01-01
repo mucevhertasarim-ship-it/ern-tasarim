@@ -1302,7 +1302,12 @@ function connectWS() {
     } else if (msg.type === "call-error") {
       showRichToast("Bağlanılamadı", msg.message);
       endCall(false);
-    } else if (typeof handleGameWSMessage === "function" && (msg.type.startsWith("game-") || msg.type.startsWith("isim-sehir-"))) {
+    } else if (
+      typeof handleGameWSMessage === "function" &&
+      (msg.type.startsWith("game-") || msg.type.startsWith("isim-sehir-") ||
+       msg.type.startsWith("uno-") || msg.type.startsWith("dixit-") ||
+       msg.type.startsWith("vk-") || msg.type.startsWith("room-invite"))
+    ) {
       handleGameWSMessage(msg);
     }
   };
