@@ -603,6 +603,45 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeContactMenu();
 });
 
+// Android Geri Tuşu Desteği (Modal -> Sohbet -> Ana Liste)
+window.handleAndroidBack = function () {
+  // 1. Kişi işlem menüsü açıksa kapat
+  const cm = document.getElementById("contactMenu");
+  if (cm && cm.classList.contains("open")) {
+    closeContactMenu();
+    return true;
+  }
+  // 2. Aktif arama ekranı açıksa sadece arka plana al (oyun/sohbet) veya kapatma uyarısı
+  const callOv = document.getElementById("callOverlay");
+  if (callOv && callOv.classList.contains("open")) {
+    minimizeCallForGame();
+    return true;
+  }
+  // 3. Oyun içindeyse önce Oyun Merkezi'ne, oradaysa modalı kapat
+  const gm = document.getElementById("gameModal");
+  if (gm && gm.classList.contains("open")) {
+    if (typeof gameState !== "undefined" && gameState.current) {
+      showGameMenu();
+    } else {
+      closeGameModal();
+    }
+    return true;
+  }
+  // 4. Başka açık pencere/modal varsa kapat
+  const openModalEl = document.querySelector(".modal-backdrop.open");
+  if (openModalEl && openModalEl.id !== "loginModal") {
+    openModalEl.classList.remove("open");
+    return true;
+  }
+  // 5. Sohbet ekranındaysa kişi listesine dön
+  if (document.body.classList.contains("chat-open")) {
+    closeChatView();
+    return true;
+  }
+  // 6. Ana ekranda -> Android tarafı "çıkmak için tekrar bas" gösterir
+  return false;
+};
+
 // ---------------- CONTACT ACTIONS ----------------
 function togglePin(id) {
   const c = state.contacts.find(x => x.id === id);
