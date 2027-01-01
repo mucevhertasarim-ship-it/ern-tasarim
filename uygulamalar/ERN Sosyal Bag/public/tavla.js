@@ -1,7 +1,19 @@
 // ERN Sosyal Bağ — Klasik Türk Tavlası (2 Kişilik Canlı Karşılıklı)
 
 GAME_TITLES.tavla = "🎲🪵 Tavla";
-const DICE_FACES = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+const DIE_PIPS = {
+  1: [[50,50]],
+  2: [[28,28],[72,72]],
+  3: [[28,28],[50,50],[72,72]],
+  4: [[28,28],[72,28],[28,72],[72,72]],
+  5: [[28,28],[72,28],[50,50],[28,72],[72,72]],
+  6: [[28,25],[72,25],[28,50],[72,50],[28,75],[72,75]]
+};
+function renderDieSvg(val) {
+  const pts = DIE_PIPS[val] || DIE_PIPS[5];
+  const dots = pts.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="9.5" fill="#1c1917"/>`).join("");
+  return `<svg viewBox="0 0 100 100" style="width:34px;height:34px;display:block;border-radius:8px;box-shadow:0 3px 8px rgba(0,0,0,0.55);"><rect width="100" height="100" rx="18" fill="#fffdf5" stroke="#c9a66b" stroke-width="5"/>${dots}</svg>`;
+}
 
 let boardFullscreen = false;
 let tavlaPendingMode = null;
@@ -13,6 +25,16 @@ function setBoardFullscreen(on) {
     gm.classList.toggle("board-fullscreen", boardFullscreen);
     gm.classList.toggle("tavla-fullscreen", boardFullscreen);
   }
+  try {
+    const isBoard = ["tavla", "dama", "chess"].includes(gameState.current);
+    if (window.AndroidAudio && typeof window.AndroidAudio.setLandscape === "function") {
+      window.AndroidAudio.setLandscape(boardFullscreen && isBoard);
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      if (boardFullscreen && isBoard) screen.orientation.lock("landscape").catch(() => {});
+      else if (screen.orientation.unlock) screen.orientation.unlock();
+    }
+  } catch (_) {}
 }
 
 function toggleBoardFullscreen() {
@@ -93,6 +115,7 @@ function renderTavlaModePicker() {
 
 function pickTavlaModeAndStart(mode) {
   initTavla(mode);
+  setBoardFullscreen(true);
   sendGameSync({ type: "game-move", game: "tavla", state: gameState.tavla });
   renderTavla();
 }
@@ -353,20 +376,15 @@ function renderTavla() {
         ? (g.movesLeft.length ? `🟢 Sıra Sende! Kalan zar: [${g.movesLeft.join(", ")}]` : "🟢 Sıra Sende! Tahtadaki zarlara dokun")
         : `⏳ Sıra ${escapeHtml(gameState.peerName)} tarafında...`;
 
-  // Top row: 13..18 | BAR | 19..24
-  let topRow = "";
-  for (let i = 13; i <= 18; i++) topRow += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
-  topRow += `<div class="tavla-bar" onclick="clickTavlaPoint('bar')" title="Kırık Taşlar">${g.bar.b ? `⚫${g.bar.b}` : ""}${g.bar.w ? `⚪${g.bar.w}` : ""}</div>`;
-  for (let i = 19; i <= 24; i++) topRow += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
+  // 4 koordinat kilitli bölge (Sedef tahtanın gerçek üçgenlerine 100% sabit!)
+  let topLeft = "", topRight = "", botLeft = "", botRight = "";
+  for (let i = 13; i <= 18; i++) topLeft += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
+  for (let i = 19; i <= 24; i++) topRight += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
+  for (let i = 12; i >= 7; i--) botLeft += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
+  for (let i = 6; i >= 1; i--) botRight += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
 
-  // Bottom row: 12..7 | BAR | 6..1
-  let botRow = "";
-  for (let i = 12; i >= 7; i--) botRow += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
-  botRow += `<div class="tavla-bar" title="Toplanan Taşlar" style="font-size:9px;">⚪${g.off.w}<br/>⚫${g.off.b}</div>`;
-  for (let i = 6; i >= 1; i--) botRow += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
-
-  const d1Face = g.dice.length ? DICE_FACES[g.dice[0]] : "⚄";
-  const d2Face = g.dice.length ? DICE_FACES[g.dice[1]] : "⚅";
+  const d1Face = renderDieSvg(g.dice.length ? g.dice[0] : 5);
+  const d2Face = renderDieSvg(g.dice.length ? g.dice[1] : 6);
   const modeLabel = g.mode === "kiz" ? "🎀 Kız Tavlası" : "🪵 Erkek Tavlası";
 
   const fsMenu = boardFullscreen ? `
@@ -386,13 +404,18 @@ function renderTavla() {
       <span style="font-size:12px;font-weight:700;color:var(--text);">${status}</span>
       <div style="display:flex;gap:5px;">
         ${canBearOffNow ? `<button class="btn btn-success btn-sm" onclick="clickTavlaPoint('off')">✨ Taş Topla</button>` : ""}
-        <button class="btn btn-sm" onclick="toggleBoardFullscreen()" title="Dev Ekran (Düğmesiz)">⛶ Tam Ekran</button>
+        <button class="btn btn-sm" onclick="toggleBoardFullscreen()" title="Yatay Dev Ekran">⛶ Tam Ekran</button>
         <button class="btn btn-sm" onclick="renderTavlaModePicker()" title="Yeni Oyun">🔄</button>
       </div>
     </div>
     <div class="tavla-board">
-      <div class="tavla-half">${topRow}</div>
-      <div class="tavla-half">${botRow}</div>
+      <img class="tavla-bg-img" src="/static/tavla_board.jpg" alt="Sedef Tavla" draggable="false" />
+      <div class="tavla-zone tl">${topLeft}</div>
+      <div class="tavla-zone tr">${topRight}</div>
+      <div class="tavla-zone bl">${botLeft}</div>
+      <div class="tavla-zone br">${botRight}</div>
+      <div class="tavla-bar-zone top-bar" onclick="clickTavlaPoint('bar')" title="Kırık Taşlar">${g.bar.b ? `⚫${g.bar.b}` : ""}${g.bar.w ? `⚪${g.bar.w}` : ""}</div>
+      <div class="tavla-bar-zone bot-bar" title="Toplanan Taşlar">⚪${g.off.w}<br/>⚫${g.off.b}</div>
       <button type="button" class="tavla-dice-overlay ${canRollNow ? "can-roll" : ""}" onclick="${canRollNow ? "rollTavlaDice()" : ""}" title="${canRollNow ? "Zar atmak için dokun!" : "Zarlar"}">
         <span class="tavla-die">${d1Face}</span>
         <span class="tavla-die">${d2Face}</span>

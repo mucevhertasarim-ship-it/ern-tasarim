@@ -331,6 +331,30 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                         PENDING_NOTIFS[tid] = PENDING_NOTIFS[tid][-10:]
                         wake_user(tid)
 
+            elif mtype == "delete-message":
+                if not my_phone or my_phone not in CLIENTS:
+                    continue
+                msg_id = str(data.get("id") or "").strip()
+                if not msg_id:
+                    continue
+                msgs = STORE.get("messages", [])
+                target_msg = next((m for m in msgs if m.get("id") == msg_id and m.get("fromId") == my_phone), None)
+                if target_msg:
+                    STORE["messages"] = [m for m in msgs if m.get("id") != msg_id]
+                    save_store(STORE)
+                    del_payload = json.dumps({"type": "delete-message", "id": msg_id}, ensure_ascii=False)
+                    notify_ids = {my_phone}
+                    if target_msg.get("toId"):
+                        notify_ids.add(normalize_phone(target_msg["toId"]) or target_msg["toId"])
+                    for r in (target_msg.get("recipients") or []):
+                        notify_ids.add(normalize_phone(r) or r)
+                    for tid in notify_ids:
+                        if tid in CLIENTS:
+                            try:
+                                await CLIENTS[tid]["ws"].send_str(del_payload)
+                            except Exception:
+                                pass
+
             elif mtype in ("typing", "chat-read"):
                 target_norm = normalize_phone(data.get("toId"))
                 if not my_phone or not target_norm or target_norm not in CLIENTS:

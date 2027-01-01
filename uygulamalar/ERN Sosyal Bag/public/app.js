@@ -311,6 +311,7 @@ function selectCircle(name) {
   state.activeCircle = name;
   renderCircleTabs();
   renderContacts();
+  populateRingtoneSelects();
 }
 
 function renderAvatarHtml(c) {
@@ -457,7 +458,7 @@ function renderMessages() {
       body += `<div class="msg-sender">${escapeHtml(m.fromName)}</div>`;
     }
     if (m.media && m.kind === "image") {
-      body += `<img class="msg-photo" src="${m.media}" alt="Fotoğraf" />`;
+      body += `<img class="msg-photo" src="${m.media}" alt="Fotoğraf" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" />`;
     }
     if (m.media && m.kind === "audio") {
       body += `<audio controls src="${m.media}"></audio>`;
@@ -470,22 +471,62 @@ function renderMessages() {
           ? ` <span style="color:#38bdf8;font-weight:800;" title="Okundu">✓✓</span>`
           : (c.live ? ` <span style="opacity:0.85;" title="İletildi">✓✓</span>` : ` <span style="opacity:0.7;" title="Gönderildi">✓</span>`))
       : "";
-    body += `<div class="msg-time">${formatTime(m.ts)}${tickHtml}</div>`;
+    const delBtn = (isMe && m.id)
+      ? ` <button type="button" onclick="deleteChatMessage('${escapeHtml(m.id)}')" title="Mesajı Sil" style="background:none;border:none;color:inherit;opacity:0.75;cursor:pointer;font-size:12px;padding:0 2px;">🗑️</button>`
+      : "";
+    body += `<div class="msg-time">${formatTime(m.ts)}${tickHtml}${delBtn}</div>`;
     return `<div class="msg ${isMe ? "me" : "other"}">${body}</div>`;
   }).join("");
 
   box.scrollTop = box.scrollHeight;
 }
 
-// ---------------- SYSTEM NOTIFICATIONS & RINGTONES (Kişiye Özel + Telefon Zili) ----------------
-const RINGTONE_FILES = {
-  telefon: "/static/ring_marimba.wav",
-  marimba: "/static/ring_marimba.wav",
-  arp: "/static/ring_arp.wav",
-  klasik: "/static/ring_klasik.wav",
-  piyano: "/static/ring_piyano.wav",
-  can: "/static/ring_can.wav"
-};
+// ---------------- SYSTEM NOTIFICATIONS & 20 RINGTONES (Kişiye Özel + Telefon Zili) ----------------
+const RINGTONE_CATALOG = [
+  { id: "telefon",       label: "📞 Telefonun Kendi Zili (Standart)", file: "/static/ringtones/01_marimba.wav" },
+  { id: "01_marimba",    label: "🎵 1. Akıllı Telefon (Marimba)",      file: "/static/ringtones/01_marimba.wav" },
+  { id: "02_kristal",    label: "✨ 2. Sıcak Kristal Arp",              file: "/static/ringtones/02_kristal.wav" },
+  { id: "03_klasik_zil", label: "☎️ 3. Klasik Çift Çan Zili",           file: "/static/ringtones/03_klasik_zil.wav" },
+  { id: "04_piyano",     label: "🎹 4. Huzurlu Piyano",                 file: "/static/ringtones/04_piyano.wav" },
+  { id: "05_neseli_can", label: "🔔 5. Neşeli Çan Melodisi",            file: "/static/ringtones/05_neseli_can.wav" },
+  { id: "06_kalimba",    label: "🪵 6. Ahşap Kalimba",                  file: "/static/ringtones/06_kalimba.wav" },
+  { id: "07_anadolu",    label: "🌙 7. Anadolu Hicaz Esintisi",         file: "/static/ringtones/07_anadolu.wav" },
+  { id: "08_gitar",      label: "🎸 8. Akustik Gitar",                  file: "/static/ringtones/08_gitar.wav" },
+  { id: "09_safak",      label: "🌅 9. Şafak Melodisi",                 file: "/static/ringtones/09_safak.wav" },
+  { id: "10_retro",      label: "📱 10. Nostalji Klasik Zil",           file: "/static/ringtones/10_retro.wav" },
+  { id: "11_yildiz",     label: "⭐ 11. Yıldız Işığı",                  file: "/static/ringtones/11_yildiz.wav" },
+  { id: "12_huzur",      label: "🍃 12. Sakin Huzur",                   file: "/static/ringtones/12_huzur.wav" },
+  { id: "13_kraliyet",   label: "👑 13. Kraliyet Çanı",                 file: "/static/ringtones/13_kraliyet.wav" },
+  { id: "14_yagmur",     label: "💧 14. Yağmur Damlaları",              file: "/static/ringtones/14_yagmur.wav" },
+  { id: "15_ofis_zil",   label: "🏢 15. Modern Ofis Zili",              file: "/static/ringtones/15_ofis_zil.wav" },
+  { id: "16_muzik_kutu", label: "🎁 16. Müzik Kutusu",                  file: "/static/ringtones/16_muzik_kutu.wav" },
+  { id: "17_okyanus",    label: "🌊 17. Okyanus Dalgaları",             file: "/static/ringtones/17_okyanus.wav" },
+  { id: "18_enerji",     label: "⚡ 18. Enerjik Tempo",                  file: "/static/ringtones/18_enerji.wav" },
+  { id: "19_gece",       label: "🌌 19. Gece Melodisi",                 file: "/static/ringtones/19_gece.wav" },
+  { id: "20_altin_can",  label: "🏆 20. Altın Çan",                     file: "/static/ringtones/20_altin_can.wav" }
+];
+const RINGTONE_FILES = Object.fromEntries(RINGTONE_CATALOG.map(r => [r.id, r.file]));
+// Eski kısa anahtarlar için uyumluluk
+RINGTONE_FILES.marimba = RINGTONE_FILES["01_marimba"];
+RINGTONE_FILES.arp = RINGTONE_FILES["02_kristal"];
+RINGTONE_FILES.klasik = RINGTONE_FILES["03_klasik_zil"];
+RINGTONE_FILES.piyano = RINGTONE_FILES["04_piyano"];
+RINGTONE_FILES.can = RINGTONE_FILES["05_neseli_can"];
+
+function populateRingtoneSelects() {
+  const defSel = document.getElementById("defaultRingtoneSelect");
+  if (defSel) {
+    defSel.innerHTML = RINGTONE_CATALOG.map(r => `<option value="${r.id}">${r.label}</option>`).join("");
+    defSel.value = getDefaultRingtone();
+  }
+  const cSel = document.getElementById("newContactRingtone");
+  if (cSel) {
+    const cur = cSel.value;
+    cSel.innerHTML = `<option value="">— Varsayılan Zil Sesini Kullan —</option>` +
+      RINGTONE_CATALOG.map(r => `<option value="${r.id}">${r.label}</option>`).join("");
+    cSel.value = cur;
+  }
+}
 
 let ringAudioEl = null;
 let dialAudioEl = null;
@@ -1087,6 +1128,30 @@ function notifyTyping() {
   }, 2200);
 }
 
+function openPhotoLightbox(src) {
+  const lb = document.getElementById("photoLightbox");
+  const img = document.getElementById("photoLightboxImg");
+  if (!lb || !img || !src) return;
+  img.src = src;
+  lb.classList.add("open");
+}
+
+function closePhotoLightbox() {
+  const lb = document.getElementById("photoLightbox");
+  if (lb) lb.classList.remove("open");
+}
+
+function deleteChatMessage(msgId) {
+  if (!msgId) return;
+  if (!confirm("Bu mesajı herkesten silmek istiyor musun?")) return;
+  state.messages = state.messages.filter(m => m.id !== msgId);
+  renderMessages();
+  if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify({ type: "delete-message", id: msgId }));
+  }
+  showRichToast("🗑️ Mesaj Silindi", "Mesaj sohbetten kaldırıldı.");
+}
+
 function sendTextMessage() {
   const input = document.getElementById("msgInput");
   const text = input.value.trim();
@@ -1586,7 +1651,31 @@ function handleIncomingOffer(msg) {
     msg.withVideo ? "📹 Görüntülü konuşmak istiyor..." : "📞 Sesli arama geliyor...",
     true
   );
+  // Kullanıcı kilit ekranında zaten AÇ tuşuna bastıysa hemen otomatik kabul et!
+  try {
+    if (window.AndroidAudio && typeof window.AndroidAudio.shouldAutoAcceptCall === "function" && window.AndroidAudio.shouldAutoAcceptCall()) {
+      acceptIncomingCall();
+      window.AndroidAudio.onCallScreenReady();
+      return;
+    }
+    if (window.AndroidAudio && typeof window.AndroidAudio.onCallScreenReady === "function") {
+      window.AndroidAudio.onCallScreenReady();
+    }
+  } catch (_) {}
 }
+
+window.acceptFromNativeLockScreen = function () {
+  if (state.pendingOffer) {
+    acceptIncomingCall();
+    try { window.AndroidAudio && window.AndroidAudio.onCallScreenReady && window.AndroidAudio.onCallScreenReady(); } catch (_) {}
+  }
+};
+
+window.rejectFromNativeLockScreen = function () {
+  if (state.pendingOffer || state.callTargetId) {
+    rejectIncomingCall();
+  }
+};
 
 async function acceptIncomingCall() {
   stopRingtone();
@@ -1783,6 +1872,9 @@ function endCall(notifyPeer) {
     if (window.AndroidAudio && typeof window.AndroidAudio.setCallMode === "function") {
       window.AndroidAudio.setCallMode(false, false);
     }
+    if (window.AndroidAudio && typeof window.AndroidAudio.onCallEnded === "function") {
+      window.AndroidAudio.onCallEnded();
+    }
   } catch (_) {}
   if (notifyPeer && state.callTargetId && state.ws && state.ws.readyState === WebSocket.OPEN) {
     state.ws.send(JSON.stringify({ type: "call-end", toId: state.callTargetId }));
@@ -1896,6 +1988,11 @@ function connectWS() {
         if (document.hidden) {
           sendSystemNotification(`${prefix}${m.fromName}`, m.text || "Yeni mesaj");
         }
+      }
+    } else if (msg.type === "delete-message") {
+      if (msg.id) {
+        state.messages = state.messages.filter(m => m.id !== msg.id);
+        renderMessages();
       }
     } else if (msg.type === "typing") {
       if (msg.fromId) {
@@ -2095,6 +2192,7 @@ function openSecondTab() {
   } catch (_) {}
   renderCircleTabs();
   renderContacts();
+  populateRingtoneSelects();
   if (state.contacts.length) {
     state.activeContactId = state.contacts[0].id;
     renderChatHeader();

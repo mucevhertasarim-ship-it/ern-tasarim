@@ -78,7 +78,18 @@ function openGameHub(withActivePeer = false) {
   openModal("gameModal");
 }
 
-function showGameMenu() {
+function notifyGameLeave() {
+  const cur = gameState.current;
+  if (!cur) return;
+  if (cur === "isimsehir" && state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify({ type: "isim-sehir-leave", roomCode: gameState.isRoom }));
+  } else if (["tavla", "morris", "dama", "chess", "hangman", "quiz"].includes(cur) && gameState.peerId) {
+    sendGameSync({ type: "game-leave", game: cur });
+  }
+}
+
+function showGameMenu(skipNotify = false) {
+  if (!skipNotify) notifyGameLeave();
   clearInterval(gameState.isTimerInterval);
   gameState.current = null;
   gameState.waitingAccept = false;
@@ -89,7 +100,10 @@ function showGameMenu() {
 }
 
 function closeGameModal() {
+  notifyGameLeave();
   clearInterval(gameState.isTimerInterval);
+  gameState.current = null;
+  gameState.waitingAccept = false;
   closeModal("gameModal");
 }
 
@@ -133,8 +147,8 @@ function startBoardGame(kind, waiting = false) {
   document.getElementById("gamePlayView").style.display = "flex";
 
   if (kind === "morris") { initMorris(); renderMorris(); }
-  else if (kind === "dama") { initDama(); renderDama(); }
-  else if (kind === "chess") { initChess(); renderChess(); }
+  else if (kind === "dama") { initDama(); if (typeof setBoardFullscreen === "function") setBoardFullscreen(true); renderDama(); }
+  else if (kind === "chess") { initChess(); if (typeof setBoardFullscreen === "function") setBoardFullscreen(true); renderChess(); }
   else if (kind === "hangman") { initHangman(); renderHangman(); }
   else if (kind === "quiz") { initQuiz(); renderQuiz(); }
 }
@@ -202,6 +216,13 @@ function handleGameWSMessage(msg) {
     else if (msg.game === "quiz" && msg.state) { gameState.quiz = msg.state; renderQuiz(); }
   } else if (msg.type === "game-reset") {
     if (gameState.current === msg.game) startBoardGame(msg.game, false);
+  } else if (msg.type === "game-leave") {
+    const gName = GAME_TITLES[msg.game] || "Oyun";
+    showRichToast("🚪 Rakip Oyundan Çıktı", `${msg.fromName || "Karşı taraf"} ${gName} oyununu kapattı.`);
+    if (gameState.current === msg.game) {
+      if (typeof setBoardFullscreen === "function") setBoardFullscreen(false);
+      showGameMenu(true);
+    }
   } else if (msg.type === "game-error") {
     showRichToast("Bağlanılamadı", msg.message);
     showGameMenu();
@@ -335,7 +356,7 @@ function initDama() {
     b[5][c] = { color: "w", king: false };
     b[6][c] = { color: "w", king: false };
   }
-  gameState.dama = { board: b, turn: "w", selected: null, winner: null };
+  gameState.dama = { board: b, turn: "w", selected: null, chainPiece: null, winner: null };
 }
 
 function getDamaMoves(board, r, c) {
@@ -371,19 +392,53 @@ function clickDamaSq(r, c) {
   const g = gameState.dama;
   if (!g || g.winner || !canPlayTurn(g.turn)) return;
   const cell = g.board[r][c];
+
+  // Çoklu yeme zincirindeyken sadece aynı taşla yemeye devam edilebilir!
+  if (g.chainPiece) {
+    const [cr, cc] = g.chainPiece;
+    const capMoves = getDamaMoves(g.board, cr, cc).filter(m => m.cap);
+    const mv = capMoves.find(m => m.r === r && m.c === c);
+    if (!mv) return;
+    applyDamaMove(g, cr, cc, mv);
+    return;
+  }
+
   if (cell && cell.color === g.turn) { g.selected = [r, c]; renderDama(); return; }
   if (!g.selected) return;
   const [sr, sc] = g.selected;
   const mv = getDamaMoves(g.board, sr, sc).find(m => m.r === r && m.c === c);
   if (!mv) return;
+  applyDamaMove(g, sr, sc, mv);
+}
+
+function applyDamaMove(g, sr, sc, mv) {
   const piece = g.board[sr][sc];
-  g.board[r][c] = piece; g.board[sr][sc] = null;
+  g.board[mv.r][mv.c] = piece;
+  g.board[sr][sc] = null;
   if (mv.cap) g.board[mv.cap[0]][mv.cap[1]] = null;
-  if ((piece.color === "w" && r === 0) || (piece.color === "b" && r === 7)) piece.king = true;
-  g.selected = null;
+  if ((piece.color === "w" && mv.r === 0) || (piece.color === "b" && mv.r === 7)) piece.king = true;
+
   const opp = g.turn === "w" ? "b" : "w";
-  if (g.board.flat().filter(x => x && x.color === opp).length === 0) g.winner = g.turn;
-  else g.turn = opp;
+  if (g.board.flat().filter(x => x && x.color === opp).length === 0) {
+    g.selected = null;
+    g.chainPiece = null;
+    g.winner = g.turn;
+  } else if (mv.cap) {
+    // Aynı taşla ileri/sağa/sola (damaysa her yöne) başka taş yiyebiliyor mu?
+    const moreCaps = getDamaMoves(g.board, mv.r, mv.c).filter(m => m.cap);
+    if (moreCaps.length > 0) {
+      g.chainPiece = [mv.r, mv.c];
+      g.selected = [mv.r, mv.c];
+    } else {
+      g.chainPiece = null;
+      g.selected = null;
+      g.turn = opp;
+    }
+  } else {
+    g.chainPiece = null;
+    g.selected = null;
+    g.turn = opp;
+  }
   sendGameSync({ type: "game-move", game: "dama", state: g });
   renderDama();
 }
@@ -391,12 +446,19 @@ function clickDamaSq(r, c) {
 function renderDama() {
   const g = gameState.dama;
   const playEl = document.getElementById("gamePlayView");
-  const legal = g.selected ? getDamaMoves(g.board, g.selected[0], g.selected[1]) : [];
+  let legal = [];
+  if (g.chainPiece) {
+    legal = getDamaMoves(g.board, g.chainPiece[0], g.chainPiece[1]).filter(m => m.cap);
+  } else if (g.selected) {
+    legal = getDamaMoves(g.board, g.selected[0], g.selected[1]);
+  }
   const status = gameState.waitingAccept
     ? `⏳ ${escapeHtml(gameState.peerName)} daveti kabul etmesi bekleniyor...`
     : g.winner
       ? `🏆 Kazanan: ${g.winner === gameState.mySide ? "Sen!" : escapeHtml(gameState.peerName)}`
-      : canPlayTurn(g.turn) ? "🟢 Sıra Sende! Hamleni yap" : `⏳ Sıra ${escapeHtml(gameState.peerName)} tarafında...`;
+      : canPlayTurn(g.turn)
+        ? (g.chainPiece ? "🔥 Zincirleme Yeme! Aynı taşla yemeye devam et!" : "🟢 Sıra Sende! Hamleni yap")
+        : `⏳ Sıra ${escapeHtml(gameState.peerName)} tarafında...`;
 
   let cells = "";
   for (let r = 0; r < 8; r++) {
@@ -419,7 +481,10 @@ function renderDama() {
   playEl.innerHTML = `
     ${fsMenu}
     <div class="board-status fs-hide">${status}</div>
-    <div class="board-grid-8">${cells}</div>
+    <div class="board8-wrap">
+      <img class="board8-bg-img" src="/static/chess_board.jpg" alt="Sedef Dama" draggable="false" />
+      <div class="board-grid-8">${cells}</div>
+    </div>
     <div class="fs-hide" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <span style="font-size:12px;color:var(--muted);">🟢 Rakip: ${escapeHtml(gameState.peerName)} (${gameState.mySide === "w" ? "⚪ Sensin" : "⚫ Sensin"})</span>
       <div style="display:flex;gap:6px;">
@@ -520,7 +585,10 @@ function renderChess() {
   playEl.innerHTML = `
     ${fsMenu}
     <div class="board-status fs-hide">${status}</div>
-    <div class="board-grid-8">${cells}</div>
+    <div class="board8-wrap">
+      <img class="board8-bg-img" src="/static/chess_board.jpg" alt="Sedef Dama" draggable="false" />
+      <div class="board-grid-8">${cells}</div>
+    </div>
     <div class="fs-hide" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <span style="font-size:12px;color:var(--muted);">🟢 Rakip: ${escapeHtml(gameState.peerName)} (${gameState.mySide === "w" ? "♔ Beyaz" : "♚ Siyah"})</span>
       <div style="display:flex;gap:6px;">
