@@ -1107,7 +1107,9 @@ body.chat-open .chat-pane {
 #gameModal.board-fullscreen .modal {
   width: 100vw !important;
   max-width: 100vw !important;
+  height: 100vh !important;
   height: 100dvh !important;
+  max-height: 100vh !important;
   max-height: 100dvh !important;
   border-radius: 0 !important;
   padding: 6px !important;
@@ -1141,7 +1143,9 @@ body.chat-open .chat-pane {
   grid-template-columns: repeat(3, 1fr);
 }
 #gameModal.board-fullscreen .morris-wrap {
+  width: min(93vw, 93vh) !important;
   width: min(93vw, 93dvh) !important;
+  height: min(93vw, 93vh) !important;
   height: min(93vw, 93dvh) !important;
   max-width: none !important;
   margin: 0 auto;
@@ -1336,13 +1340,16 @@ body.chat-open .chat-pane {
   padding: 4px 9px;
 }
 #gameModal.board-fullscreen .tavla-board {
+  width: min(96vw, calc(95vh * 1080 / 760)) !important;
   width: min(96vw, calc(95dvh * 1080 / 760)) !important;
   height: auto !important;
   aspect-ratio: 1080 / 760 !important;
   flex: none !important;
 }
 #gameModal.board-fullscreen .board8-wrap {
+  width: min(95vw, 95vh) !important;
   width: min(95vw, 95dvh) !important;
+  height: min(95vw, 95vh) !important;
   height: min(95vw, 95dvh) !important;
   max-width: none !important;
   flex: none !important;

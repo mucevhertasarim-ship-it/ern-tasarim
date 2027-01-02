@@ -76,6 +76,12 @@ function notifyGameLeave() {
   if (!cur) return;
   if (cur === "isimsehir" && state.ws && state.ws.readyState === WebSocket.OPEN) {
     state.ws.send(JSON.stringify({ type: "isim-sehir-leave", roomCode: gameState.isRoom }));
+  } else if (cur === "uno" && typeof partyState !== "undefined" && state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify({ type: "uno-leave", roomCode: partyState.unoRoom }));
+  } else if (cur === "dixit" && typeof partyState !== "undefined" && state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify({ type: "dixit-leave", roomCode: partyState.dixitRoom }));
+  } else if (cur === "vampir" && typeof partyState !== "undefined" && state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify({ type: "vk-leave", roomCode: partyState.vkRoom }));
   } else if (["tavla", "morris", "dama", "chess", "hangman", "quiz"].includes(cur) && gameState.peerId) {
     if (gameState.waitingAccept) {
       sendGameSync({ type: "game-invite-cancel", game: cur });
@@ -91,6 +97,8 @@ function showGameMenu(skipNotify = false) {
   clearInterval(gameState.isTimerInterval);
   gameState.current = null;
   gameState.waitingAccept = false;
+  gameState.peerId = null;
+  gameState.peerName = "";
   document.getElementById("gameModalTitle").textContent = "🎮 Oyun Merkezi";
   document.getElementById("gameBackBtn").style.display = "none";
   const qv = document.getElementById("gameQuickVoiceBtn");
@@ -107,6 +115,8 @@ function closeGameModal() {
   clearInterval(gameState.isTimerInterval);
   gameState.current = null;
   gameState.waitingAccept = false;
+  gameState.peerId = null;
+  gameState.peerName = "";
   closeModal("gameModal");
 }
 
@@ -123,6 +133,7 @@ function launchGame(kind) {
     return;
   }
 
+  if (typeof clearAllPendingInvites === "function") clearAllPendingInvites(true);
   const opp = getOnlineOpponents().find(p => p.phone === targetPhone);
   gameState.peerId = targetPhone;
   gameState.peerName = opp ? opp.name : formatPhone(targetPhone);
@@ -312,6 +323,7 @@ function rejectGameInvite(reason = "reject") {
 
 function handleGameWSMessage(msg) {
   if (msg.type === "game-invite") {
+    if (typeof clearAllPendingInvites === "function") clearAllPendingInvites(false);
     gameState.pendingInvite = msg;
     const gTitle = GAME_TITLES[msg.game] || "Oyun";
     try {
@@ -329,6 +341,7 @@ function handleGameWSMessage(msg) {
     document.getElementById("gameInviteTitle").textContent = `${gTitle} Oynamak İstiyor!`;
     document.getElementById("gameInviteDesc").textContent = `${msg.fromName} seni ${gTitle} oynamaya davet ediyor.`;
     document.getElementById("gameInviteBanner").classList.add("open");
+    if (typeof armInviteAutoExpire === "function") armInviteAutoExpire();
   } else if (msg.type === "game-accept") {
     gameState.waitingAccept = false;
     // Davet kabul edilince bekleyen her türlü pencereyi temizle ve oyunu anında aç!
@@ -392,10 +405,14 @@ function handleGameWSMessage(msg) {
       showRichToast(isBusy ? "Şu An Meşgul" : "Reddedildi", `${msg.fromName} ${gName} davetini reddetti.`);
     }
   } else if (msg.type === "game-invite-cancel") {
-    if (typeof stopRingtone === "function") stopRingtone();
-    if (gameState.pendingInvite && gameState.pendingInvite.fromId === msg.fromId) {
-      gameState.pendingInvite = null;
-      try { document.getElementById("gameInviteBanner").classList.remove("open"); } catch (_) {}
+    const fNorm = normalizePhone(msg.fromId);
+    if (gameState.pendingInvite && normalizePhone(gameState.pendingInvite.fromId) === fNorm) {
+      if (typeof clearAllPendingInvites === "function") clearAllPendingInvites(true);
+      else {
+        if (typeof stopRingtone === "function") stopRingtone();
+        gameState.pendingInvite = null;
+        try { document.getElementById("gameInviteBanner").classList.remove("open"); } catch (_) {}
+      }
       showRichToast("Oyun Daveti İptal Edildi", `${msg.fromName || "Karşı taraf"} oyun davetini iptal etti.`);
     }
   } else if (msg.type === "game-move") {
@@ -1002,12 +1019,12 @@ function startIsimSehirRound() {
 
 function submitIsimSehir(finishNow = false) {
   const answers = {
-    isim: (document.getElementById("is_isim")?.value || "").trim(),
-    sehir: (document.getElementById("is_sehir")?.value || "").trim(),
-    hayvan: (document.getElementById("is_hayvan")?.value || "").trim(),
-    bitki: (document.getElementById("is_bitki")?.value || "").trim(),
-    esya: (document.getElementById("is_esya")?.value || "").trim(),
-    artist: (document.getElementById("is_artist")?.value || "").trim()
+    isim: ((document.getElementById("is_isim") || {}).value || "").trim(),
+    sehir: ((document.getElementById("is_sehir") || {}).value || "").trim(),
+    hayvan: ((document.getElementById("is_hayvan") || {}).value || "").trim(),
+    bitki: ((document.getElementById("is_bitki") || {}).value || "").trim(),
+    esya: ((document.getElementById("is_esya") || {}).value || "").trim(),
+    artist: ((document.getElementById("is_artist") || {}).value || "").trim()
   };
   if (state.ws && state.ws.readyState === WebSocket.OPEN) {
     state.ws.send(JSON.stringify({ type: "isim-sehir-submit", roomCode: gameState.isRoom, answers, finishNow }));
@@ -1090,12 +1107,12 @@ function renderIsimSehir() {
           <span style="color:var(--success);">+${r.roundPts} puan (Toplam: ${r.totalPts})</span>
         </div>
         <div style="color:var(--muted);">
-          İsim: <b>${escapeHtml(r.details.isim?.word || "-")}</b> (${r.details.isim?.pts || 0}) •
-          Şehir: <b>${escapeHtml(r.details.sehir?.word || "-")}</b> (${r.details.sehir?.pts || 0}) •
-          Hayvan: <b>${escapeHtml(r.details.hayvan?.word || "-")}</b> (${r.details.hayvan?.pts || 0}) •
-          Bitki: <b>${escapeHtml(r.details.bitki?.word || "-")}</b> (${r.details.bitki?.pts || 0}) •
-          Eşya: <b>${escapeHtml(r.details.esya?.word || "-")}</b> (${r.details.esya?.pts || 0}) •
-          Artist: <b>${escapeHtml(r.details.artist?.word || "-")}</b> (${r.details.artist?.pts || 0})
+          İsim: <b>${escapeHtml((r.details.isim && r.details.isim.word) || "-")}</b> (${(r.details.isim && r.details.isim.pts) || 0}) •
+          Şehir: <b>${escapeHtml((r.details.sehir && r.details.sehir.word) || "-")}</b> (${(r.details.sehir && r.details.sehir.pts) || 0}) •
+          Hayvan: <b>${escapeHtml((r.details.hayvan && r.details.hayvan.word) || "-")}</b> (${(r.details.hayvan && r.details.hayvan.pts) || 0}) •
+          Bitki: <b>${escapeHtml((r.details.bitki && r.details.bitki.word) || "-")}</b> (${(r.details.bitki && r.details.bitki.pts) || 0}) •
+          Eşya: <b>${escapeHtml((r.details.esya && r.details.esya.word) || "-")}</b> (${(r.details.esya && r.details.esya.pts) || 0}) •
+          Artist: <b>${escapeHtml((r.details.artist && r.details.artist.word) || "-")}</b> (${(r.details.artist && r.details.artist.pts) || 0})
         </div>
       </div>
     `).join("");

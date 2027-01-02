@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/static/logo.png" />
   <link rel="icon" type="image/png" href="/static/logo.png" />
   <title>ERN Sosyal Bağ</title>
-  <link rel="stylesheet" href="/static/style.css?v=50" />
+  <link rel="stylesheet" href="/static/style.css?v=55" />
 </head>
 <body>
   <!-- Kalp Çerçeve için Responsive SVG ClipPath -->
@@ -687,14 +687,15 @@
 
   <!-- FOTOĞRAF TAM EKRAN BÜYÜTME (LIGHTBOX) -->
   <div id="photoLightbox" class="modal-backdrop" style="z-index:8000;background:rgba(2,6,23,0.94);" onclick="closePhotoLightbox()">
+    <button type="button" class="btn btn-primary" style="position:fixed;top:16px;left:16px;z-index:8010;padding:9px 16px;border-radius:999px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,0.5);" onclick="event.stopPropagation();saveLightboxPhoto()">💾 Galeriye Kaydet</button>
     <button type="button" class="fs-fab" style="top:16px;right:16px;" onclick="closePhotoLightbox()" title="Kapat">✕</button>
     <img id="photoLightboxImg" src="" alt="Fotoğraf" onclick="event.stopPropagation()" style="max-width:96vw;max-height:90dvh;border-radius:12px;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,0.75);" />
   </div>
 
-  <script src="/static/app.js?v=50"></script>
-  <script src="/static/games.js?v=50"></script>
-  <script src="/static/party_games.js?v=50"></script>
-  <script src="/static/tavla.js?v=50"></script>
-  <script src="/static/conference.js?v=50"></script>
+  <script src="/static/app.js?v=55"></script>
+  <script src="/static/games.js?v=55"></script>
+  <script src="/static/party_games.js?v=55"></script>
+  <script src="/static/tavla.js?v=55"></script>
+  <script src="/static/conference.js?v=55"></script>
 </body>
 </html>

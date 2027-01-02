@@ -14,6 +14,7 @@ const confState = {
   isSpeakerOn: true,
   facingMode: "user",
   selectedInvites: new Set(),
+  pendingInvitees: new Set(),
   pendingInvite: null,
   hadOtherPeer: false
 };
@@ -56,7 +57,9 @@ function toggleConfInvitePick(phone) {
 }
 
 async function startConference(withVideo) {
-  const code = (document.getElementById("confRoomCodeIn")?.value || "TOPLANTI-1").trim().toUpperCase() || "TOPLANTI-1";
+  if (typeof clearAllPendingInvites === "function") clearAllPendingInvites(true);
+  const _crc = document.getElementById("confRoomCodeIn");
+  const code = ((_crc && _crc.value) || "TOPLANTI-1").trim().toUpperCase() || "TOPLANTI-1";
   const targets = Array.from(confState.selectedInvites);
   closeModal("confSetupModal");
   const alreadyInRoom = confState.active && confState.roomCode === code;
@@ -65,6 +68,7 @@ async function startConference(withVideo) {
   }
   const sendVid = alreadyInRoom ? confState.withVideo : !!withVideo;
   if (targets.length && state.ws && state.ws.readyState === WebSocket.OPEN) {
+    targets.forEach(t => confState.pendingInvitees.add(normalizePhone(t)));
     state.ws.send(JSON.stringify({
       type: "conf-invite",
       roomCode: code,
@@ -97,6 +101,7 @@ async function joinConferenceRoom(roomCode, withVideo) {
   confState.remoteStreams = {};
   confState.peerMeta = {};
   confState.iceQueues = {};
+  confState.pendingInvitees = new Set();
   confState.hadOtherPeer = false;
 
   try {
@@ -327,12 +332,14 @@ function leaveConference(silent = false) {
   confState.remoteStreams = {};
   confState.peerMeta = {};
   confState.iceQueues = {};
+  confState.pendingInvitees = new Set();
   confState.hadOtherPeer = false;
   if (confState.localStream) {
     confState.localStream.getTracks().forEach(t => t.stop());
     confState.localStream = null;
   }
   confState.active = false;
+  confState.pendingInvitees = new Set();
   confState.hadOtherPeer = false;
   try {
     if (window.AndroidAudio && typeof window.AndroidAudio.setCallMode === "function") {
@@ -349,6 +356,7 @@ window.addEventListener("pagehide", () => { try { if (confState.active) leaveCon
 // ---------------- WEBSOCKET ROUTING ----------------
 async function handleConferenceWSMessage(msg) {
   if (msg.type === "conf-invite") {
+    if (typeof clearAllPendingInvites === "function") clearAllPendingInvites(false);
     confState.pendingInvite = msg;
     try {
       if (window.AndroidAudio && typeof window.AndroidAudio.shouldAutoAcceptCall === "function" && window.AndroidAudio.shouldAutoAcceptCall()) {
@@ -366,6 +374,7 @@ async function handleConferenceWSMessage(msg) {
     document.getElementById("gameInviteTitle").textContent = `${kindTxt} Daveti!`;
     document.getElementById("gameInviteDesc").textContent = `${msg.fromName} seni "${msg.roomCode}" konferans odasına çağırıyor.`;
     document.getElementById("gameInviteBanner").classList.add("open");
+    if (typeof armInviteAutoExpire === "function") armInviteAutoExpire();
     return true;
   }
   if (msg.type === "conf-peers" && confState.active && msg.roomCode === confState.roomCode) {
@@ -383,6 +392,7 @@ async function handleConferenceWSMessage(msg) {
   }
   if (msg.type === "conf-peer-joined" && confState.active && msg.roomCode === confState.roomCode) {
     if (msg.peer && msg.peer.id !== state.myId) {
+      confState.pendingInvitees.delete(normalizePhone(msg.peer.id));
       confState.peerMeta[msg.peer.id] = { name: msg.peer.name, photo: msg.peer.photo || "" };
       confState.hadOtherPeer = true;
       renderConfGrid();
@@ -392,10 +402,24 @@ async function handleConferenceWSMessage(msg) {
   }
   if (msg.type === "conf-ended" && confState.active && (!msg.roomCode || msg.roomCode === confState.roomCode)) {
     leaveConference(true);
+    if (typeof playGameSound === "function") playGameSound("lose");
+    const rsn = msg.reason || "alone";
+    let title = "Konferans Sonlandı";
+    let body = `${msg.fromName || "Diğer katılımcılar"} ayrıldığı için konferans otomatik kapatıldı.`;
+    let icon = "👥";
+    if (rsn === "rejected") {
+      icon = "✖️";
+      title = "Konferans Daveti Reddedildi";
+      body = `${msg.fromName || "Karşı taraf"} konferans davetini reddetti. Oda otomatik kapatıldı.`;
+    } else if (rsn === "busy") {
+      icon = "⏳";
+      title = "Şu An Müsait Değil";
+      body = `${msg.fromName || "Karşı taraf"} şu an müsait olmadığını belirtti. Oda otomatik kapatıldı.`;
+    }
     if (typeof showCenterAlert === "function") {
-      showCenterAlert("👥", "Konferans Sonlandı", `${msg.fromName || "Diğer katılımcılar"} ayrıldığı için konferans otomatik kapatıldı.`);
+      showCenterAlert(icon, title, body);
     } else {
-      showRichToast("👥 Konferans Sonlandı", "Diğer katılımcılar ayrıldığı için oda kapatıldı.");
+      showRichToast(title, body);
     }
     return true;
   }
@@ -438,6 +462,21 @@ async function handleConferenceWSMessage(msg) {
   }
   if (msg.type === "conf-reject") {
     const busy = msg.reason === "busy";
+    if (msg.fromId) confState.pendingInvitees.delete(normalizePhone(msg.fromId));
+    if (confState.active && Object.keys(confState.peerMeta).length === 0 && confState.pendingInvitees.size === 0) {
+      leaveConference(false);
+      if (typeof playGameSound === "function") playGameSound("lose");
+      if (typeof showCenterAlert === "function") {
+        showCenterAlert(
+          busy ? "⏳" : "✖️",
+          busy ? "Şu An Müsait Değil" : "Konferans Daveti Reddedildi",
+          busy
+            ? `${msg.fromName || "Arkadaşın"} şu an konferansa katılamıyor. Oda otomatik kapatıldı.`
+            : `${msg.fromName || "Arkadaşın"} konferans davetini reddetti. Oda otomatik kapatıldı.`
+        );
+      }
+      return true;
+    }
     showRichToast(
       busy ? "⏳ Şu An Müsait Değil" : "✕ Konferans Daveti Reddedildi",
       busy ? `${msg.fromName || "Arkadaşın"} şu an konferansa katılamıyor.` : `${msg.fromName || "Arkadaşın"} konferans davetini reddetti.`

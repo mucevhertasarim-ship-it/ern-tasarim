@@ -394,9 +394,13 @@ function renderContacts() {
     const peerKey = c.normPhone || c.id;
     const unread = state.unreadCounts[peerKey] || 0;
     const active = c.id === state.activeContactId ? "active" : "";
-    const statusBadge = c.installed
-      ? `<span class="oc-tag installed">✓ ERN Bağ</span>`
-      : `<span class="oc-tag not-installed">Yüklü değil</span>`;
+    const isApproved = !peerKey || peerKey === state.myId || state.friends.has(peerKey);
+    const hasOutReq = !isApproved && state.outgoingRequests.some(r => r.toId === peerKey);
+    const statusBadge = !isApproved
+      ? `<span class="oc-tag" style="background:rgba(245,158,11,0.18);color:#fde047;border:1px solid rgba(245,158,11,0.45);">${hasOutReq ? "⏳ Onay Bekliyor" : "📨 Davet Gerekli"}</span>`
+      : (c.installed
+          ? `<span class="oc-tag installed">✓ ERN Bağ</span>`
+          : `<span class="oc-tag not-installed">Yüklü değil</span>`);
     // Son mesaj önizlemesi (WhatsApp gibi)
     let lastMsg = null;
     for (let i = state.messages.length - 1; i >= 0; i--) {
@@ -505,9 +509,41 @@ function renderMessages() {
     );
   });
 
+  const isApprovedPeer = !peerKey || peerKey === state.myId || state.friends.has(peerKey);
+  let approvalBannerHtml = "";
+  if (!isApprovedPeer) {
+    const incReq = (state.incomingRequests || []).find(r => r.fromId === peerKey);
+    const outReq = (state.outgoingRequests || []).find(r => r.toId === peerKey);
+    if (incReq) {
+      approvalBannerHtml = `
+        <div style="margin:6px auto 10px;padding:12px 14px;border-radius:14px;background:rgba(245,158,11,0.14);border:1.5px solid #f59e0b;max-width:360px;width:100%;text-align:center;font-size:13px;">
+          <div style="font-weight:800;color:#fde047;margin-bottom:6px;">🤝 ${escapeHtml(c.name)} sana bağlantı isteği gönderdi!</div>
+          <div style="display:flex;gap:8px;justify-content:center;">
+            <button type="button" class="btn btn-sm btn-success" onclick="respondFriendRequest('${escapeHtml(peerKey)}', true)">✓ Onayla</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="respondFriendRequest('${escapeHtml(peerKey)}', false)">✕ Reddet</button>
+          </div>
+        </div>
+      `;
+    } else {
+      approvalBannerHtml = `
+        <div style="margin:6px auto 10px;padding:12px 14px;border-radius:14px;background:rgba(59,130,246,0.14);border:1.5px solid rgba(96,165,250,0.55);max-width:360px;width:100%;text-align:center;font-size:13px;">
+          <div style="font-weight:800;color:#93c5fd;margin-bottom:4px;">${outReq ? "⏳ Bağlantı İsteği Onay Bekliyor" : "🔒 Bağlantı Onayı Gerekli"}</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+            ${outReq
+              ? `${escapeHtml(c.name)} isteğini onaylayınca mesajlaşıp arayabileceksin. İstersen isteği yeniden gönderebilirsin.`
+              : `Önceki kayıtlardaki bu numarayla mesajlaşmak ve aramak için bağlantı isteği göndermen gerekiyor.`}
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" onclick="resendInviteToContact('${escapeHtml(peerKey)}', '${escapeHtml(c.name)}')">
+            ${outReq ? "🔄 İsteği Tekrar Gönder" : "📨 Bağlantı İsteği Gönder"}
+          </button>
+        </div>
+      `;
+    }
+  }
+
   const peerSendingPhoto = !!(peerKey && state.photoSendingPeers[peerKey]);
   if (!relevant.length && !peerSendingPhoto) {
-    box.innerHTML = `<div style="margin:auto;text-align:center;color:var(--muted);font-size:13px;max-width:300px;">
+    box.innerHTML = `${approvalBannerHtml}<div style="margin:auto;text-align:center;color:var(--muted);font-size:13px;max-width:300px;">
       <strong>${escapeHtml(c.name)}</strong> ile özel alanın hazır.<br/>Yazılı mesaj, sesli not, fotoğraf gönderebilir veya görüntülü arayabilirsin.
     </div>`;
     return;
@@ -525,10 +561,18 @@ function renderMessages() {
       const spinHtml = m.uploading
         ? `<div class="msg-photo-spinner"><div class="spinner-ring"></div><span>📷 Resim gönderiliyor...</span></div>`
         : "";
-      body += `<div class="msg-photo-wrap"><img class="msg-photo" src="${m.media}" alt="Fotoğraf" style="cursor:zoom-in;" onclick="if(state.selectedMsgIds.size===0)openPhotoLightbox(this.src)" />${spinHtml}</div>`;
+      const midSave = m.id ? escapeHtml(m.id) : "";
+      const savePicBtn = (!m.uploading && midSave && state.selectedMsgIds.size === 0)
+        ? `<div style="display:flex;justify-content:flex-end;margin-top:5px;"><button type="button" class="btn btn-sm" style="padding:4px 10px;font-size:11.5px;border-radius:999px;background:rgba(15,23,42,0.55);color:#fff;border:1px solid rgba(255,255,255,0.28);" onclick="event.stopPropagation();saveChatMedia('${midSave}','image')">💾 Kaydet</button></div>`
+        : "";
+      body += `<div class="msg-photo-wrap"><img class="msg-photo" src="${m.media}" alt="Fotoğraf" style="cursor:zoom-in;" onclick="if(state.selectedMsgIds.size===0)openPhotoLightbox(this.src)" />${spinHtml}</div>${savePicBtn}`;
     }
     if (m.media && m.kind === "audio") {
-      body += `<audio controls src="${m.media}"></audio>`;
+      const midAudioSave = m.id ? escapeHtml(m.id) : "";
+      const saveAudBtn = (!m.uploading && midAudioSave && state.selectedMsgIds.size === 0)
+        ? `<div style="display:flex;justify-content:flex-end;margin-top:4px;"><button type="button" class="btn btn-sm" style="padding:3px 9px;font-size:11px;border-radius:999px;background:rgba(15,23,42,0.45);color:#fff;border:1px solid rgba(255,255,255,0.25);" onclick="event.stopPropagation();saveChatMedia('${midAudioSave}','audio')">💾 Sesi Kaydet</button></div>`
+        : "";
+      body += `<audio controls src="${m.media}"></audio>${saveAudBtn}`;
     }
     if (m.text && !(m.kind === "image" && m.text === "Fotoğraf gönderildi")) {
       body += `<div>${escapeHtml(m.text)}</div>`;
@@ -554,7 +598,7 @@ function renderMessages() {
     ? `<div class="msg other photo-incoming-bubble"><span class="spinner-ring sm"></span><span>📷 <strong>${escapeHtml(c.name)}</strong> sana görüntü gönderiyor...</span></div>`
     : "";
 
-  box.innerHTML = msgsHtml + incomingPhotoHtml;
+  box.innerHTML = approvalBannerHtml + msgsHtml + incomingPhotoHtml;
 
   updateMsgSelectBar();
   if (state.selectedMsgIds.size === 0) {
@@ -928,6 +972,9 @@ function openContactMenu(event, id) {
 
   const menu = document.getElementById("contactMenu");
   const isSaved = state.contacts.some(x => x.id === id);
+  const cNorm = c.normPhone || normalizePhone(c.phone || c.id);
+  const isApprovedMenu = !cNorm || cNorm === state.myId || state.friends.has(cNorm);
+  const hasOutMenu = !isApprovedMenu && state.outgoingRequests.some(r => r.toId === cNorm);
 
   const circlePills = state.circles.map(cir =>
     `<button type="button" class="context-pill ${c.circle === cir ? "active" : ""}" onclick="moveContactToCircle('${c.id}', '${escapeHtml(cir)}')">${escapeHtml(cir)}</button>`
@@ -935,6 +982,7 @@ function openContactMenu(event, id) {
 
   menu.innerHTML = `
     <div class="context-menu-header">${escapeHtml(c.name)}${c.circle ? " • " + escapeHtml(c.circle) : ""}</div>
+    ${!isApprovedMenu ? `<button class="context-menu-item" style="color:#fde047;font-weight:800;" onclick="closeContactMenu();resendInviteToContact('${escapeHtml(cNorm)}', '${escapeHtml(c.name)}')">${hasOutMenu ? "🔄 Bağlantı İsteğini Tekrar Gönder" : "📨 Bağlantı İsteği Gönder"}</button><div class="context-menu-sep"></div>` : ""}
     ${isSaved ? `
       <div class="context-circle-wrap">
         <div class="context-circle-label">⭕ Çembere Taşı (Tek Tık)</div>
@@ -1243,7 +1291,8 @@ async function processPhoneBookEntries(rawList, isFallbackOnly = false) {
 
 function renderPhoneBookList() {
   const listEl = document.getElementById("phoneBookList");
-  const q = ((document.getElementById("phoneBookSearch")?.value) || "").trim().toLowerCase();
+  const _pbs = document.getElementById("phoneBookSearch");
+  const q = ((_pbs && _pbs.value) || "").trim().toLowerCase();
   const list = q
     ? phoneBookItems.filter(x => x.name.toLowerCase().includes(q) || x.regName.toLowerCase().includes(q) || x.phone.includes(q))
     : phoneBookItems;
@@ -1255,6 +1304,8 @@ function renderPhoneBookList() {
 
   listEl.innerHTML = list.slice(0, 200).map(item => {
     const alreadyAdded = state.contacts.some(c => normalizePhone(c.phone) === item.norm);
+    const isApprovedPb = state.friends.has(item.norm);
+    const isWaitingPb = state.outgoingRequests.some(r => r.toId === item.norm);
     const badge = item.installed
       ? `<span class="oc-tag installed" style="font-size:11.5px;font-weight:800;">✓ ERN Bağ ${item.online ? "• 🟢" : ""}</span>`
       : `<span class="oc-tag not-installed">Yüklü değil</span>`;
@@ -1271,8 +1322,8 @@ function renderPhoneBookList() {
             ${badge}<span>${escapeHtml(item.phone)}</span>
           </div>
         </div>
-        <button type="button" class="btn btn-sm ${alreadyAdded ? "" : (item.installed ? "btn-success" : "btn-primary")}" style="flex-shrink:0;">
-          ${alreadyAdded ? "Listede" : (state.outgoingRequests.some(r => r.toId === item.norm) ? "⏳ Bekliyor" : "📨 İstek At")}
+        <button type="button" class="btn btn-sm ${(alreadyAdded && isApprovedPb) ? "" : (item.installed ? "btn-success" : "btn-primary")}" style="flex-shrink:0;">
+          ${(alreadyAdded && isApprovedPb) ? "✓ Onaylı" : (isWaitingPb ? "🔄 Tekrar At" : "📨 İstek At")}
         </button>
       </div>
     `;
@@ -1309,10 +1360,19 @@ function renderFriendRequests() {
         <div style="font-weight:700;">⏳ Onay Bekliyor: ${escapeHtml(r.toName || r.toPhone)}</div>
         <div style="font-size:11px;color:var(--muted);">${escapeHtml(r.toPhone || formatPhone(r.toId))} onaylayınca listene eklenecek</div>
       </div>
-      <button type="button" class="btn btn-sm" onclick="cancelFriendRequest('${escapeHtml(r.toId)}')">İptal</button>
+      <div style="display:flex;gap:5px;flex-shrink:0;">
+        <button type="button" class="btn btn-sm btn-primary" onclick="resendInviteToContact('${escapeHtml(r.toId)}', '${escapeHtml(r.toName || r.toPhone)}')" title="İsteği yeniden gönder">🔄 Tekrar</button>
+        <button type="button" class="btn btn-sm" onclick="cancelFriendRequest('${escapeHtml(r.toId)}')">İptal</button>
+      </div>
     </div>
   `).join("");
   strip.innerHTML = incHtml + outHtml;
+}
+
+function resendInviteToContact(norm, displayName) {
+  const clean = normalizePhone(norm);
+  if (!clean) return;
+  sendFriendRequest(clean, displayName || formatPhone(clean));
 }
 
 function sendFriendRequest(norm, displayName, draft) {
@@ -1380,7 +1440,7 @@ function addFromPhoneBook(norm) {
   const item = phoneBookItems.find(x => x.norm === norm);
   if (!item) return;
   const existing = state.contacts.find(c => normalizePhone(c.phone) === norm);
-  if (existing) {
+  if (existing && state.friends.has(norm)) {
     closeModal("phoneBookModal");
     selectContact(existing.id);
     return;
@@ -1512,7 +1572,8 @@ async function saveNewContact() {
   const phone = rawPhone ? formatPhone(rawPhone) : "";
   if (!name) name = phone || norm;
   const circle = document.getElementById("newContactCircle").value || "";
-  const ringtone = (document.getElementById("newContactRingtone")?.value) || "";
+  const _ncr = document.getElementById("newContactRingtone");
+  const ringtone = (_ncr && _ncr.value) || "";
   const fileInput = document.getElementById("newContactPhoto");
   const colors = ["#0284c7", "#059669", "#7c3aed", "#e11d48", "#ea580c", "#0891b2"];
   const color = colors[Math.floor(Math.random() * colors.length)];
@@ -1611,6 +1672,107 @@ function closePhotoLightbox() {
   const lb = document.getElementById("photoLightbox");
   if (lb) lb.classList.remove("open");
 }
+
+function saveLightboxPhoto() {
+  const img = document.getElementById("photoLightboxImg");
+  if (!img || !img.src) return;
+  saveDataUrlMedia(img.src, "image");
+}
+
+function saveChatMedia(msgId, kind) {
+  if (!msgId) return;
+  const m = state.messages.find(x => x.id === msgId);
+  if (!m || !m.media) {
+    showRichToast("Kaydedilemedi", "Medya dosyası bulunamadı.");
+    return;
+  }
+  saveDataUrlMedia(m.media, kind || m.kind || "image");
+}
+
+function _buildMediaFileName(mime, kind) {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  const low = String(mime || "").toLowerCase();
+  let ext = kind === "audio" ? "webm" : "jpg";
+  if (low.includes("png")) ext = "png";
+  else if (low.includes("webp")) ext = "webp";
+  else if (low.includes("gif")) ext = "gif";
+  else if (low.includes("jpeg") || low.includes("jpg")) ext = "jpg";
+  else if (low.includes("mp4") || low.includes("m4a")) ext = "m4a";
+  else if (low.includes("mpeg") || low.includes("mp3")) ext = "mp3";
+  else if (low.includes("ogg")) ext = "ogg";
+  else if (low.includes("wav")) ext = "wav";
+  return (kind === "audio" ? "ERN_Ses_" : "ERN_Fotograf_") + stamp + "." + ext;
+}
+
+function _triggerBrowserBlobDownload(dataUrl, fileName, kind) {
+  try {
+    let blob = null;
+    if (String(dataUrl).startsWith("data:")) {
+      const parts = dataUrl.split(",");
+      const header = parts[0] || "";
+      const b64 = parts[1] || "";
+      const mimeMatch = header.match(/data:([^;]+);/);
+      const mime = mimeMatch ? mimeMatch[1] : (kind === "audio" ? "audio/webm" : "image/jpeg");
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      blob = new Blob([arr], { type: mime });
+    }
+    const url = blob ? URL.createObjectURL(blob) : dataUrl;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      try { document.body.removeChild(a); } catch (_) {}
+      if (blob) { try { URL.revokeObjectURL(url); } catch (_) {} }
+    }, 1500);
+    showRichToast("💾 Kaydedildi!", `${fileName} cihazına indirildi.`);
+  } catch (_) {
+    showRichToast("Kaydedilemedi", "Cihaz tarayıcısı indirmeye izin vermedi.");
+  }
+}
+
+function saveDataUrlMedia(mediaUrl, kind) {
+  if (!mediaUrl) return;
+  const finishWithDataUrl = (dUrl) => {
+    const mMatch = String(dUrl).match(/^data:([^;]+);/);
+    const mime = mMatch ? mMatch[1] : (kind === "audio" ? "audio/webm" : "image/jpeg");
+    const fileName = _buildMediaFileName(mime, kind);
+    if (window.AndroidAudio && typeof window.AndroidAudio.saveMediaFile === "function") {
+      try {
+        window.AndroidAudio.saveMediaFile(dUrl, fileName);
+        return;
+      } catch (_) {}
+    }
+    _triggerBrowserBlobDownload(dUrl, fileName, kind);
+  };
+
+  if (String(mediaUrl).startsWith("blob:")) {
+    fetch(mediaUrl)
+      .then(r => r.blob())
+      .then(b => {
+        const rd = new FileReader();
+        rd.onload = () => finishWithDataUrl(rd.result);
+        rd.readAsDataURL(b);
+      })
+      .catch(() => showRichToast("Kaydedilemedi", "Dosya okunamadı."));
+  } else {
+    finishWithDataUrl(mediaUrl);
+  }
+}
+
+window.onAndroidMediaSaved = function (ok, info) {
+  if (ok) {
+    showRichToast("💾 Kaydedildi!", info || "Galeri / İndirilenler klasörüne kaydedildi!");
+  } else {
+    showRichToast("⚠️ Kaydedilemedi", info || "Dosya kaydedilirken bir hata oluştu.");
+  }
+};
 
 function deleteChatMessage(msgId, isMe) {
   if (!msgId) return;
@@ -1833,6 +1995,7 @@ function sendBroadcast() {
     showRichToast("Eksik Bilgi", "En az bir kişi seç ve mesajını yaz.");
     return;
   }
+  clearAllPendingInvites(true);
   sendChatPayload({
     id: "bc_" + Date.now(),
     kind: "broadcast",
@@ -2327,7 +2490,8 @@ function attachRemoteMedia(stream) {
     }
   } catch (_) {}
   updateCallDiag();
-  if (document.getElementById("miniCallBar")?.classList.contains("active")) {
+  const _mcb1 = document.getElementById("miniCallBar");
+  if (_mcb1 && _mcb1.classList.contains("active")) {
     syncFloatingPip();
   }
 }
@@ -2369,6 +2533,25 @@ async function startCall(withVideo, opts = {}) {
   }
 
   const stayInGame = !!(opts.inGame || isInActiveGame());
+  if (typeof gameState !== "undefined" && gameState.waitingAccept && typeof showGameMenu === "function") {
+    showGameMenu(false);
+  }
+  if (state.pc) {
+    try { state.pc.close(); } catch (_) {}
+    state.pc = null;
+  }
+  if (state.localStream) {
+    state.localStream.getTracks().forEach(t => t.stop());
+    state.localStream = null;
+  }
+  stopDialTone();
+  clearAllPendingInvites(true);
+  if (state.pendingOffer) {
+    state.pendingOffer = null;
+    const igb0 = document.getElementById("inGameCallBanner");
+    if (igb0) igb0.classList.remove("active");
+  }
+  const myCallSeq = (state.callSeq = (state.callSeq || 0) + 1);
   state.callTargetId = targetPhone;
   state.callTargetName = targetName;
   state.isVideoCall = !!withVideo;
@@ -2405,7 +2588,12 @@ async function startCall(withVideo, opts = {}) {
   if (remoteVid0) { remoteVid0.muted = false; remoteVid0.volume = 1.0; }
 
   try {
-    state.localStream = await acquireLocalMedia(!!withVideo);
+    const acquiredStream = await acquireLocalMedia(!!withVideo);
+    if (myCallSeq !== state.callSeq) {
+      acquiredStream.getTracks().forEach(t => t.stop());
+      return;
+    }
+    state.localStream = acquiredStream;
     // Mikrofon açıldıktan SONRA Android ses modunu uygula (AudioRecord çakışmasını önler!)
     try {
       if (window.AndroidAudio && typeof window.AndroidAudio.setCallMode === "function") {
@@ -2430,7 +2618,9 @@ async function startCall(withVideo, opts = {}) {
       offerToReceiveAudio: true,
       offerToReceiveVideo: true
     });
+    if (myCallSeq !== state.callSeq || !state.pc) return;
     await state.pc.setLocalDescription(offer);
+    if (myCallSeq !== state.callSeq) return;
 
     state.ws.send(JSON.stringify({
       type: "webrtc-offer",
@@ -2440,6 +2630,7 @@ async function startCall(withVideo, opts = {}) {
     }));
     startDialTone();
   } catch (err) {
+    if (myCallSeq !== state.callSeq) return;
     showRichToast("Mikrofon / Kamera İzni Gerekli", "Arama için tarayıcı veya telefon ayarlarından mikrofon/kamera izni ver (" + (err && err.name ? err.name : "İzin") + ").");
     endCall(false);
   }
@@ -2512,6 +2703,12 @@ function createPeerConnection(peerId) {
 }
 
 function handleIncomingOffer(msg) {
+  clearAllPendingInvites(false);
+  stopDialTone();
+  if (state.pc) {
+    try { state.pc.close(); } catch (_) {}
+    state.pc = null;
+  }
   state.pendingOffer = msg;
   state.pendingIceCandidates = [];
   state.callTargetId = msg.fromId;
@@ -2607,10 +2804,13 @@ window.rejectFromNativeLockScreen = function (reason) {
 
 async function acceptIncomingCall(stayInGame = false) {
   stopRingtone();
-  document.getElementById("inGameCallBanner")?.classList.remove("active");
+  stopDialTone();
+  const igbAcc = document.getElementById("inGameCallBanner");
+  if (igbAcc) igbAcc.classList.remove("active");
   if (!state.pendingOffer) return;
   const msg = state.pendingOffer;
   state.pendingOffer = null;
+  const myCallSeq = (state.callSeq = (state.callSeq || 0) + 1);
   const inGameMode = !!(stayInGame || isInActiveGame());
 
   state.isMuted = false;
@@ -2642,7 +2842,12 @@ async function acceptIncomingCall(stayInGame = false) {
   if (remoteVid1) { remoteVid1.muted = false; remoteVid1.volume = 1.0; }
 
   try {
-    state.localStream = await acquireLocalMedia(!!msg.withVideo);
+    const acquiredStream = await acquireLocalMedia(!!msg.withVideo);
+    if (myCallSeq !== state.callSeq) {
+      acquiredStream.getTracks().forEach(t => t.stop());
+      return;
+    }
+    state.localStream = acquiredStream;
     try {
       if (window.AndroidAudio && typeof window.AndroidAudio.setCallMode === "function") {
         window.AndroidAudio.setCallMode(true, state.isSpeakerOn);
@@ -2663,14 +2868,18 @@ async function acceptIncomingCall(stayInGame = false) {
     state.localStream.getTracks().forEach(track => state.pc.addTrack(track, state.localStream));
 
     await state.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+    if (myCallSeq !== state.callSeq || !state.pc) return;
     // KRİTİK DÜZELTME: Çalarken gelen tüm ICE adaylarını hemen ekle!
     await flushPendingIce();
+    if (myCallSeq !== state.callSeq || !state.pc) return;
 
     const answer = await state.pc.createAnswer({
       offerToReceiveAudio: true,
       offerToReceiveVideo: true
     });
+    if (myCallSeq !== state.callSeq || !state.pc) return;
     await state.pc.setLocalDescription(answer);
+    if (myCallSeq !== state.callSeq) return;
 
     state.ws.send(JSON.stringify({
       type: "webrtc-answer",
@@ -2679,6 +2888,7 @@ async function acceptIncomingCall(stayInGame = false) {
     }));
     scheduleWsAudioFallback();
   } catch (err) {
+    if (myCallSeq !== state.callSeq) return;
     showRichToast("Bağlantı Hatası", "Mikrofon veya kamera izni alınamadı (" + (err && err.name ? err.name : "Hata") + ").");
     endCall(true);
   }
@@ -2694,12 +2904,37 @@ function rejectIncomingCall() {
   endCall(false);
 }
 
+let _inviteAutoExpireTimer = null;
+function clearAllPendingInvites(stopRing = false) {
+  clearTimeout(_inviteAutoExpireTimer);
+  _inviteAutoExpireTimer = null;
+  if (stopRing && typeof stopRingtone === "function") stopRingtone();
+  if (typeof gameState !== "undefined") gameState.pendingInvite = null;
+  if (typeof partyState !== "undefined") partyState.pendingRoomInvite = null;
+  if (typeof confState !== "undefined") confState.pendingInvite = null;
+  try {
+    const gib = document.getElementById("gameInviteBanner");
+    if (gib) gib.classList.remove("open");
+    if (stopRing && !state.callTargetId && !state.pendingOffer && window.AndroidAudio && typeof window.AndroidAudio.onCallEnded === "function") {
+      window.AndroidAudio.onCallEnded();
+    }
+  } catch (_) {}
+}
+
+function armInviteAutoExpire() {
+  clearTimeout(_inviteAutoExpireTimer);
+  _inviteAutoExpireTimer = setTimeout(() => {
+    clearAllPendingInvites(true);
+  }, 45000);
+}
+
 function openCallOverlay(title, subtitle, incoming) {
   try {
+    clearAllPendingInvites(false);
     closeModal("centerNoticeModal");
     closeModal("roomInviteModal");
-    document.getElementById("gameInviteBanner")?.classList.remove("open");
-    document.getElementById("photoLightbox")?.classList.remove("open");
+    const _plb = document.getElementById("photoLightbox");
+    if (_plb) _plb.classList.remove("open");
     window.focus();
   } catch (_) {}
   document.getElementById("callTitle").textContent = title;
@@ -2801,7 +3036,7 @@ async function switchCamera() {
 
 function isInActiveGame() {
   const gm = document.getElementById("gameModal");
-  return !!(gm && gm.classList.contains("open") && typeof gameState !== "undefined" && gameState.current);
+  return !!(gm && gm.classList.contains("open") && typeof gameState !== "undefined" && gameState.current && !gameState.waitingAccept);
 }
 
 function refreshGameSideCallDock() {
@@ -2816,7 +3051,8 @@ function syncFloatingPip() {
   const pipVid = document.getElementById("pipVideo");
   const pipImg = document.getElementById("pipRelayImg");
   if (!pipBox || !pipVid) return;
-  const miniActive = document.getElementById("miniCallBar")?.classList.contains("active");
+  const _mcb2 = document.getElementById("miniCallBar");
+  const miniActive = !!(_mcb2 && _mcb2.classList.contains("active"));
   if (!miniActive || !state.callTargetId) {
     pipBox.style.display = "none";
     return;
@@ -2873,6 +3109,8 @@ function restoreCallOverlay() {
 }
 
 function endCall(notifyPeer) {
+  state.callSeq = (state.callSeq || 0) + 1;
+  stopDialTone();
   stopRingtone();
   stopWsAudioRelay(true);
   clearInterval(state.callTimerInt);
@@ -2881,6 +3119,7 @@ function endCall(notifyPeer) {
   clearTimeout(state.disconnectTimer);
   state.callTimerInt = null;
   state.callStartTs = 0;
+  const targetForNotify = state.callTargetId || (state.pendingOffer && state.pendingOffer.fromId) || null;
   try {
     if (window.AndroidAudio && typeof window.AndroidAudio.setCallMode === "function") {
       window.AndroidAudio.setCallMode(false, false);
@@ -2889,8 +3128,8 @@ function endCall(notifyPeer) {
       window.AndroidAudio.onCallEnded();
     }
   } catch (_) {}
-  if (notifyPeer && state.callTargetId && state.ws && state.ws.readyState === WebSocket.OPEN) {
-    state.ws.send(JSON.stringify({ type: "call-end", toId: state.callTargetId }));
+  if (notifyPeer && targetForNotify && state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify({ type: "call-end", toId: targetForNotify }));
   }
   if (state.pc) {
     try { state.pc.close(); } catch (_) {}
@@ -2901,6 +3140,7 @@ function endCall(notifyPeer) {
     state.localStream = null;
   }
   state.remoteStream = null;
+  state.pendingOffer = null;
   state.pendingIceCandidates = [];
   const badge = document.getElementById("callTypeBadge");
   if (badge) badge.style.display = "none";
@@ -2920,10 +3160,12 @@ function endCall(notifyPeer) {
   if (pipBox) pipBox.style.display = "none";
   if (pipVid) pipVid.srcObject = null;
   if (pipImg) { pipImg.style.display = "none"; pipImg.removeAttribute("src"); }
-  document.getElementById("inGameCallBanner")?.classList.remove("active");
+  const igbEnd = document.getElementById("inGameCallBanner");
+  if (igbEnd) igbEnd.classList.remove("active");
   document.getElementById("callOverlay").classList.remove("open");
   document.getElementById("miniCallBar").classList.remove("active");
   state.callTargetId = null;
+  state.callTargetName = "";
   state.isMuted = false;
   state.isCamOff = false;
   refreshGameSideCallDock();
@@ -2952,7 +3194,9 @@ function connectWS() {
   };
 
   ws.onmessage = async (event) => {
-    const msg = JSON.parse(event.data);
+    let msg;
+    try { msg = JSON.parse(event.data); } catch (_) { return; }
+    try {
 
     if (msg.type === "auth-error") {
       state.myAuthToken = "";
@@ -2998,6 +3242,8 @@ function connectWS() {
         state.incomingRequests = state.incomingRequests.filter(x => x.fromId !== req.fromId);
         state.incomingRequests.unshift(req);
         renderFriendRequests();
+        renderContacts();
+        renderMessages();
         if (typeof playGameSound === "function") playGameSound("turn");
         showRichToast("🤝 Yeni Bağlantı İsteği", `${req.fromName || req.fromPhone} seni kişi listesine eklemek istiyor — üstten Onayla veya Reddet!`);
         if (document.hidden) {
@@ -3009,6 +3255,8 @@ function connectWS() {
         state.outgoingRequests = state.outgoingRequests.filter(x => x.toId !== msg.toId);
         state.outgoingRequests.unshift({ toId: msg.toId, toPhone: msg.toPhone, toName: msg.toName, ts: Date.now() });
         renderFriendRequests();
+        renderContacts();
+        renderMessages();
         if (msg.registered) {
           showCenterAlert("📨", "Bağlantı İsteği Gönderildi", `${msg.toName || msg.toPhone} isteğini onayladığında otomatik olarak listene eklenecek!`);
         } else {
@@ -3024,6 +3272,8 @@ function connectWS() {
         const added = ensureApprovedContact(p);
         renderFriendRequests();
         renderContacts();
+        renderChatHeader();
+        renderMessages();
         if (typeof playGameSound === "function") playGameSound("turn");
         showRichToast("✅ Bağlantı Onaylandı!", `${(added && added.name) || p.name} artık listende — mesajlaşıp arayabilirsin!`);
       }
@@ -3031,12 +3281,36 @@ function connectWS() {
       if (msg.fromId) {
         state.outgoingRequests = state.outgoingRequests.filter(x => x.toId !== msg.fromId);
         renderFriendRequests();
+        renderContacts();
+        renderMessages();
         showCenterAlert("✖️", "Bağlantı İsteği Reddedildi", `${msg.fromName || formatPhone(msg.fromId)} bağlantı isteğini onaylamadı.`);
       }
     } else if (msg.type === "friend-requests-sync") {
       if (msg.incomingRequests) state.incomingRequests = msg.incomingRequests;
       if (msg.outgoingRequests) state.outgoingRequests = msg.outgoingRequests;
       renderFriendRequests();
+      renderContacts();
+      renderMessages();
+    } else if (msg.type === "friend-removed") {
+      if (msg.fromId) {
+        const rmNorm = normalizePhone(msg.fromId);
+        state.friends.delete(rmNorm);
+        state.contacts = state.contacts.filter(c => normalizePhone(c.phone) !== rmNorm && c.id !== rmNorm);
+        saveLocal();
+        if (state.activeContactId === rmNorm) state.activeContactId = null;
+        renderContacts();
+        renderChatHeader();
+        renderMessages();
+      }
+    } else if (msg.type === "invite-cancelled") {
+      const fromNorm = normalizePhone(msg.fromId);
+      const matchesGame = typeof gameState !== "undefined" && gameState.pendingInvite && normalizePhone(gameState.pendingInvite.fromId) === fromNorm;
+      const matchesRoom = typeof partyState !== "undefined" && partyState.pendingRoomInvite && normalizePhone(partyState.pendingRoomInvite.fromId) === fromNorm;
+      const matchesConf = typeof confState !== "undefined" && confState.pendingInvite && normalizePhone(confState.pendingInvite.fromId) === fromNorm;
+      if (matchesGame || matchesRoom || matchesConf) {
+        clearAllPendingInvites(true);
+        showRichToast("✖️ Davet İptal Edildi", `${msg.fromName || "Karşı taraf"} daveti iptal etti.`);
+      }
     } else if (msg.type === "friend-error") {
       showCenterAlert("🔒", "Bağlantı Onayı Gerekli", msg.message || "Önce karşı tarafın bağlantı isteğini onaylaması gerekiyor.");
     } else if (msg.type === "presence") {
@@ -3211,6 +3485,9 @@ function connectWS() {
     ) {
       handleGameWSMessage(msg);
     }
+    } catch (wsErr) {
+      console.error("[WS MSG]", msg && msg.type, wsErr);
+    }
   };
 
   ws.onclose = () => {
@@ -3312,7 +3589,8 @@ function requestInstantCallPermissions() {
 let loginPhoneCheckTimer = null;
 function checkLoginPhoneHint() {
   clearTimeout(loginPhoneCheckTimer);
-  const raw = document.getElementById("loginPhone")?.value || "";
+  const _lph = document.getElementById("loginPhone");
+  const raw = (_lph && _lph.value) || "";
   const norm = normalizePhone(raw);
   const hint = document.getElementById("loginPinHint");
   if (!hint) return;
@@ -3359,7 +3637,8 @@ function completeLogin(skipSaveFlag) {
   const name = document.getElementById("loginName").value.trim() || "Misafir";
   const rawPhone = document.getElementById("loginPhone").value.trim();
   const norm = normalizePhone(rawPhone);
-  const typedPin = (document.getElementById("loginPin")?.value || "").trim();
+  const _lpin = document.getElementById("loginPin");
+  const typedPin = ((_lpin && _lpin.value) || "").trim();
   if (!norm || norm.length < 7) {
     showRichToast("Numara Gerekli", "Lütfen geçerli bir telefon numarası gir (örn: 0532 123 45 67).");
     return;
@@ -3368,7 +3647,8 @@ function completeLogin(skipSaveFlag) {
   const isSameAuthedUser = !!(prevId && prevId === norm && state.myAuthToken);
   if (!skipSaveFlag && !isSameAuthedUser && typedPin.length < 4) {
     showRichToast("🔒 Şifre (PIN) Gerekli", "Hesabını korumak için en az 4 haneli kişisel şifreni gir veya belirle.");
-    document.getElementById("loginPin")?.focus();
+    const _lpinF = document.getElementById("loginPin");
+    if (_lpinF) _lpinF.focus();
     return;
   }
   if (typedPin && typedPin.length < 4) {

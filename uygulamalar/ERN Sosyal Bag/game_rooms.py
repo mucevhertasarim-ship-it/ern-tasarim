@@ -602,4 +602,112 @@ async def handle_party_game_message(mtype: str, data: dict, my_phone: str, clien
         await broadcast_vk(rc, clients)
         return True
 
+    if mtype == "uno-leave":
+        rc = str(data.get("roomCode") or "").strip().upper()[:20]
+        await _remove_from_uno(rc, my_phone, my_name, clients)
+        return True
+
+    if mtype == "dixit-leave":
+        rc = str(data.get("roomCode") or "").strip().upper()[:20]
+        await _remove_from_dixit(rc, my_phone, my_name, clients)
+        return True
+
+    if mtype == "vk-leave":
+        rc = str(data.get("roomCode") or "").strip().upper()[:20]
+        await _remove_from_vk(rc, my_phone, my_name, clients)
+        return True
+
     return False
+
+
+async def _notify_party_leave(pids: list[str], game: str, from_id: str, from_name: str, clients: dict) -> None:
+    payload = json.dumps({
+        "type": "game-leave",
+        "game": game,
+        "fromId": from_id,
+        "fromName": from_name,
+        "disconnected": True,
+    }, ensure_ascii=False)
+    for pid in pids:
+        if pid in clients:
+            try:
+                await clients[pid]["ws"].send_str(payload)
+            except Exception:
+                pass
+
+
+async def _remove_from_uno(rc: str, phone: str, leaving_name: str, clients: dict) -> None:
+    room = UNO_ROOMS.get(rc)
+    if not room or phone not in room.get("players", {}):
+        return
+    was_playing = room.get("status") == "playing"
+    room["players"].pop(phone, None)
+    if phone in room.get("order", []):
+        idx = room["order"].index(phone)
+        room["order"].remove(phone)
+        if room["order"] and idx < room.get("turnIdx", 0):
+            room["turnIdx"] = max(0, room["turnIdx"] - 1)
+    if not room["players"]:
+        UNO_ROOMS.pop(rc, None)
+        return
+    if room.get("hostId") == phone:
+        room["hostId"] = room["order"][0] if room["order"] else next(iter(room["players"].keys()))
+    room["lastLog"] = f"{leaving_name} odadan ayrıldı."
+    if was_playing and len(room["players"]) < 2:
+        room["status"] = "lobby"
+        await _notify_party_leave(list(room["players"].keys()), "uno", phone, leaving_name, clients)
+    await broadcast_uno(rc, clients)
+
+
+async def _remove_from_dixit(rc: str, phone: str, leaving_name: str, clients: dict) -> None:
+    room = DIXIT_ROOMS.get(rc)
+    if not room or phone not in room.get("players", {}):
+        return
+    was_playing = room.get("phase") != "lobby"
+    room["players"].pop(phone, None)
+    if phone in room.get("order", []):
+        room["order"].remove(phone)
+    room.get("tableCards", {}).pop(phone, None)
+    room.get("votes", {}).pop(phone, None)
+    if not room["players"]:
+        DIXIT_ROOMS.pop(rc, None)
+        return
+    if room.get("hostId") == phone:
+        room["hostId"] = room["order"][0] if room["order"] else next(iter(room["players"].keys()))
+    if was_playing and len(room["players"]) < 2:
+        room["phase"] = "lobby"
+        await _notify_party_leave(list(room["players"].keys()), "dixit", phone, leaving_name, clients)
+    await broadcast_dixit(rc, clients)
+
+
+async def _remove_from_vk(rc: str, phone: str, leaving_name: str, clients: dict) -> None:
+    room = VK_ROOMS.get(rc)
+    if not room or phone not in room.get("players", {}):
+        return
+    was_playing = room.get("phase") not in ("lobby", "ended")
+    room["players"].pop(phone, None)
+    room.get("nightActed", set()).discard(phone)
+    room.get("dayVotes", {}).pop(phone, None)
+    if not room["players"]:
+        VK_ROOMS.pop(rc, None)
+        return
+    if room.get("hostId") == phone:
+        room["hostId"] = next(iter(room["players"].keys()))
+    room["lastNews"] = f"{leaving_name} köyden ayrıldı."
+    if was_playing and len(room["players"]) < 3:
+        room["phase"] = "lobby"
+        await _notify_party_leave(list(room["players"].keys()), "vampir", phone, leaving_name, clients)
+    await broadcast_vk(rc, clients)
+
+
+async def cleanup_party_player(phone: str, clients: dict, leaving_name: str = "") -> None:
+    nm = leaving_name or phone
+    for rc in list(UNO_ROOMS.keys()):
+        if phone in UNO_ROOMS.get(rc, {}).get("players", {}):
+            await _remove_from_uno(rc, phone, nm, clients)
+    for rc in list(DIXIT_ROOMS.keys()):
+        if phone in DIXIT_ROOMS.get(rc, {}).get("players", {}):
+            await _remove_from_dixit(rc, phone, nm, clients)
+    for rc in list(VK_ROOMS.keys()):
+        if phone in VK_ROOMS.get(rc, {}).get("players", {}):
+            await _remove_from_vk(rc, phone, nm, clients)

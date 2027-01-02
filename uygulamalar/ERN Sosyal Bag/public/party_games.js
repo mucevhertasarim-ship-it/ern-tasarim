@@ -29,6 +29,7 @@ launchGame = function (kind) {
 const _origAcceptInvite = acceptGameInvite;
 acceptGameInvite = function () {
   if (partyState.pendingRoomInvite) {
+    if (typeof stopRingtone === "function") stopRingtone();
     const inv = partyState.pendingRoomInvite;
     partyState.pendingRoomInvite = null;
     document.getElementById("gameInviteBanner").classList.remove("open");
@@ -109,8 +110,8 @@ handleGameWSMessage = function (msg) {
     return;
   }
   if (msg.type === "room-invite") {
+    if (typeof clearAllPendingInvites === "function") clearAllPendingInvites(false);
     partyState.pendingRoomInvite = msg;
-    gameState.pendingInvite = null;
     try {
       if (window.AndroidAudio && typeof window.AndroidAudio.shouldAutoAcceptCall === "function" && window.AndroidAudio.shouldAutoAcceptCall()) {
         acceptGameInvite();
@@ -127,6 +128,7 @@ handleGameWSMessage = function (msg) {
     document.getElementById("gameInviteTitle").textContent = `${title} Oynamak İstiyor!`;
     document.getElementById("gameInviteDesc").textContent = `${msg.fromName} seni "${msg.roomCode}" odasına davet ediyor.`;
     document.getElementById("gameInviteBanner").classList.add("open");
+    if (typeof armInviteAutoExpire === "function") armInviteAutoExpire();
     return;
   }
   if (msg.type === "room-invite-sent") {
@@ -173,7 +175,8 @@ function openRoomInviteModal(game, roomCode) {
 
 function renderRoomInviteList() {
   const listEl = document.getElementById("roomInviteList");
-  const q = ((document.getElementById("roomInviteSearch")?.value) || "").trim().toLowerCase();
+  const _ris = document.getElementById("roomInviteSearch");
+  const q = ((_ris && _ris.value) || "").trim().toLowerCase();
   const all = getInviteCandidates();
   const onlineAll = all.filter(p => p.online);
   const filtered = q
@@ -263,6 +266,7 @@ function sendRoomInvites() {
     showRichToast("Seçim Yok", "Davet göndermek için listeden en az 1 çevrimiçi arkadaşa tıkla.");
     return;
   }
+  if (typeof clearAllPendingInvites === "function") clearAllPendingInvites(true);
   if (state.ws && state.ws.readyState === WebSocket.OPEN) {
     state.ws.send(JSON.stringify({
       type: "room-invite",
@@ -463,7 +467,8 @@ function pickDixitCard(cid) {
 }
 
 function sendDixitClue() {
-  const clue = (document.getElementById("dixitClueIn")?.value || "").trim();
+  const _dci = document.getElementById("dixitClueIn");
+  const clue = ((_dci && _dci.value) || "").trim();
   if (!partyState.dixitSelectedCard || !clue) {
     showRichToast("Eksik Seçim", "Önce bir kart seç ve kısa bir ipucu cümlesi yaz!");
     return;
