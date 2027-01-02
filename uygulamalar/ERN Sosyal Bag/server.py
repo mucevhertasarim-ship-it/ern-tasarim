@@ -1,7 +1,9 @@
 import asyncio
+import hashlib
 import json
 import os
 import re
+import secrets
 import socket
 import time
 from pathlib import Path
@@ -37,6 +39,10 @@ GAME_LABELS = {
     "dixit": "Dixit",
     "vampir": "Vampir Köylü",
 }
+
+
+def hash_pin(pin: str, salt: str) -> str:
+    return hashlib.sha256(f"{salt}:{pin}".encode("utf-8")).hexdigest()
 
 
 def is_bg_online(phone: str) -> bool:
@@ -238,6 +244,40 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 else:
                     name = (raw_name or "Misafir")[:40]
 
+                # Ücretsiz Kişisel Şifre (PIN) Doğrulaması — başkasının numarasıyla girişi engeller!
+                raw_pin = str(data.get("pin") or "").strip()
+                new_pin = str(data.get("newPin") or "").strip()
+                auth_token = str(data.get("authToken") or "").strip()
+                stored_hash = str(existing_user.get("pinHash") or "")
+                stored_salt = str(existing_user.get("pinSalt") or "")
+                stored_tokens = list(existing_user.get("authTokens") or [])
+                session_token = auth_token if (auth_token and auth_token in stored_tokens) else ""
+
+                if stored_hash:
+                    if not session_token:
+                        if raw_pin and stored_salt and hash_pin(raw_pin, stored_salt) == stored_hash:
+                            session_token = secrets.token_hex(24)
+                            stored_tokens = (stored_tokens + [session_token])[-8:]
+                        else:
+                            await ws.send_str(json.dumps({
+                                "type": "auth-error",
+                                "needPin": True,
+                                "message": "🔒 Bu telefon numarası kişisel şifre (PIN) ile korunuyor. Lütfen doğru şifreni gir.",
+                            }, ensure_ascii=False))
+                            continue
+                    if new_pin and len(new_pin) >= 4:
+                        stored_salt = secrets.token_hex(12)
+                        stored_hash = hash_pin(new_pin, stored_salt)
+                        session_token = secrets.token_hex(24)
+                        stored_tokens = [session_token]
+                else:
+                    pin_to_set = new_pin if len(new_pin) >= 4 else (raw_pin if len(raw_pin) >= 4 else "")
+                    if pin_to_set:
+                        stored_salt = secrets.token_hex(12)
+                        stored_hash = hash_pin(pin_to_set, stored_salt)
+                        session_token = secrets.token_hex(24)
+                        stored_tokens = [session_token]
+
                 raw_photo = data.get("photo")
                 if isinstance(raw_photo, str) and raw_photo.startswith("data:image/") and len(raw_photo) < 120_000:
                     photo = raw_photo
@@ -261,6 +301,9 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                     "displayPhone": disp,
                     "name": name,
                     "photo": photo,
+                    "pinHash": stored_hash,
+                    "pinSalt": stored_salt,
+                    "authTokens": stored_tokens,
                     "lastSeen": int(time.time() * 1000),
                 }
                 save_store(STORE)
@@ -281,6 +324,8 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                     "myId": my_phone,
                     "name": name,
                     "displayPhone": disp,
+                    "authToken": session_token,
+                    "hasPin": bool(stored_hash),
                     "history": history,
                 }, ensure_ascii=False))
                 await broadcast_presence()
@@ -1022,11 +1067,20 @@ async def poll_handler(request: web.Request) -> web.Response:
     )
 
 
+async def check_phone_handler(request: web.Request) -> web.Response:
+    norm = normalize_phone(request.query.get("phone", ""))
+    user = STORE.get("users", {}).get(norm) if norm else None
+    return web.json_response(
+        {"registered": bool(user), "hasPin": bool(user and user.get("pinHash"))},
+        headers={"Access-Control-Allow-Origin": "*"},
+    )
+
+
 async def info_handler(_request: web.Request) -> web.Response:
     return web.json_response(
         {
             "app": "ERN Sosyal Bağ",
-            "version": "2.5.0",
+            "version": "2.6.0",
             "localIp": get_local_ip(),
             "port": PORT,
             "downloadUrl": "https://erntasarim.com/uygulamalar",
@@ -1039,6 +1093,7 @@ def create_app() -> web.Application:
     app = web.Application(middlewares=[no_cache_middleware])
     app.router.add_get("/", index_handler)
     app.router.add_get("/api/info", info_handler)
+    app.router.add_get("/api/check-phone", check_phone_handler)
     app.router.add_get("/api/poll", poll_handler)
     app.router.add_get("/api/lookup", lookup_handler)
     app.router.add_post("/api/sync-contacts", sync_contacts_handler)

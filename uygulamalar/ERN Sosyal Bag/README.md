@@ -1,13 +1,12 @@
-# ERN Sosyal Bağ
+# ERN Sosyal Bağ (v2.7)
 
-Aile, akraba ve yakın çevre için geliştirilmiş, reklamsız, sade ve özelleştirilebilir özel iletişim & oyun uygulaması.
+Aile, akraba ve yakın çevre için geliştirilmiş, reklamsız, sade, şifre korumalı özel iletişim, konferans ve oyun uygulaması.
 
 🌐 **İndirme / Uygulama Sayfası:** [erntasarim.com/uygulamalar](https://erntasarim.com/uygulamalar)
 
 ## Özellikler
-- **Çemberler:** Tümü, Aile, Akraba, Arkadaş veya kendi oluşturduğun özel çemberler.
-- **Telefon Numarasıyla Otomatik Eşleşme:** Numara eklendiğinde ERN Sosyal Bağ yüklü olan kişiler otomatik algılanır.
-- **Yazılı Mesaj, Fotoğraf & Sesli Mesaj:** Üstten açılan resimli bildirim önizlemesi ve sınırsız toplu duyuru.
-- **Canlı Sesli & Görüntülü Arama:** WebRTC P2P (cihazdan cihaza şifreli bağlantı).
-- **Kişiselleştirme:** Özel arka plan rengi, tema rengi, yazı tipi/boyutu ve kişiye özel fotoğraf çerçeveleri (Kırık Kare, Kalp, Yuvarlak, Yıldız).
-- **6 Karşılıklı Oyun:** Dokuz Taş, Türk Daması, Satranç, İsim-Şehir (6 kategori: İsim, Şehir, Hayvan, Bitki, Eşya, Artist), Kelime Avı ve 150 soruluk kademeli Bilgi Yarışması (50 Kolay, 50 Orta, 50 Zor).
+- **Ücretsiz Kişisel Şifre (PIN) Korumalı Giriş:** İlk girişte belirlenen şifre ile başkasının numaranı kullanmasını engeller; kendi cihazında bir daha sormaz.
+- **Sade Rehber & Otomatik Eşleşme:** Numara eklendiğinde veya telefon rehberi tarandığında ERN Sosyal Bağ kullanıcıları `✓` onay işaretiyle otomatik görünür.
+- **Mesaj, Fotoğraf & Sesli Mesaj:** Basılı tut çoklu seç/sil, canlı dönen fotoğraf yükleme göstergesi, karşı tarafta "görüntü gönderiyor..." bildirimi ve sınırsız toplu duyuru.
+- **Canlı Sesli & Görüntülü Arama + Sınırsız Konferans:** WebRTC P2P + otomatik yedek sunucu rölesi, oyun oynarken kenar boşluğunda canlı arama/kamera paneli, telefon zil sesiyle tam uyum ve her şeyin üstünde açılan kilit ekranı çağrı arayüzü.
+- **10 Karşılıklı & Grup Oyunu (Tam Ekran & Ses Efektli):** Tavla (Erkek & Kız Tavlası), Türk Daması, Satranç, Dokuz Taş (Kamera Üstünde AR Modu), İsim-Şehir (6 kategori), Kelime Avı, 150 Soruluk Kademeli Bilgi Yarışması, UNO, Dixit ve Vampir Köylü.

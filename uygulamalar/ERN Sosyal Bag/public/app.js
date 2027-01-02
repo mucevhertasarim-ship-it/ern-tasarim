@@ -34,6 +34,9 @@ const state = {
   myName: localStorage.getItem("oc_name") || "",
   myPhone: localStorage.getItem("oc_phone") || "",
   myPhoto: localStorage.getItem("oc_my_photo") || "",
+  myAuthToken: localStorage.getItem("oc_auth_token") || "",
+  pendingPin: "",
+  pendingNewPin: "",
   typingPeers: {},
   photoSendingPeers: {},
   readPeers: new Set(),
@@ -2837,15 +2840,40 @@ function connectWS() {
       type: "join",
       name: state.myName,
       phone: state.myPhone,
-      photo: state.myPhoto || ""
+      photo: state.myPhoto || "",
+      pin: state.pendingPin || "",
+      newPin: state.pendingNewPin || "",
+      authToken: state.myAuthToken || ""
     }));
   };
 
   ws.onmessage = async (event) => {
     const msg = JSON.parse(event.data);
 
+    if (msg.type === "auth-error") {
+      state.myAuthToken = "";
+      state.pendingPin = "";
+      state.pendingNewPin = "";
+      localStorage.removeItem("oc_auth_token");
+      localStorage.removeItem("oc_logged_in");
+      const pinEl = document.getElementById("loginPin");
+      if (pinEl) { pinEl.value = ""; setTimeout(() => pinEl.focus(), 120); }
+      const hintEl = document.getElementById("loginPinHint");
+      if (hintEl) hintEl.textContent = msg.message || "🔒 Hatalı şifre! Lütfen doğru şifreni gir.";
+      openModal("loginModal");
+      showCenterAlert("🔒", "Şifre Doğrulaması Gerekli", msg.message || "Bu numara şifreyle korunuyor. Lütfen doğru kişisel şifreni (PIN) gir.");
+      return;
+    }
+
     if (msg.type === "joined") {
       state.myId = msg.myId;
+      state.pendingPin = "";
+      state.pendingNewPin = "";
+      if (msg.authToken) {
+        state.myAuthToken = msg.authToken;
+        localStorage.setItem("oc_auth_token", msg.authToken);
+      }
+      localStorage.setItem("oc_logged_in", "1");
       state.messages = msg.history || [];
       try {
         if (window.AndroidAudio && typeof window.AndroidAudio.registerBackgroundPhone === "function") {
@@ -3108,17 +3136,45 @@ function requestInstantCallPermissions() {
   }
 }
 
+let loginPhoneCheckTimer = null;
+function checkLoginPhoneHint() {
+  clearTimeout(loginPhoneCheckTimer);
+  const raw = document.getElementById("loginPhone")?.value || "";
+  const norm = normalizePhone(raw);
+  const hint = document.getElementById("loginPinHint");
+  if (!hint) return;
+  if (!norm || norm.length < 7) {
+    hint.textContent = "İlk girişte şifreni belirlersin — başkası numaranla giremez, sende bir daha sormaz.";
+    return;
+  }
+  loginPhoneCheckTimer = setTimeout(async () => {
+    try {
+      const r = await fetch(`/api/check-phone?phone=${encodeURIComponent(norm)}`);
+      const d = await r.json();
+      if (d.hasPin) {
+        hint.textContent = "🔒 Bu numara şifreyle korunuyor — kayıtlı kişisel şifreni (PIN) gir.";
+      } else {
+        hint.textContent = "🆕 Yeni numara — kendine en az 4 haneli kişisel şifre (PIN) belirle.";
+      }
+    } catch (_) {}
+  }, 220);
+}
+
 function openLoginSettings() {
   const titleEl = document.getElementById("loginModalTitle");
   const descEl = document.getElementById("loginModalDesc");
   const closeBtn = document.getElementById("loginModalCloseBtn");
   const subBtn = document.getElementById("loginSubmitBtn");
   if (titleEl) titleEl.textContent = "⚙️ Profil ve Ayarlar";
-  if (descEl) descEl.textContent = "Buradan fotoğrafını, adını, numaranı ve zil sesini dilediğin zaman değiştirebilirsin.";
+  if (descEl) descEl.textContent = "Buradan fotoğrafını, adını, numaranı, kişisel şifreni ve zil sesini değiştirebilirsin.";
   if (closeBtn) closeBtn.style.display = "inline-flex";
   if (subBtn) subBtn.textContent = "✓ Bilgileri Kaydet";
   document.getElementById("loginName").value = state.myName || "";
   document.getElementById("loginPhone").value = state.myPhone || "";
+  const pinEl = document.getElementById("loginPin");
+  const hintEl = document.getElementById("loginPinHint");
+  if (pinEl) pinEl.value = "";
+  if (hintEl) hintEl.textContent = "Şifreni değiştirmek istemiyorsan boş bırakabilirsin (değiştirmek için yeni 4+ haneli şifre yaz).";
   const drSel = document.getElementById("defaultRingtoneSelect");
   if (drSel) drSel.value = getDefaultRingtone();
   renderMyProfilePreview();
@@ -3130,33 +3186,51 @@ function completeLogin(skipSaveFlag) {
   const name = document.getElementById("loginName").value.trim() || "Misafir";
   const rawPhone = document.getElementById("loginPhone").value.trim();
   const norm = normalizePhone(rawPhone);
+  const typedPin = (document.getElementById("loginPin")?.value || "").trim();
   if (!norm || norm.length < 7) {
     showRichToast("Numara Gerekli", "Lütfen geçerli bir telefon numarası gir (örn: 0532 123 45 67).");
+    return;
+  }
+  const prevId = state.myId;
+  const isSameAuthedUser = !!(prevId && prevId === norm && state.myAuthToken);
+  if (!skipSaveFlag && !isSameAuthedUser && typedPin.length < 4) {
+    showRichToast("🔒 Şifre (PIN) Gerekli", "Hesabını korumak için en az 4 haneli kişisel şifreni gir veya belirle.");
+    document.getElementById("loginPin")?.focus();
+    return;
+  }
+  if (typedPin && typedPin.length < 4) {
+    showRichToast("🔒 Şifre Çok Kısa", "Yeni şifre en az 4 karakter olmalı.");
     return;
   }
   const drSel = document.getElementById("defaultRingtoneSelect");
   if (drSel && drSel.value) {
     localStorage.setItem("oc_ringtone", drSel.value);
   }
-  const prevId = state.myId;
+  if (prevId && prevId !== norm) {
+    state.myAuthToken = "";
+    localStorage.removeItem("oc_auth_token");
+  }
+  state.pendingPin = isSameAuthedUser ? "" : typedPin;
+  state.pendingNewPin = isSameAuthedUser ? typedPin : "";
   state.myName = name;
   state.myPhone = formatPhone(rawPhone);
   state.myId = norm;
   if (!skipSaveFlag) {
     localStorage.setItem("oc_name", state.myName);
     localStorage.setItem("oc_phone", state.myPhone);
-    localStorage.setItem("oc_logged_in", "1");
   }
   closeModal("loginModal");
   document.getElementById("networkStatus").textContent = "🟢 Çevrimiçi";
   if (state.ws && state.ws.readyState === WebSocket.OPEN) {
     if (prevId && prevId === norm) {
-      // Numara değişmediyse bağlantıyı koparmadan anında tüm cihazlara yeni ad & fotoğrafı yayınla!
       state.ws.send(JSON.stringify({
         type: "join",
         name: state.myName,
         phone: state.myPhone,
-        photo: state.myPhoto || ""
+        photo: state.myPhoto || "",
+        pin: state.pendingPin || "",
+        newPin: state.pendingNewPin || "",
+        authToken: state.myAuthToken || ""
       }));
     } else {
       state.ws.close();

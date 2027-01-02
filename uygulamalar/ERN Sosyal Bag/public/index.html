@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/static/logo.png" />
   <link rel="icon" type="image/png" href="/static/logo.png" />
   <title>ERN Sosyal Bağ</title>
-  <link rel="stylesheet" href="/static/style.css?v=45" />
+  <link rel="stylesheet" href="/static/style.css?v=47" />
 </head>
 <body>
   <!-- Kalp Çerçeve için Responsive SVG ClipPath -->
@@ -266,7 +266,12 @@
       </div>
       <div class="field">
         <label>Telefon Numaran</label>
-        <input id="loginPhone" type="tel" placeholder="Örn: 0532 123 45 67" onkeydown="if(event.key==='Enter') completeLogin()" />
+        <input id="loginPhone" type="tel" placeholder="Örn: 0532 123 45 67" oninput="checkLoginPhoneHint()" onkeydown="if(event.key==='Enter') completeLogin()" />
+      </div>
+      <div class="field">
+        <label id="loginPinLabel">🔒 Kişisel Şifre / PIN (Ücretsiz Hesap Koruması)</label>
+        <input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="En az 4 haneli şifre belirle / gir" onkeydown="if(event.key==='Enter') completeLogin()" />
+        <div id="loginPinHint" style="font-size:11.5px;color:var(--muted);">İlk girişte şifreni belirlersin — başkası numaranla giremez, sende bir daha sormaz.</div>
       </div>
       <div class="field">
         <label>🔔 Varsayılan Zil Sesi</label>
@@ -292,6 +297,9 @@
         </div>
         <button type="button" class="btn btn-sm" style="margin-top:6px;width:100%;" onclick="requestInstantCallPermissions()">📱 Kilit Ekranında Anında Açma İzni (Android)</button>
         <div id="permStatusBox" style="display:none;margin-top:6px;font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);line-height:1.6;"></div>
+      </div>
+      <div style="padding:10px 12px;border-radius:12px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.38);font-size:12px;line-height:1.5;color:var(--text);">
+        <strong>🔒 Gizlilik ve İzin Bilgilendirmesi:</strong> Uygulamanın istediği mikrofon, kamera, rehber ve bildirim izinleri <strong>yalnızca sizin kendi kullanımınız</strong> (sesli/görüntülü görüşme, mesajlaşma ve yakınlarınızı görme) için gereklidir. Verileriniz hiçbir şekilde başkalarıyla paylaşılmaz.
       </div>
       <button id="loginSubmitBtn" class="btn btn-primary" style="padding:11px;" onclick="completeLogin()">Kaydet ve Devam Et →</button>
     </div>
@@ -682,10 +690,10 @@
     <img id="photoLightboxImg" src="" alt="Fotoğraf" onclick="event.stopPropagation()" style="max-width:96vw;max-height:90dvh;border-radius:12px;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,0.75);" />
   </div>
 
-  <script src="/static/app.js?v=45"></script>
-  <script src="/static/games.js?v=45"></script>
-  <script src="/static/party_games.js?v=45"></script>
-  <script src="/static/tavla.js?v=45"></script>
-  <script src="/static/conference.js?v=45"></script>
+  <script src="/static/app.js?v=47"></script>
+  <script src="/static/games.js?v=47"></script>
+  <script src="/static/party_games.js?v=47"></script>
+  <script src="/static/tavla.js?v=47"></script>
+  <script src="/static/conference.js?v=47"></script>
 </body>
 </html>
