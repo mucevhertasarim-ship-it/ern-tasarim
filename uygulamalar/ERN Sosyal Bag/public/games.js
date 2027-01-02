@@ -140,7 +140,6 @@ function launchGame(kind) {
     }));
   }
 
-  showRichToast("🎮 Davet Gönderildi", `${gameState.peerName} kabul edince oyun başlayacak!`);
   startBoardGame(kind, true);
 }
 
@@ -155,10 +154,11 @@ function startBoardGame(kind, waiting = false) {
   if (qvid) qvid.style.display = gameState.peerId ? "inline-flex" : "none";
   document.getElementById("gameMenuView").style.display = "none";
   document.getElementById("gamePlayView").style.display = "flex";
+  if (typeof setBoardFullscreen === "function") setBoardFullscreen(true);
 
   if (kind === "morris") { initMorris(); renderMorris(); }
-  else if (kind === "dama") { initDama(); if (typeof setBoardFullscreen === "function") setBoardFullscreen(true); renderDama(); }
-  else if (kind === "chess") { initChess(); if (typeof setBoardFullscreen === "function") setBoardFullscreen(true); renderChess(); }
+  else if (kind === "dama") { initDama(); renderDama(); }
+  else if (kind === "chess") { initChess(); renderChess(); }
   else if (kind === "hangman") { initHangman(); renderHangman(); }
   else if (kind === "quiz") { initQuiz(); renderQuiz(); }
 }
@@ -185,12 +185,34 @@ function playGameSound(kind) {
   } catch (_) {}
 }
 
-function playOutcomeSound(winnerSideOrBool) {
-  if (winnerSideOrBool === true || winnerSideOrBool === gameState.mySide) {
+function playOutcomeSound(winnerSideOrBool, customWinnerName) {
+  const won = (winnerSideOrBool === true || winnerSideOrBool === gameState.mySide);
+  if (won) {
     playGameSound("win");
+    if (typeof showCenterAlert === "function") {
+      showCenterAlert("🏆", "Tebrikler, Kazandın!", `${GAME_TITLES[gameState.current] || "Oyun"} galibi sensin!`);
+    }
   } else if (winnerSideOrBool) {
     playGameSound("lose");
+    if (typeof showCenterAlert === "function") {
+      const wName = customWinnerName || gameState.peerName || "Rakip";
+      showCenterAlert("🎮", "Oyun Bitti", `Bu turu ${wName} kazandı. Tekrar oynayabilirsiniz!`);
+    }
   }
+}
+
+function renderWaitingOverlayHtml() {
+  if (!gameState.waitingAccept) return "";
+  return `
+    <div style="position:fixed;inset:0;z-index:6500;background:rgba(7,13,31,0.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;">
+      <div style="background:var(--surface);border:1.5px solid #d4af37;border-radius:18px;padding:22px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 16px 48px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:12px;">
+        <div style="font-size:40px;">⏳</div>
+        <div style="font-size:17px;font-weight:800;color:#f3d27a;">${escapeHtml(GAME_TITLES[gameState.current] || "Oyun")} Daveti Gönderildi</div>
+        <div style="font-size:13.5px;color:var(--muted);line-height:1.45;"><strong>${escapeHtml(gameState.peerName || "Arkadaşın")}</strong> kabul edince oyun iki tarafta da anında başlayacak!</div>
+        <button class="btn btn-danger" onclick="showGameMenu()">✕ İptal Et</button>
+      </div>
+    </div>
+  `;
 }
 
 function renderBoardHud(wStat, bStat, turn, winner) {
@@ -313,7 +335,7 @@ function handleGameWSMessage(msg) {
     if (gKind && gameState.current !== gKind) {
       startBoardGame(gKind, false);
     }
-    showRichToast("🎮 Davet Kabul Edildi!", `${msg.fromName} oyuna katıldı, başla!`);
+    playGameSound("turn");
     if (gameState.current === "morris") {
       if (!gameState.morris) initMorris();
       if (typeof setBoardFullscreen === "function") setBoardFullscreen(true);
@@ -338,6 +360,7 @@ function handleGameWSMessage(msg) {
       renderQuiz();
     }
   } else if (msg.type === "game-reject") {
+    playGameSound("lose");
     showGameMenu(true);
     const isBusy = msg.reason === "busy";
     if (typeof showCenterAlert === "function") {
@@ -395,6 +418,7 @@ function handleGameWSMessage(msg) {
   } else if (msg.type === "game-reset") {
     if (gameState.current === msg.game) startBoardGame(msg.game, false);
   } else if (msg.type === "game-leave") {
+    playGameSound("lose");
     const gName = GAME_TITLES[msg.game] || "Oyun";
     if (gameState.current === msg.game) {
       if (typeof setBoardFullscreen === "function") setBoardFullscreen(false);
@@ -463,7 +487,7 @@ function clickMorrisPoint(idx) {
     g.board[idx] = null;
     g.mustRemove = false;
     playGameSound("capture");
-    if (g.toPlace[opp] === 0 && morrisCount(g.board, opp) < 3) { g.winner = g.turn; playGameSound("win"); }
+    if (g.toPlace[opp] === 0 && morrisCount(g.board, opp) < 3) { g.winner = g.turn; playOutcomeSound(g.winner); }
     else g.turn = opp;
     sendGameSync({ type: "game-move", game: "morris", state: g });
     renderMorris();
@@ -596,6 +620,7 @@ function renderMorris() {
   playEl.innerHTML = `
     ${fsMenu}
     ${hud}
+    ${renderWaitingOverlayHtml()}
     <div class="board-status fs-hide" style="${morrisCamActive ? "background:rgba(15,23,42,0.78);color:#fff;backdrop-filter:blur(6px);" : ""}">${status}</div>
     <div class="morris-wrap ${morrisCamActive ? "morris-ar" : "morris-wood"}">
       ${morrisCamActive ? `<video id="morrisCamBg" autoplay playsinline muted class="morris-cam-bg"></video>` : ""}
@@ -699,6 +724,7 @@ function applyDamaMove(g, sr, sc, mv) {
     g.selected = null;
     g.chainPiece = null;
     g.winner = g.turn;
+    playOutcomeSound(g.winner);
   } else if (mv.cap) {
     // Aynı taşla ileri/sağa/sola (damaysa her yöne) başka taş yiyebiliyor mu?
     const moreCaps = getDamaMoves(g.board, mv.r, mv.c).filter(m => m.cap);
@@ -767,6 +793,7 @@ function renderDama() {
   playEl.innerHTML = `
     ${fsMenu}
     ${hud}
+    ${renderWaitingOverlayHtml()}
     <div class="board-status fs-hide">${status}</div>
     <div class="board8-wrap">
       <img class="board8-bg-img" src="/static/chess_board.jpg" alt="Sedef Dama" draggable="false" />
@@ -835,7 +862,7 @@ function clickChessSq(r, c) {
   playGameSound(cap ? "capture" : "stone");
   g.board[r][c] = (moving[1] === "P" && (r === 0 || r === 7)) ? (moving[0] + "Q") : moving;
   g.board[sr][sc] = null; g.selected = null;
-  if (cap && cap[1] === "K") { g.winner = g.turn; playGameSound("win"); }
+  if (cap && cap[1] === "K") { g.winner = g.turn; playOutcomeSound(g.winner); }
   else g.turn = g.turn === "w" ? "b" : "w";
   sendGameSync({ type: "game-move", game: "chess", state: g });
   renderChess();
@@ -883,6 +910,7 @@ function renderChess() {
   playEl.innerHTML = `
     ${fsMenu}
     ${hud}
+    ${renderWaitingOverlayHtml()}
     <div class="board-status fs-hide">${status}</div>
     <div class="board8-wrap">
       <img class="board8-bg-img" src="/static/chess_board.jpg" alt="Sedef Dama" draggable="false" />
@@ -1102,11 +1130,16 @@ function guessHangmanLetter(ch) {
       g.status = "won";
       g.winner = g.turn;
       g.scores[g.turn] += 20;
+      playOutcomeSound(g.winner);
     }
   } else {
     g.wrong++;
     if (g.wrong >= g.maxWrong) {
       g.status = "lost";
+      playGameSound("lose");
+      if (typeof showCenterAlert === "function") {
+        showCenterAlert("😅", "Hak Bitti!", `Gizli kelime: ${g.word}`);
+      }
     } else if (!g.setter) {
       g.turn = g.turn === "w" ? "b" : "w";
     }

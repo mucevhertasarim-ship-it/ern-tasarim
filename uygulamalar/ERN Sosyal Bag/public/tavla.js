@@ -150,7 +150,7 @@ handleGameWSMessage = function (msg) {
       document.getElementById("gameMenuView").style.display = "none";
       document.getElementById("gamePlayView").style.display = "flex";
     } catch (_) {}
-    showRichToast("🎲 Tavla Başladı!", `${msg.fromName} masaya oturdu!`);
+    if (typeof playGameSound === "function") playGameSound("turn");
     if (!gameState.tavla) {
       initTavla("erkek");
     }
@@ -348,7 +348,8 @@ function executeTavlaMove(from, to, die) {
     g.movesLeft = [];
     const mars = g.off[opp] === 0 ? " (MARS! 🔥)" : "";
     g.note = `🏆 Tavla Bitti! Kazanan: ${col === "w" ? "Beyaz" : "Siyah"}${mars}`;
-    if (typeof playGameSound === "function") playGameSound("win");
+    if (typeof playOutcomeSound === "function") playOutcomeSound(g.winner);
+    else if (typeof playGameSound === "function") playGameSound("win");
   } else if (g.movesLeft.length === 0 || !tavlaHasAnyMove(g, col)) {
     if (g.movesLeft.length > 0) g.note = "Kalan zarla hamle yok; sıra rakibe geçti.";
     g.movesLeft = [];
@@ -481,6 +482,7 @@ function renderTavla() {
   playEl.innerHTML = `
     ${fsMenu}
     ${hudHtml}
+    ${typeof renderWaitingOverlayHtml === "function" ? renderWaitingOverlayHtml() : ""}
     <div class="fs-hide" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;width:100%;">
       <span class="contact-badge" style="font-size:12px;font-weight:800;">${modeLabel}</span>
       <span style="font-size:12px;font-weight:700;color:var(--text);">${status}</span>

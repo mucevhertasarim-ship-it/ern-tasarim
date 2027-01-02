@@ -72,7 +72,11 @@ handleGameWSMessage = function (msg) {
     const prevWin = partyState.unoState ? partyState.unoState.winner : null;
     partyState.unoState = msg;
     if (msg.winner && !prevWin && typeof playGameSound === "function") {
-      playGameSound(msg.winner === state.myName || msg.winnerId === state.myId ? "win" : "lose");
+      const iWon = (msg.winner === state.myName || msg.winnerId === state.myId);
+      playGameSound(iWon ? "win" : "lose");
+      if (typeof showCenterAlert === "function") {
+        showCenterAlert(iWon ? "🏆" : "🃏", iWon ? "UNO Kazandın!" : "UNO Bitti!", `Kazanan: ${msg.winner}`);
+      }
     } else if (msg.status === "playing" && msg.turnId === state.myId && prevTurn !== state.myId && typeof playGameSound === "function") {
       playGameSound("turn");
     } else if (msg.status === "playing" && prevTurn && prevTurn !== msg.turnId && typeof playGameSound === "function") {
