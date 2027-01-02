@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/static/logo.png" />
   <link rel="icon" type="image/png" href="/static/logo.png" />
   <title>ERN Sosyal Bağ</title>
-  <link rel="stylesheet" href="/static/style.css?v=37" />
+  <link rel="stylesheet" href="/static/style.css?v=45" />
 </head>
 <body>
   <!-- Kalp Çerçeve için Responsive SVG ClipPath -->
@@ -102,18 +102,36 @@
     </div>
   </div>
 
-  <!-- Görüşme Sürerken Oyun Oynayabilme Çubuğu (Her Oyunun Üstünde Görünür!) -->
-  <div id="miniCallBar" class="mini-call-bar">
-    <span id="miniCallLabel">📞 Görüşme devam ediyor...</span>
-    <div style="display:flex;gap:6px;align-items:center;">
-      <button class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;border-color:transparent;" onclick="toggleMute()" title="Sessiz">🎤</button>
-      <button class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;border-color:transparent;" onclick="restoreCallOverlay()">📺 Büyüt</button>
-      <button class="btn btn-sm btn-danger" onclick="endCall(true)">🔴</button>
+  <!-- Oyun Kenar Boşluğu — Hızlı Sesli / Görüntülü Arama Düğmeleri (Tahtayı Asla Kapatmaz!) -->
+  <div id="gameSideCallDock" class="game-side-call-dock">
+    <button type="button" class="side-call-btn" onclick="callGameOpponent(false)" title="Oyun Oynarken Sesli Ara">📞<span>Sesli</span></button>
+    <button type="button" class="side-call-btn video" onclick="callGameOpponent(true)" title="Oyun Oynarken Görüntülü Ara">📹<span>Kamera</span></button>
+  </div>
+
+  <!-- Oyun Sırasında Gelen Arama Şeridi (Oyunu Kapatmadan Aç/Reddet!) -->
+  <div id="inGameCallBanner" class="ingame-call-banner">
+    <span id="inGameCallText">📞 Gelen arama...</span>
+    <div style="display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;">
+      <button class="btn btn-sm btn-success" style="font-weight:800;" onclick="acceptIncomingCall(true)">✓ Aç</button>
+      <button class="btn btn-sm btn-danger" onclick="rejectIncomingCall()">✕ Reddet</button>
     </div>
   </div>
-  <!-- Görüntülü Konuşurken Oyun Üstünde Yüzen Küçük Kamera Penceresi (PiP) -->
+
+  <!-- Görüşme Sürerken Oyun Oynayabilme Çubuğu (Tahta Kenarında, Tahtayı Kapatmaz!) -->
+  <div id="miniCallBar" class="mini-call-bar">
+    <span id="miniCallLabel">🟢 📞 Canlı</span>
+    <div class="mini-call-btns">
+      <button id="miniMuteBtn" class="btn btn-sm mini-ctrl-btn" onclick="toggleMute()" title="Mikrofon Aç / Kapa">🎤</button>
+      <button id="miniSpkBtn" class="btn btn-sm mini-ctrl-btn" onclick="toggleSpeaker()" title="Hoparlör / Ahize">🔊</button>
+      <button id="miniCamBtn" class="btn btn-sm mini-ctrl-btn" onclick="toggleCam()" title="Kamera Aç / Kapa">📷</button>
+      <button class="btn btn-sm mini-ctrl-btn" onclick="restoreCallOverlay()" title="Tam Ekran Görüşme">📺</button>
+      <button class="btn btn-sm btn-danger mini-ctrl-btn" onclick="endCall(true)" title="Aramayı Kapat">🔴</button>
+    </div>
+  </div>
+  <!-- Görüntülü Konuşurken Oyun Üstünde Yüzen Küçük Kamera Penceresi (PiP — WebRTC + Röle) -->
   <div id="floatingPip" class="floating-pip" style="display:none;" onclick="restoreCallOverlay()" title="Görüntülü aramaya dönmek için dokun">
     <video id="pipVideo" autoplay playsinline muted></video>
+    <img id="pipRelayImg" alt="" style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" />
     <span class="floating-pip-tag">📹 Canlı</span>
   </div>
 
@@ -194,6 +212,19 @@
             </svg>
           </button>
           <button class="icon-btn" onclick="openActiveContactMenu(event)" title="Kişi İşlemleri">⋮</button>
+        </div>
+      </div>
+
+      <!-- Basılı Tut Çoklu Mesaj Seçme & Silme Çubuğu (WhatsApp Tarzı) -->
+      <div id="msgSelectBar" class="msg-select-bar">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" class="btn btn-sm" onclick="clearMsgSelection()" title="İptal">✕</button>
+          <strong id="msgSelectCount" style="font-size:13.5px;">0 seçildi</strong>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" onclick="selectAllChatMessages()">☑️ Tümü</button>
+          <button type="button" class="btn btn-sm btn-danger" onclick="deleteSelectedMessages(false)">🗑️ Benden Sil</button>
+          <button id="msgDelEveryoneBtn" type="button" class="btn btn-sm btn-danger" style="display:none;background:#991b1b;" onclick="deleteSelectedMessages(true)">🗑️ Herkesten Sil</button>
         </div>
       </div>
 
@@ -586,7 +617,7 @@
   </div>
 
   <!-- AKTİF KONFERANS TAM EKRAN ARAYÜZÜ -->
-  <div id="confOverlay" class="call-overlay" style="z-index:6100;">
+  <div id="confOverlay" class="call-overlay" style="z-index:9550;">
     <div style="text-align:center;">
       <div id="confTitle" style="font-size:18px;font-weight:800;color:#f3d27a;">👥 Konferans</div>
       <div id="confSubtitle" style="font-size:12.5px;opacity:0.8;margin-top:3px;">Bağlanıyor...</div>
@@ -651,10 +682,10 @@
     <img id="photoLightboxImg" src="" alt="Fotoğraf" onclick="event.stopPropagation()" style="max-width:96vw;max-height:90dvh;border-radius:12px;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,0.75);" />
   </div>
 
-  <script src="/static/app.js?v=37"></script>
-  <script src="/static/games.js?v=37"></script>
-  <script src="/static/party_games.js?v=37"></script>
-  <script src="/static/tavla.js?v=37"></script>
-  <script src="/static/conference.js?v=37"></script>
+  <script src="/static/app.js?v=45"></script>
+  <script src="/static/games.js?v=45"></script>
+  <script src="/static/party_games.js?v=45"></script>
+  <script src="/static/tavla.js?v=45"></script>
+  <script src="/static/conference.js?v=45"></script>
 </body>
 </html>

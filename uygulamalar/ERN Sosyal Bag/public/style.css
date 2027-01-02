@@ -116,14 +116,68 @@ button, input, select, textarea {
 .rich-toast-title { font-weight: 700; font-size: 13px; display: flex; justify-content: space-between; gap: 6px; }
 .rich-toast-text { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 
-/* Floating Mini Call Bar (when playing games while on a call!) */
+/* Floating Mini Call Bar & Side-Margin Game Call Panel (Tahtayı Asla Kapatmaz!) */
+.game-side-call-dock {
+  display: none;
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 7500;
+  width: clamp(78px, 11.5vw, 134px);
+  flex-direction: column;
+  gap: 5px;
+}
+.game-side-call-dock.active { display: flex; }
+.side-call-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(34, 197, 94, 0.55);
+  background: rgba(15, 23, 42, 0.88);
+  color: #bbf7d0;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+}
+.side-call-btn.video {
+  border-color: rgba(212, 175, 55, 0.65);
+  color: #fde68a;
+}
+.side-call-btn:active { transform: scale(0.95); }
+.ingame-call-banner {
+  display: none;
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9600;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 2px solid #22c55e;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 800;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 18px rgba(34, 197, 94, 0.45);
+  backdrop-filter: blur(8px);
+  max-width: 94vw;
+}
+.ingame-call-banner.active { display: flex; }
 .mini-call-bar {
   display: none;
   position: fixed;
   top: 8px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 7600;
+  z-index: 9400;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -131,18 +185,67 @@ button, input, select, textarea {
   border-radius: 999px;
   background: rgba(22, 163, 74, 0.94);
   color: #fff;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 800;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(8px);
   max-width: 92vw;
 }
 .mini-call-bar.active { display: flex; }
+.mini-call-btns {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.mini-ctrl-btn {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border-color: transparent;
+  padding: 4px 7px;
+  font-size: 13px;
+}
+.mini-ctrl-btn.muted-on {
+  background: #dc2626 !important;
+  color: #fff !important;
+  border-color: #fca5a5 !important;
+}
+/* Tam ekran tahta oyunlarında arama çubuğu & canlı kamera kenar boşluğuna oturur — tahtayı ASLA kapatmaz! */
+body.in-game-board .mini-call-bar {
+  top: 8px;
+  left: 8px;
+  transform: none;
+  width: clamp(78px, 11.5vw, 134px);
+  flex-direction: column;
+  text-align: center;
+  border-radius: 14px;
+  padding: 7px 6px;
+  gap: 6px;
+  border: 1.5px solid #86efac;
+}
+body.in-game-board .ingame-call-banner {
+  top: 8px;
+  left: 8px;
+  transform: none;
+  width: clamp(96px, 13vw, 152px);
+  flex-direction: column;
+  text-align: center;
+  padding: 8px 7px;
+  gap: 7px;
+}
+body.in-game-board .floating-pip {
+  bottom: 8px;
+  right: 8px;
+  width: clamp(78px, 11.5vw, 134px);
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
 .floating-pip {
   position: fixed;
   bottom: 14px;
   right: 14px;
-  z-index: 7600;
+  z-index: 9400;
   width: 96px;
   height: 128px;
   border-radius: 14px;
@@ -639,9 +742,79 @@ body.chat-open .chat-pane {
 }
 .msg.me { align-self: flex-end; background: var(--bubble-me); color: var(--bubble-me-text); border-bottom-right-radius: 4px; }
 .msg.other { align-self: flex-start; background: var(--bubble-other); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.msg { position: relative; transition: transform 0.1s ease, box-shadow 0.12s ease; }
+.msg.msg-selected {
+  box-shadow: 0 0 0 2.5px #22c55e, 0 6px 18px rgba(34, 197, 94, 0.35);
+  filter: brightness(1.06);
+}
+.msg-sel-check {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #16a34a;
+  color: #fff;
+  border: 2px solid #fff;
+  font-size: 13px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+}
+.msg-select-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(15, 23, 42, 0.96);
+  border-bottom: 1.5px solid #22c55e;
+  color: #f8fafc;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.msg-select-bar.active { display: flex; }
 .msg-sender { font-size: 11px; font-weight: 700; opacity: 0.8; margin-bottom: 3px; }
 .msg-time { font-size: 10.5px; opacity: 0.72; text-align: right; margin-top: 4px; }
 .msg img.msg-photo { max-width: 240px; max-height: 220px; border-radius: 10px; display: block; margin-bottom: 5px; }
+.msg-photo-wrap { position: relative; display: inline-block; max-width: 240px; border-radius: 10px; overflow: hidden; margin-bottom: 5px; }
+.msg-photo-wrap img.msg-photo { margin-bottom: 0; }
+.msg-photo-spinner {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.56);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+.spinner-ring {
+  width: 34px;
+  height: 34px;
+  border: 3.5px solid rgba(255, 255, 255, 0.28);
+  border-top-color: #fde047;
+  border-radius: 50%;
+  animation: ernSpin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+.spinner-ring.sm { width: 18px; height: 18px; border-width: 2.5px; }
+@keyframes ernSpin { to { transform: rotate(360deg); } }
+.photo-incoming-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  border-color: rgba(212, 175, 55, 0.55) !important;
+}
 .msg audio { max-width: 220px; height: 34px; margin-top: 4px; }
 
 .composer {
@@ -1005,6 +1178,49 @@ body.chat-open .chat-pane {
   border-color: #fde047;
   background: rgba(52, 34, 8, 0.94);
   box-shadow: 0 0 16px rgba(250, 204, 21, 0.45);
+}
+.tavla-pill-role {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.tavla-pill-role.role-me {
+  background: linear-gradient(135deg, #22c55e, #15803d);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.55);
+}
+.tavla-pill-role.role-opp {
+  background: #475569;
+  color: #e2e8f0;
+}
+.me-check-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #22c55e;
+  color: #ffffff;
+  border: 2px solid #bbf7d0;
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.78);
+  flex-shrink: 0;
+}
+.tavla-player-pill.is-me-card {
+  border-color: rgba(34, 197, 94, 0.65);
+}
+.tavla-player-pill.is-me-card.active-turn {
+  border-color: #fde047;
+}
+.tavla-pt.hit-leg {
+  box-shadow: inset 0 0 0 2.5px #f97316, 0 0 16px rgba(249, 115, 22, 0.85);
+  background: rgba(239, 68, 68, 0.34) !important;
 }
 .tavla-pill-disc {
   width: 24px;
@@ -1465,7 +1681,7 @@ body.chat-open .chat-pane {
   inset: 0;
   background: radial-gradient(circle at 50% 18%, #172554 0%, #0a1024 58%, #040712 100%);
   color: #fff;
-  z-index: 6000;
+  z-index: 9500;
   display: none;
   flex-direction: column;
   align-items: center;

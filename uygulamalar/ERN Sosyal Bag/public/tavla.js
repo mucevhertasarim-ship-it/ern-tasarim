@@ -28,6 +28,9 @@ function setBoardFullscreen(on) {
     gm.classList.toggle("tavla-fullscreen", boardFullscreen && isBoard);
     gm.classList.toggle("scroll-game", isScrollGame);
   }
+  document.body.classList.toggle("in-game-board", boardFullscreen && isBoard);
+  if (typeof refreshGameSideCallDock === "function") refreshGameSideCallDock();
+  if (typeof syncFloatingPip === "function") syncFloatingPip();
   const gBtn = document.getElementById("globalGameFsBtn");
   const gDrw = document.getElementById("globalGameFsDrawer");
   if (gBtn) gBtn.style.display = isScrollGame ? "inline-flex" : "none";
@@ -103,9 +106,9 @@ closeGameModal = function () {
 };
 
 const _tavlaOrigShowMenu = showGameMenu;
-showGameMenu = function () {
+showGameMenu = function (skipNotify) {
   setTavlaFullscreen(false);
-  return _tavlaOrigShowMenu();
+  return _tavlaOrigShowMenu(skipNotify);
 };
 
 // Fullscreen helpers defined above
@@ -240,23 +243,27 @@ function tavlaCanLand(g, dest, col) {
   return p.n === 1;
 }
 
-// Returns array of { to: 1..24 | 'off', die: d }
+// Returns array of { to: 1..24 | 'off', diceUsed: [d] | [d1,d2], mid: null|idx, hit: bool }
 function tavlaMovesFrom(g, from, col) {
   if (!g.movesLeft.length) return [];
   const uniqDice = Array.from(new Set(g.movesLeft));
   const out = [];
   const dir = col === "w" ? -1 : 1;
+  const opp = col === "w" ? "b" : "w";
+  const isBlot = (idx) => g.mode !== "kiz" && !!(g.pts[idx] && g.pts[idx].c === opp && g.pts[idx].n === 1);
 
   if (from === "bar") {
     if (g.bar[col] <= 0) return [];
     for (const d of uniqDice) {
       const dest = col === "w" ? (25 - d) : d;
-      if (tavlaCanLand(g, dest, col)) out.push({ to: dest, die: d });
+      if (tavlaCanLand(g, dest, col)) {
+        out.push({ to: dest, diceUsed: [d], mid: null, hit: isBlot(dest) });
+      }
     }
     return out;
   }
 
-  if (g.bar[col] > 0) return []; // Must enter from bar first
+  if (g.bar[col] > 0) return []; // Önce kırık taş bardan girmeli
   const p = g.pts[from];
   if (!p || p.c !== col) return [];
   const canBearOff = tavlaAllHome(g, col);
@@ -264,9 +271,10 @@ function tavlaMovesFrom(g, from, col) {
   for (const d of uniqDice) {
     const dest = from + dir * d;
     if (dest >= 1 && dest <= 24) {
-      if (tavlaCanLand(g, dest, col)) out.push({ to: dest, die: d });
+      if (tavlaCanLand(g, dest, col)) {
+        out.push({ to: dest, diceUsed: [d], mid: null, hit: isBlot(dest) });
+      }
     } else if (canBearOff) {
-      // Exact bear off, or highest occupied point if die exceeds
       const exact = (col === "w" && dest === 0) || (col === "b" && dest === 25);
       let higherExists = false;
       if (col === "w") {
@@ -274,7 +282,23 @@ function tavlaMovesFrom(g, from, col) {
       } else {
         for (let k = from - 1; k >= 19; k--) if (g.pts[k] && g.pts[k].c === "b") higherExists = true;
       }
-      if (exact || !higherExists) out.push({ to: "off", die: d });
+      if (exact || !higherExists) out.push({ to: "off", diceUsed: [d], mid: null, hit: false });
+    }
+  }
+
+  // Tek tıkla 2 zar toplamı hamle (ara hane açıksa doğrudan hedefe gider, gerekirse kırar!)
+  if (g.movesLeft.length >= 2) {
+    const pairs = g.movesLeft[0] === g.movesLeft[1]
+      ? [[g.movesLeft[0], g.movesLeft[1]]]
+      : [[g.movesLeft[0], g.movesLeft[1]], [g.movesLeft[1], g.movesLeft[0]]];
+    for (const [da, db] of pairs) {
+      const mid = from + dir * da;
+      const dest2 = mid + dir * db;
+      if (mid >= 1 && mid <= 24 && dest2 >= 1 && dest2 <= 24) {
+        if (tavlaCanLand(g, mid, col) && tavlaCanLand(g, dest2, col) && !out.some(m => m.to === dest2)) {
+          out.push({ to: dest2, diceUsed: [da, db], mid, hit: isBlot(mid) || isBlot(dest2) });
+        }
+      }
     }
   }
   return out;
@@ -310,8 +334,10 @@ function rollTavlaDice() {
   renderTavla();
 }
 
-function executeTavlaMove(from, to, die) {
+function executeTavlaMove(from, mv) {
   const g = gameState.tavla;
+  const to = mv.to;
+  const diceUsed = mv.diceUsed || [mv.die];
   if (typeof playGameSound === "function") playGameSound("stone");
   const col = g.turn;
   const opp = col === "w" ? "b" : "w";
@@ -323,15 +349,24 @@ function executeTavlaMove(from, to, die) {
     if (g.pts[from].n <= 0) g.pts[from] = null;
   }
 
+  let didHit = false;
+  if (mv.mid && g.mode !== "kiz") {
+    const midTarget = g.pts[mv.mid];
+    if (midTarget && midTarget.c === opp && midTarget.n === 1) {
+      g.bar[opp]++;
+      g.pts[mv.mid] = null;
+      didHit = true;
+    }
+  }
+
   if (to === "off") {
     g.off[col]++;
   } else {
     const target = g.pts[to];
-    if (target && target.c === opp && target.n === 1) {
+    if (target && target.c === opp && target.n === 1 && g.mode !== "kiz") {
       g.bar[opp]++;
       g.pts[to] = { c: col, n: 1 };
-      g.note = "💥 Kırdın! Rakip taşı bara gitti!";
-      if (typeof playGameSound === "function") playGameSound("capture");
+      didHit = true;
     } else if (target && target.c === col) {
       target.n++;
     } else {
@@ -339,8 +374,15 @@ function executeTavlaMove(from, to, die) {
     }
   }
 
-  const di = g.movesLeft.indexOf(die);
-  if (di !== -1) g.movesLeft.splice(di, 1);
+  if (didHit) {
+    g.note = "💥 Kırdın! Rakip taşı bara gitti!";
+    if (typeof playGameSound === "function") playGameSound("capture");
+  }
+
+  for (const d of diceUsed) {
+    const di = g.movesLeft.indexOf(d);
+    if (di !== -1) g.movesLeft.splice(di, 1);
+  }
   g.selected = g.bar[col] > 0 ? "bar" : null;
 
   if (g.off[col] >= 15) {
@@ -365,17 +407,32 @@ function clickTavlaPoint(pt) {
   const g = gameState.tavla;
   if (!g || g.winner || !canPlayTurn(g.turn) || !g.movesLeft.length) return;
 
-  // If clicking a legal target from current selection, move there!
+  // Kırık taş varsa otomatik bar seçili olsun ki tek tıkta tahtaya girebilsin
+  if (g.bar[g.turn] > 0 && g.selected !== "bar") {
+    g.selected = "bar";
+  }
+
+  // Seçili taştan geçerli bir hedefe (veya kırma noktasına) tıklandıysa oyna!
   if (g.selected !== null) {
     const moves = tavlaMovesFrom(g, g.selected, g.turn);
     const mv = moves.find(m => m.to === pt);
     if (mv) {
-      executeTavlaMove(g.selected, mv.to, mv.die);
+      executeTavlaMove(g.selected, mv);
+      return;
+    }
+    if (typeof pt === "number" && g.pts[pt] && g.pts[pt].c !== g.turn) {
+      if (g.mode === "kiz") {
+        showRichToast("🎀 Kız Tavlası", "Kız Tavlası'nda taş kırma yoktur — boş veya kendi hanene oyna!");
+      } else if (g.pts[pt].n >= 2) {
+        showRichToast("🛡️ Kapı (Kırılamaz)", `Bu hanede rakibin ${g.pts[pt].n} taşı var. Sadece TEK (açık) taş kırılabilir!`);
+      } else {
+        showRichToast("🎲 Zar Denk Gelmiyor", `Bu açık taşa ulaşmak için kalan zarların [${g.movesLeft.join(", ")}] denk gelmiyor.`);
+      }
       return;
     }
   }
 
-  // Otherwise select this point if it has our checker
+  // Kendi taşını seç
   if (pt === "bar" && g.bar[g.turn] > 0) {
     g.selected = "bar";
     renderTavla();
@@ -387,11 +444,12 @@ function clickTavlaPoint(pt) {
   }
 }
 
-function renderTavlaPointHtml(idx, posClass, legalTargets, selected) {
+function renderTavlaPointHtml(idx, posClass, legalTargets, hitTargets, selected) {
   const g = gameState.tavla;
   const p = g.pts[idx];
   const isSel = selected === idx;
-  const isLeg = legalTargets.includes(idx);
+  const isHit = hitTargets.includes(idx);
+  const isLeg = !isHit && legalTargets.includes(idx);
   const triCls = idx % 2 === 0 ? "tri-a" : "tri-b";
   let stones = "";
   if (p) {
@@ -401,15 +459,19 @@ function renderTavlaPointHtml(idx, posClass, legalTargets, selected) {
       stones += `<div class="tavla-stone ${p.c}">${lbl}</div>`;
     }
   }
-  return `<div class="tavla-pt ${posClass} ${triCls} ${isSel ? "sel" : ""} ${isLeg ? "leg" : ""}" onclick="clickTavlaPoint(${idx})">${stones}</div>`;
+  return `<div class="tavla-pt ${posClass} ${triCls} ${isSel ? "sel" : ""} ${isHit ? "hit-leg" : ""} ${isLeg ? "leg" : ""}" onclick="clickTavlaPoint(${idx})">${stones}</div>`;
 }
 
 function renderTavla() {
   const g = gameState.tavla;
   const playEl = document.getElementById("gamePlayView");
   const myTurn = canPlayTurn(g.turn);
+  if (myTurn && g.movesLeft.length > 0 && g.bar[g.turn] > 0 && g.selected === null) {
+    g.selected = "bar";
+  }
   const legalMoves = (myTurn && g.selected !== null) ? tavlaMovesFrom(g, g.selected, g.turn) : [];
   const legalTargets = legalMoves.map(m => m.to);
+  const hitTargets = legalMoves.filter(m => m.hit).map(m => m.to);
   const canBearOffNow = legalTargets.includes("off");
 
   const canRollNow = myTurn && !g.winner && g.movesLeft.length === 0 && !gameState.waitingAccept;
@@ -425,40 +487,51 @@ function renderTavla() {
   // 4 koordinat kilitli bölge — Her oyuncu kendi taşlarını & evini ÖNÜNDE görür (Siyah için 180° gerçek masa çevirme!)
   let topLeft = "", topRight = "", botLeft = "", botRight = "";
   if (gameState.mySide === "b") {
-    for (let i = 1; i <= 6; i++) topLeft += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
-    for (let i = 7; i <= 12; i++) topRight += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
-    for (let i = 24; i >= 19; i--) botLeft += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
-    for (let i = 18; i >= 13; i--) botRight += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
+    for (let i = 1; i <= 6; i++) topLeft += renderTavlaPointHtml(i, "top", legalTargets, hitTargets, g.selected);
+    for (let i = 7; i <= 12; i++) topRight += renderTavlaPointHtml(i, "top", legalTargets, hitTargets, g.selected);
+    for (let i = 24; i >= 19; i--) botLeft += renderTavlaPointHtml(i, "bot", legalTargets, hitTargets, g.selected);
+    for (let i = 18; i >= 13; i--) botRight += renderTavlaPointHtml(i, "bot", legalTargets, hitTargets, g.selected);
   } else {
-    for (let i = 13; i <= 18; i++) topLeft += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
-    for (let i = 19; i <= 24; i++) topRight += renderTavlaPointHtml(i, "top", legalTargets, g.selected);
-    for (let i = 12; i >= 7; i--) botLeft += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
-    for (let i = 6; i >= 1; i--) botRight += renderTavlaPointHtml(i, "bot", legalTargets, g.selected);
+    for (let i = 13; i <= 18; i++) topLeft += renderTavlaPointHtml(i, "top", legalTargets, hitTargets, g.selected);
+    for (let i = 19; i <= 24; i++) topRight += renderTavlaPointHtml(i, "top", legalTargets, hitTargets, g.selected);
+    for (let i = 12; i >= 7; i--) botLeft += renderTavlaPointHtml(i, "bot", legalTargets, hitTargets, g.selected);
+    for (let i = 6; i >= 1; i--) botRight += renderTavlaPointHtml(i, "bot", legalTargets, hitTargets, g.selected);
   }
 
   const d1Face = renderDieSvg(g.dice.length ? g.dice[0] : 5);
   const d2Face = renderDieSvg(g.dice.length ? g.dice[1] : 6);
   const modeLabel = g.mode === "kiz" ? "🎀 Kız Tavlası" : "🪵 Erkek Tavlası";
 
-  const whiteOwner = gameState.mySide === "w" ? `${state.myName || "Sen"} (Sen)` : (gameState.peerName || "Rakip");
-  const blackOwner = gameState.mySide === "b" ? `${state.myName || "Sen"} (Sen)` : (gameState.peerName || "Rakip");
+  const wIsMe = gameState.mySide === "w";
+  const bIsMe = gameState.mySide === "b";
+  const whiteOwner = wIsMe ? (state.myName || "Sen") : (gameState.peerName || "Rakip");
+  const blackOwner = bIsMe ? (state.myName || "Sen") : (gameState.peerName || "Rakip");
   const wActive = !g.winner && g.turn === "w";
   const bActive = !g.winner && g.turn === "b";
+  const checkBadge = typeof ME_CHECK_SVG !== "undefined" ? ME_CHECK_SVG : `<span class="me-check-badge">✓</span>`;
 
   const hudHtml = `
     <div class="tavla-hud">
-      <div class="tavla-player-pill ${wActive ? "active-turn" : ""}">
+      <div class="tavla-player-pill ${wIsMe ? "is-me-card" : ""} ${wActive ? "active-turn" : ""}">
+        <div style="display:flex;align-items:center;justify-content:center;gap:6px;">
+          ${wIsMe ? checkBadge : ""}
+          <span class="tavla-pill-role ${wIsMe ? "role-me" : "role-opp"}">${wIsMe ? "SEN • BEYAZ" : "RAKİP • BEYAZ"}</span>
+        </div>
         <span class="tavla-pill-disc w"></span>
         <div class="tavla-pill-info">
-          <div class="tavla-pill-name">${escapeHtml(whiteOwner)} ${wActive ? "⭐" : ""}</div>
+          <div class="tavla-pill-name">${escapeHtml(whiteOwner)}</div>
           <div class="tavla-pill-stats">Toplanan: <strong>${g.off.w}/15</strong>${g.bar.w ? ` • 💥 Kırık: <strong>${g.bar.w}</strong>` : ""}</div>
         </div>
       </div>
       <div class="tavla-hud-center">${myTurn && !g.winner ? (g.movesLeft.length ? `🎲 [${g.movesLeft.join("-")}]` : "🟢 SIRA SENDE") : (g.winner ? "🏆 BİTTİ" : "⏳ RAKİP")}</div>
-      <div class="tavla-player-pill ${bActive ? "active-turn" : ""}">
+      <div class="tavla-player-pill ${bIsMe ? "is-me-card" : ""} ${bActive ? "active-turn" : ""}">
+        <div style="display:flex;align-items:center;justify-content:center;gap:6px;">
+          ${bIsMe ? checkBadge : ""}
+          <span class="tavla-pill-role ${bIsMe ? "role-me" : "role-opp"}">${bIsMe ? "SEN • SİYAH" : "RAKİP • SİYAH"}</span>
+        </div>
         <span class="tavla-pill-disc b"></span>
         <div class="tavla-pill-info">
-          <div class="tavla-pill-name">${escapeHtml(blackOwner)} ${bActive ? "⭐" : ""}</div>
+          <div class="tavla-pill-name">${escapeHtml(blackOwner)}</div>
           <div class="tavla-pill-stats">Toplanan: <strong>${g.off.b}/15</strong>${g.bar.b ? ` • 💥 Kırık: <strong>${g.bar.b}</strong>` : ""}</div>
         </div>
       </div>

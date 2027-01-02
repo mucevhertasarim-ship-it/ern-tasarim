@@ -1,7 +1,20 @@
 // ERN Sosyal Bağ — İstemci Uygulaması (WebSocket + WebRTC P2P)
 
-const DEFAULT_CIRCLES = ["Aile", "Akraba", "Arkadaş"];
+const DEFAULT_CIRCLES = [];
 const DEFAULT_CONTACTS = [];
+
+function loadInitialCircles() {
+  const saved = JSON.parse(localStorage.getItem("oc_circles") || "null");
+  if (!Array.isArray(saved)) return [];
+  if (!localStorage.getItem("oc_circles_clean_v41")) {
+    const legacy = new Set(["Aile", "Akraba", "Arkadaş"]);
+    const cleaned = saved.filter(c => c && !legacy.has(c));
+    localStorage.setItem("oc_circles", JSON.stringify(cleaned));
+    localStorage.setItem("oc_circles_clean_v41", "1");
+    return cleaned;
+  }
+  return saved;
+}
 
 function normalizePhone(raw) {
   let d = String(raw || "").replace(/\D+/g, "");
@@ -22,9 +35,12 @@ const state = {
   myPhone: localStorage.getItem("oc_phone") || "",
   myPhoto: localStorage.getItem("oc_my_photo") || "",
   typingPeers: {},
+  photoSendingPeers: {},
   readPeers: new Set(),
   unreadCounts: JSON.parse(localStorage.getItem("oc_unread") || "{}"),
-  circles: JSON.parse(localStorage.getItem("oc_circles") || "null") || [...DEFAULT_CIRCLES],
+  hiddenMsgIds: new Set(JSON.parse(localStorage.getItem("oc_hidden_msgs") || "[]")),
+  selectedMsgIds: new Set(),
+  circles: loadInitialCircles(),
   contacts: (JSON.parse(localStorage.getItem("oc_contacts") || "null") || []).filter(c => c && !c.demo && !String(c.id || "").startsWith("demo_")),
   onlinePhones: new Set(),
   registeredUsers: {},
@@ -59,6 +75,8 @@ const state = {
 
 const ICE_CONFIG = {
   iceCandidatePoolSize: 6,
+  bundlePolicy: "max-bundle",
+  rtcpMuxPolicy: "require",
   iceServers: [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
@@ -78,10 +96,12 @@ function getAllContacts() {
     const regInfo = norm ? state.registeredUsers[norm] : null;
     const isInstalled = !!regInfo;
     const isLiveOnline = !!(norm && state.onlinePhones.has(norm));
-    const regName = (regInfo && regInfo.name && regInfo.name !== "Misafir") ? regInfo.name : null;
-    const displayName = (regName && (c.autoName || !c.name || c.name === "Misafir" || c.name === c.phone))
+    const regName = (regInfo && regInfo.name && regInfo.name.trim() && regInfo.name.trim() !== "Misafir") ? regInfo.name.trim() : null;
+    const savedName = String(c.name || "").trim();
+    const isGenericSaved = !savedName || savedName === "Misafir" || savedName === c.phone || normalizePhone(savedName) === norm;
+    const displayName = (regName && (!c.customNickname || c.autoName || isGenericSaved))
       ? regName
-      : (c.name || regName || c.phone || "Kişi");
+      : (savedName || regName || c.phone || "Kişi");
     return {
       ...c,
       name: displayName,
@@ -298,7 +318,7 @@ function renderCircleTabs() {
     <button class="circle-tab ${state.activeCircle === name ? "active" : ""}" onclick="selectCircle('${escapeHtml(name)}')">
       ${escapeHtml(name)}
     </button>
-  `).join("") + `<button class="circle-tab" onclick="openModal('addCircleModal')">+ Yeni</button>`;
+  `).join("") + `<button class="circle-tab" onclick="openModal('addCircleModal')">+ Yeni Ekle</button>`;
 }
 
 function selectCircle(name) {
@@ -394,6 +414,8 @@ function getActiveContact() {
 }
 
 function selectContact(id) {
+  state.selectedMsgIds.clear();
+  updateMsgSelectBar();
   state.activeContactId = id;
   document.body.classList.add("chat-open");
   const c = getActiveContact();
@@ -433,10 +455,13 @@ function renderChatHeader() {
   }
   wrap.innerHTML = renderAvatarHtml(c);
   nameEl.textContent = c.name;
+  const isPhotoNow = !!(c.normPhone && state.photoSendingPeers[c.normPhone]);
   const isTypingNow = !!(c.normPhone && state.typingPeers[c.normPhone]);
-  const appState = isTypingNow
-    ? "✍️ yazıyor..."
-    : (c.installed ? (c.live ? "✓ ERN Sosyal Bağ Yüklü • Çevrimiçi" : "✓ ERN Sosyal Bağ Yüklü") : "ERN Sosyal Bağ yüklü değil");
+  const appState = isPhotoNow
+    ? "📷 görüntü gönderiyor..."
+    : isTypingNow
+      ? "✍️ yazıyor..."
+      : (c.installed ? (c.live ? "✓ ERN Sosyal Bağ Yüklü • Çevrimiçi" : "✓ ERN Sosyal Bağ Yüklü") : "ERN Sosyal Bağ yüklü değil");
   metaEl.textContent = `${c.circle ? c.circle + " • " : ""}${appState} ${c.phone ? "• " + c.phone : ""}`;
 }
 
@@ -450,6 +475,7 @@ function renderMessages() {
 
   const peerKey = c.normPhone || c.id;
   const relevant = state.messages.filter(m => {
+    if (m.id && state.hiddenMsgIds.has(m.id)) return false;
     if (m.kind === "broadcast") {
       return !m.recipients || m.recipients.length === 0 || m.recipients.includes(peerKey) || m.recipients.includes(c.id) || m.fromId === state.myId;
     }
@@ -459,14 +485,15 @@ function renderMessages() {
     );
   });
 
-  if (!relevant.length) {
+  const peerSendingPhoto = !!(peerKey && state.photoSendingPeers[peerKey]);
+  if (!relevant.length && !peerSendingPhoto) {
     box.innerHTML = `<div style="margin:auto;text-align:center;color:var(--muted);font-size:13px;max-width:300px;">
       <strong>${escapeHtml(c.name)}</strong> ile özel alanın hazır.<br/>Yazılı mesaj, sesli not, fotoğraf gönderebilir veya görüntülü arayabilirsin.
     </div>`;
     return;
   }
 
-  box.innerHTML = relevant.map(m => {
+  const msgsHtml = relevant.map(m => {
     const isMe = m.fromId === state.myId;
     let body = "";
     if (m.kind === "broadcast") {
@@ -475,27 +502,145 @@ function renderMessages() {
       body += `<div class="msg-sender">${escapeHtml(m.fromName)}</div>`;
     }
     if (m.media && m.kind === "image") {
-      body += `<img class="msg-photo" src="${m.media}" alt="Fotoğraf" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" />`;
+      const spinHtml = m.uploading
+        ? `<div class="msg-photo-spinner"><div class="spinner-ring"></div><span>📷 Resim gönderiliyor...</span></div>`
+        : "";
+      body += `<div class="msg-photo-wrap"><img class="msg-photo" src="${m.media}" alt="Fotoğraf" style="cursor:zoom-in;" onclick="if(state.selectedMsgIds.size===0)openPhotoLightbox(this.src)" />${spinHtml}</div>`;
     }
     if (m.media && m.kind === "audio") {
       body += `<audio controls src="${m.media}"></audio>`;
     }
-    if (m.text) {
+    if (m.text && !(m.kind === "image" && m.text === "Fotoğraf gönderildi")) {
       body += `<div>${escapeHtml(m.text)}</div>`;
     }
     const tickHtml = isMe
-      ? (state.readPeers.has(peerKey)
-          ? ` <span style="color:#38bdf8;font-weight:800;" title="Okundu">✓✓</span>`
-          : (c.live ? ` <span style="opacity:0.85;" title="İletildi">✓✓</span>` : ` <span style="opacity:0.7;" title="Gönderildi">✓</span>`))
+      ? (m.uploading
+          ? ` <span style="opacity:0.8;" title="Gönderiliyor">⏳</span>`
+          : state.readPeers.has(peerKey)
+            ? ` <span style="color:#38bdf8;font-weight:800;" title="Okundu">✓✓</span>`
+            : (c.live ? ` <span style="opacity:0.85;" title="İletildi">✓✓</span>` : ` <span style="opacity:0.7;" title="Gönderildi">✓</span>`))
       : "";
-    const delBtn = (isMe && m.id)
-      ? ` <button type="button" onclick="deleteChatMessage('${escapeHtml(m.id)}')" title="Mesajı Sil" style="background:none;border:none;color:inherit;opacity:0.75;cursor:pointer;font-size:12px;padding:0 2px;">🗑️</button>`
+    const isSel = m.id && state.selectedMsgIds.has(m.id);
+    const delBtn = (m.id && !m.uploading && state.selectedMsgIds.size === 0)
+      ? ` <button type="button" onclick="event.stopPropagation();deleteChatMessage('${escapeHtml(m.id)}', ${isMe ? "true" : "false"})" title="${isMe ? "Herkesten Sil" : "Benden Sil"}" style="background:none;border:none;color:inherit;opacity:0.78;cursor:pointer;font-size:13px;padding:0 3px;">🗑️</button>`
       : "";
     body += `<div class="msg-time">${formatTime(m.ts)}${tickHtml}${delBtn}</div>`;
-    return `<div class="msg ${isMe ? "me" : "other"}">${body}</div>`;
+    const selBadge = isSel ? `<span class="msg-sel-check">✓</span>` : "";
+    const midEsc = m.id ? escapeHtml(m.id) : "";
+    return `<div class="msg ${isMe ? "me" : "other"} ${isSel ? "msg-selected" : ""}" data-mid="${midEsc}" onpointerdown="startMsgLongPress(event,'${midEsc}')" onpointerup="cancelMsgLongPress()" onpointermove="cancelMsgLongPress()" onpointercancel="cancelMsgLongPress()" onclick="onMsgBubbleClick(event,'${midEsc}')" oncontextmenu="onMsgContextSelect(event,'${midEsc}')">${selBadge}${body}</div>`;
   }).join("");
 
-  box.scrollTop = box.scrollHeight;
+  const incomingPhotoHtml = peerSendingPhoto
+    ? `<div class="msg other photo-incoming-bubble"><span class="spinner-ring sm"></span><span>📷 <strong>${escapeHtml(c.name)}</strong> sana görüntü gönderiyor...</span></div>`
+    : "";
+
+  box.innerHTML = msgsHtml + incomingPhotoHtml;
+
+  updateMsgSelectBar();
+  if (state.selectedMsgIds.size === 0) {
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
+let msgLongPressTimer = null;
+let msgLongPressTriggered = false;
+
+function startMsgLongPress(ev, msgId) {
+  if (!msgId) return;
+  if (ev.target && ev.target.closest("button, audio")) return;
+  cancelMsgLongPress();
+  msgLongPressTriggered = false;
+  msgLongPressTimer = setTimeout(() => {
+    msgLongPressTriggered = true;
+    toggleMsgSelection(msgId);
+    if (navigator.vibrate) { try { navigator.vibrate(35); } catch (_) {} }
+  }, 420);
+}
+
+function cancelMsgLongPress() {
+  if (msgLongPressTimer) {
+    clearTimeout(msgLongPressTimer);
+    msgLongPressTimer = null;
+  }
+}
+
+function onMsgBubbleClick(ev, msgId) {
+  if (msgLongPressTriggered) {
+    msgLongPressTriggered = false;
+    return;
+  }
+  if (!msgId || state.selectedMsgIds.size === 0) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  toggleMsgSelection(msgId);
+}
+
+function onMsgContextSelect(ev, msgId) {
+  if (!msgId) return;
+  ev.preventDefault();
+  toggleMsgSelection(msgId);
+}
+
+function toggleMsgSelection(msgId) {
+  if (!msgId) return;
+  if (state.selectedMsgIds.has(msgId)) state.selectedMsgIds.delete(msgId);
+  else state.selectedMsgIds.add(msgId);
+  renderMessages();
+}
+
+function clearMsgSelection() {
+  state.selectedMsgIds.clear();
+  renderMessages();
+}
+
+function selectAllChatMessages() {
+  const c = getActiveContact();
+  if (!c) return;
+  const peerKey = c.normPhone || c.id;
+  for (const m of state.messages) {
+    if (!m.id || state.hiddenMsgIds.has(m.id)) continue;
+    const match = (m.kind === "broadcast")
+      ? (!m.recipients || m.recipients.length === 0 || m.recipients.includes(peerKey) || m.recipients.includes(c.id) || m.fromId === state.myId)
+      : ((m.fromId === state.myId && (m.toId === peerKey || m.toId === c.id)) || ((m.fromId === peerKey || m.fromId === c.id) && m.toId === state.myId));
+    if (match) state.selectedMsgIds.add(m.id);
+  }
+  renderMessages();
+}
+
+function updateMsgSelectBar() {
+  const bar = document.getElementById("msgSelectBar");
+  const cnt = document.getElementById("msgSelectCount");
+  const allBtn = document.getElementById("msgDelEveryoneBtn");
+  if (!bar) return;
+  const n = state.selectedMsgIds.size;
+  bar.classList.toggle("active", n > 0);
+  if (cnt) cnt.textContent = `${n} mesaj seçildi`;
+  if (allBtn) {
+    let allMine = n > 0;
+    for (const id of state.selectedMsgIds) {
+      const m = state.messages.find(x => x.id === id);
+      if (!m || m.fromId !== state.myId) { allMine = false; break; }
+    }
+    allBtn.style.display = allMine ? "inline-flex" : "none";
+  }
+}
+
+function deleteSelectedMessages(forEveryone) {
+  const ids = Array.from(state.selectedMsgIds);
+  if (!ids.length) return;
+  for (const id of ids) {
+    state.hiddenMsgIds.add(id);
+    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify({ type: "delete-message", id, localOnly: !forEveryone }));
+    }
+  }
+  localStorage.setItem("oc_hidden_msgs", JSON.stringify(Array.from(state.hiddenMsgIds).slice(-600)));
+  const idSet = new Set(ids);
+  state.messages = state.messages.filter(m => !idSet.has(m.id));
+  state.selectedMsgIds.clear();
+  renderMessages();
+  renderContacts();
+  showRichToast("🗑️ Mesajlar Silindi", `${ids.length} mesaj ${forEveryone ? "herkesten" : "senin ekranından"} silindi.`);
 }
 
 // ---------------- SYSTEM NOTIFICATIONS & 20 RINGTONES (Kişiye Özel + Telefon Zili) ----------------
@@ -678,6 +823,16 @@ function startRingtone(callerPhone) {
   if (phoneRingerMode === "vibrate") {
     return;
   }
+  let ringVol = 0.95;
+  try {
+    if (window.AndroidAudio && typeof window.AndroidAudio.getRingerVolumeRatio === "function") {
+      const ratio = Number(window.AndroidAudio.getRingerVolumeRatio());
+      if (!isNaN(ratio)) {
+        if (ratio <= 0.001) return; // Zil sesi 0 iken ASLA çalma!
+        ringVol = Math.max(0.15, Math.min(1.0, ratio));
+      }
+    }
+  } catch (_) {}
   const choice = getRingtoneForCaller(callerPhone);
   if (choice === "custom_file") {
     const customData = localStorage.getItem("oc_custom_ringtone_data");
@@ -685,7 +840,7 @@ function startRingtone(callerPhone) {
       try {
         ringAudioEl = new Audio(customData);
         ringAudioEl.loop = true;
-        ringAudioEl.volume = 0.95;
+        ringAudioEl.volume = ringVol;
         ringAudioEl.play().catch(() => {});
         return;
       } catch (_) {}
@@ -702,7 +857,7 @@ function startRingtone(callerPhone) {
     const src = RINGTONE_FILES[choice] || RINGTONE_FILES.marimba;
     ringAudioEl = new Audio(src);
     ringAudioEl.loop = true;
-    ringAudioEl.volume = 0.95;
+    ringAudioEl.volume = ringVol;
     ringAudioEl.play().catch(() => {});
   } catch (_) {}
 }
@@ -773,6 +928,7 @@ function openContactMenu(event, id) {
     <button class="context-menu-item" onclick="menuAction('game', '${c.id}')">🎮 Birlikte Oyna</button>
     <div class="context-menu-sep"></div>
     <button class="context-menu-item" onclick="menuAction('shape', '${c.id}')">🖼️ Çerçeve Değiştir</button>
+    <button class="context-menu-item" onclick="menuAction('clear_chat', '${c.id}')">🧹 Sohbeti Temizle</button>
     ${!c.installed ? `<button class="context-menu-item" onclick="menuAction('invite', '${c.id}')">🔗 ERN Sosyal Bağ'a Davet Et</button>` : ""}
     ${isSaved ? `<button class="context-menu-item" onclick="menuAction('pin', '${c.id}')">📌 ${c.pinned ? "Sabitlemeyi Kaldır" : "Başa Sabitle"}</button>` : ""}
     ${isSaved ? `<button class="context-menu-item" onclick="menuAction('edit', '${c.id}')">✏️ Düzenle</button>` : ""}
@@ -826,6 +982,9 @@ function menuAction(action, id) {
   } else if (action === "shape") {
     selectContact(id);
     openShapeModal();
+  } else if (action === "clear_chat") {
+    selectContact(id);
+    clearActiveChat();
   } else if (action === "invite") {
     openShareModal();
   } else if (action === "pin") {
@@ -850,6 +1009,11 @@ document.addEventListener("keydown", (e) => {
 
 // Android Geri Tuşu Desteği (Modal -> Sohbet -> Ana Liste)
 window.handleAndroidBack = function () {
+  // 0. Çoklu mesaj seçimi açıksa önce seçimi iptal et
+  if (state.selectedMsgIds && state.selectedMsgIds.size > 0) {
+    clearMsgSelection();
+    return true;
+  }
   // 1. Kişi işlem menüsü açıksa kapat
   const cm = document.getElementById("contactMenu");
   if (cm && cm.classList.contains("open")) {
@@ -1254,6 +1418,8 @@ async function saveNewContact() {
       const existing = state.contacts.find(c => c.id === state.editingContactId);
       if (existing) {
         existing.name = name;
+        existing.customNickname = !isAuto;
+        existing.autoName = isAuto;
         existing.phone = phone;
         existing.circle = circle;
         existing.ringtone = ringtone;
@@ -1349,15 +1515,45 @@ function closePhotoLightbox() {
   if (lb) lb.classList.remove("open");
 }
 
-function deleteChatMessage(msgId) {
+function deleteChatMessage(msgId, isMe) {
   if (!msgId) return;
-  if (!confirm("Bu mesajı herkesten silmek istiyor musun?")) return;
+  const promptTxt = isMe
+    ? "Bu mesajı herkesten silmek istiyor musun?"
+    : "Bu mesajı kendi ekranından silmek istiyor musun?";
+  if (!confirm(promptTxt)) return;
+  state.hiddenMsgIds.add(msgId);
+  localStorage.setItem("oc_hidden_msgs", JSON.stringify(Array.from(state.hiddenMsgIds).slice(-600)));
   state.messages = state.messages.filter(m => m.id !== msgId);
   renderMessages();
+  renderContacts();
   if (state.ws && state.ws.readyState === WebSocket.OPEN) {
     state.ws.send(JSON.stringify({ type: "delete-message", id: msgId }));
   }
-  showRichToast("🗑️ Mesaj Silindi", "Mesaj sohbetten kaldırıldı.");
+  showRichToast("🗑️ Mesaj Silindi", isMe ? "Mesaj herkesten kaldırıldı." : "Mesaj senin ekranından silindi.");
+}
+
+function clearActiveChat() {
+  const c = getActiveContact();
+  if (!c) return;
+  if (!confirm(`${c.name} ile olan tüm mesajları kendi ekranından temizlemek istiyor musun?`)) return;
+  const peerKey = c.normPhone || c.id;
+  const toRemove = state.messages.filter(m =>
+    (m.fromId === state.myId && (m.toId === peerKey || m.toId === c.id)) ||
+    ((m.fromId === peerKey || m.fromId === c.id) && m.toId === state.myId)
+  );
+  for (const m of toRemove) {
+    if (m.id) {
+      state.hiddenMsgIds.add(m.id);
+      if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+        state.ws.send(JSON.stringify({ type: "delete-message", id: m.id, localOnly: true }));
+      }
+    }
+  }
+  localStorage.setItem("oc_hidden_msgs", JSON.stringify(Array.from(state.hiddenMsgIds).slice(-600)));
+  state.messages = state.messages.filter(m => !toRemove.includes(m));
+  renderMessages();
+  renderContacts();
+  showRichToast("🧹 Sohbet Temizlendi", `${c.name} sohbetindeki mesajlar temizlendi.`);
 }
 
 function sendTextMessage() {
@@ -1377,24 +1573,78 @@ function sendTextMessage() {
   });
 }
 
+function compressChatImage(rawDataUrl, cb) {
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const maxDim = 1100;
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      cb(canvas.toDataURL("image/jpeg", 0.78));
+    } catch (_) {
+      cb(rawDataUrl);
+    }
+  };
+  img.onerror = () => cb(rawDataUrl);
+  img.src = rawDataUrl;
+}
+
 function handlePhotoSelected(event) {
   const file = event.target.files && event.target.files[0];
   const c = getActiveContact();
   if (!file || !c) return;
+  const toId = c.normPhone || c.id;
+  const tempId = "m_" + Date.now();
+  const previewUrl = URL.createObjectURL(file);
+
+  // 1) Gönderen ekranda anında küçük resim + dönen "Resim gönderiliyor..." işareti çıkar!
+  state.messages.push({
+    id: tempId,
+    fromId: state.myId,
+    fromName: state.myName,
+    toId,
+    toName: c.name,
+    circle: c.circle,
+    kind: "image",
+    text: "",
+    media: previewUrl,
+    uploading: true,
+    ts: Date.now()
+  });
+  renderMessages();
+
+  // 2) Karşı tarafa anında "sana görüntü gönderiyor..." canlı işaretini yolla!
+  if (state.ws && state.ws.readyState === WebSocket.OPEN && toId) {
+    state.ws.send(JSON.stringify({ type: "photo-sending", toId, active: true }));
+  }
+
   const reader = new FileReader();
   reader.onload = () => {
-    const dataUrl = reader.result;
-    sendChatPayload({
-      id: "m_" + Date.now(),
-      toId: c.normPhone || c.id,
-      toName: c.name,
-      circle: c.circle,
-      kind: "image",
-      text: "Fotoğraf gönderildi",
-      media: dataUrl
+    compressChatImage(reader.result, (finalDataUrl) => {
+      sendChatPayload({
+        id: tempId,
+        toId,
+        toName: c.name,
+        circle: c.circle,
+        kind: "image",
+        text: "",
+        media: finalDataUrl
+      });
+      if (state.ws && state.ws.readyState === WebSocket.OPEN && toId) {
+        state.ws.send(JSON.stringify({ type: "photo-sending", toId, active: false }));
+      }
+      // Çevrimdışıysa yerel yükleme işaretini kaldır
+      if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+        const localM = state.messages.find(x => x.id === tempId);
+        if (localM) { localM.uploading = false; localM.media = finalDataUrl; renderMessages(); }
+      }
     });
-    // Also preview how rich notification looks
-    showRichToast(`📷 ${c.name} için gönderildi`, "Karşı tarafta üstte resimli önizleme açılır", dataUrl);
   };
   reader.readAsDataURL(file);
   event.target.value = "";
@@ -1535,7 +1785,7 @@ function startCallTimer() {
     if (sub) sub.textContent = `🟢 Bağlı • ${dur} ${state.isSpeakerOn ? "• 🔊 Hoparlör" : "• 🔈 Ahize"}`;
     const mini = document.getElementById("miniCallLabel");
     if (mini && document.getElementById("miniCallBar").classList.contains("active")) {
-      mini.textContent = `📞 ${state.callTargetName || "Görüşme"} • ${dur}`;
+      mini.textContent = `🟢 ${state.isVideoCall ? "📹" : "📞"} ${dur}`;
     }
   };
   tick();
@@ -1654,6 +1904,16 @@ function handleIncomingWsVideo(msg) {
     img.src = msg.frame;
     img.style.display = "block";
   }
+  const pipBar = document.getElementById("miniCallBar");
+  const pipBox = document.getElementById("floatingPip");
+  const pipImg = document.getElementById("pipRelayImg");
+  const pipVid = document.getElementById("pipVideo");
+  if (pipBar && pipBar.classList.contains("active") && pipBox && pipImg) {
+    pipImg.src = msg.frame;
+    pipImg.style.display = "block";
+    if (pipVid) pipVid.style.display = "none";
+    pipBox.style.display = "block";
+  }
   const box = document.getElementById("callVideosBox");
   if (box) box.classList.add("has-video");
   const ph = document.getElementById("callAudioPlaceholder");
@@ -1686,13 +1946,16 @@ function startWsAudioRelay() {
 
     if (state.localStream && state.localStream.getAudioTracks().length > 0) {
       const inRate = wsRelay.ctx.sampleRate || 48000;
-      const outRate = 16000;
+      const outRate = 12000;
       const ratio = inRate / outRate;
       const audioOnly = new MediaStream(state.localStream.getAudioTracks());
       wsRelay.capSrc = wsRelay.ctx.createMediaStreamSource(audioOnly);
-      wsRelay.capProc = wsRelay.ctx.createScriptProcessor(4096, 1, 1);
+      // 1024 örnek (~21 ms) — eski 4096'ya göre 4 kat daha düşük gecikme!
+      wsRelay.capProc = wsRelay.ctx.createScriptProcessor(1024, 1, 1);
       wsRelay.capProc.onaudioprocess = (ev) => {
         if (!wsRelay.active || state.isMuted || !state.callTargetId || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+        // Kuyruk birikirse eski paketi at (ses asla birikip gecikmesin!)
+        if (state.ws.bufferedAmount > 14000) return;
         // Çıkış tamponunu kesin sıfırla (hoparlöre kendi sesin ASLA sızmasın!)
         const outBuf = ev.outputBuffer && ev.outputBuffer.getChannelData(0);
         if (outBuf) outBuf.fill(0);
@@ -1710,7 +1973,7 @@ function startWsAudioRelay() {
         let bin = "";
         for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
         wsRelay.txChunks++;
-        if (wsRelay.txChunks === 1 || wsRelay.txChunks % 15 === 0) updateCallDiag();
+        if (wsRelay.txChunks === 1 || wsRelay.txChunks % 40 === 0) updateCallDiag();
         state.ws.send(JSON.stringify({
           type: "ws-audio",
           toId: state.callTargetId,
@@ -1755,14 +2018,15 @@ function handleIncomingWsAudio(msg) {
     src.buffer = buf;
     src.connect(wsRelay.ctx.destination);
     const now = wsRelay.ctx.currentTime;
-    if (wsRelay.nextPlayTime < now || wsRelay.nextPlayTime > now + 0.45) {
-      wsRelay.nextPlayTime = now + 0.04;
+    // Maksimum 140 ms tampon (eski 450 ms gecikme birikmesini keser!)
+    if (wsRelay.nextPlayTime < now || wsRelay.nextPlayTime > now + 0.14) {
+      wsRelay.nextPlayTime = now + 0.015;
     }
     src.start(wsRelay.nextPlayTime);
     wsRelay.nextPlayTime += buf.duration;
-    wsRelay.lastRxPlayUntil = wsRelay.nextPlayTime + 0.12;
+    wsRelay.lastRxPlayUntil = wsRelay.nextPlayTime + 0.06;
     wsRelay.rxChunks++;
-    if (wsRelay.rxChunks === 1 || wsRelay.rxChunks % 15 === 0) updateCallDiag();
+    if (wsRelay.rxChunks === 1 || wsRelay.rxChunks % 40 === 0) updateCallDiag();
   } catch (_) {}
 }
 
@@ -1879,6 +2143,21 @@ function updateCallControlButtons() {
     // Hem sesli hem görüntülü konuşurken oyun açılabilsin!
     gameWrap.style.display = "flex";
   }
+  const miniMute = document.getElementById("miniMuteBtn");
+  if (miniMute) {
+    miniMute.textContent = state.isMuted ? "🔇" : "🎤";
+    miniMute.classList.toggle("muted-on", state.isMuted);
+  }
+  const miniSpk = document.getElementById("miniSpkBtn");
+  if (miniSpk) {
+    miniSpk.textContent = state.isSpeakerOn ? "🔊" : "🔈";
+  }
+  const miniCam = document.getElementById("miniCamBtn");
+  if (miniCam) {
+    const hasLiveVid = !!(state.localStream && state.localStream.getVideoTracks().some(t => t.enabled));
+    miniCam.textContent = hasLiveVid ? "📷" : "🚫";
+    miniCam.classList.toggle("muted-on", state.isVideoCall && !hasLiveVid);
+  }
 }
 
 async function flushPendingIce() {
@@ -1951,6 +2230,9 @@ function attachRemoteMedia(stream) {
     }
   } catch (_) {}
   updateCallDiag();
+  if (document.getElementById("miniCallBar")?.classList.contains("active")) {
+    syncFloatingPip();
+  }
 }
 
 function setCallPlaceholderVisual(photoUrl, name, withVideo) {
@@ -1972,15 +2254,16 @@ function setCallPlaceholderVisual(photoUrl, name, withVideo) {
   }
 }
 
-async function startCall(withVideo) {
-  const c = getActiveContact();
+async function startCall(withVideo, opts = {}) {
+  const c = getActiveContact() || (opts.peerId ? { normPhone: opts.peerId, name: opts.peerName || formatPhone(opts.peerId), live: true, photo: "" } : null);
   if (!c) return;
-  const targetPhone = c.normPhone;
+  const targetPhone = opts.peerId || c.normPhone;
+  const targetName = (opts.peerId && !getActiveContact()) ? (opts.peerName || formatPhone(opts.peerId)) : c.name;
   if (targetPhone && targetPhone === state.myId) {
     showCenterAlert("⚠️", "Kendi Numaranı Arayamazsın", "İki cihazda aynı numara açık! Test için bilgisayara farklı bir numara gir.");
     return;
   }
-  if (!targetPhone || !c.live) {
+  if (!targetPhone || (!opts.peerId && !c.live)) {
     showRichToast(
       "Canlı Arama İçin",
       "Bu kişinin numarası şu an çevrimiçi değil. Karşı taraf uygulamayı açınca hemen arayabilirsin!"
@@ -1988,16 +2271,17 @@ async function startCall(withVideo) {
     return;
   }
 
+  const stayInGame = !!(opts.inGame || isInActiveGame());
   state.callTargetId = targetPhone;
-  state.callTargetName = c.name;
+  state.callTargetName = targetName;
   state.isVideoCall = !!withVideo;
   state.isMuted = false;
   state.isCamOff = !withVideo;
   state.facingMode = "user";
   state.pendingIceCandidates = [];
 
-  // Varsayılan her zaman normal Ahize (Hoparlör KAPALI — isteyen düğmeden açar!)
-  state.isSpeakerOn = false;
+  // Normal aramada Ahize (Hoparlör KAPALI); oyundayken ekrana baktığın için Hoparlör AÇIK başlar!
+  state.isSpeakerOn = stayInGame;
 
   const badge = document.getElementById("callTypeBadge");
   if (badge) {
@@ -2006,7 +2290,15 @@ async function startCall(withVideo) {
     badge.textContent = withVideo ? "📹 GÖRÜNTÜLÜ ARAMA" : "📞 SESLİ ARAMA";
   }
   setCallPlaceholderVisual(c.photo, c.name, !!withVideo);
-  openCallOverlay(c.name, withVideo ? "📹 Görüntülü aranıyor..." : "📞 Sesli aranıyor...", false);
+  if (stayInGame) {
+    // Oyunu KESİNLİKLE kapatma — kenardaki mini görüşme panelini aç!
+    document.getElementById("callOverlay").classList.remove("open");
+    document.getElementById("miniCallLabel").textContent = `${withVideo ? "📹" : "📞"} Aranıyor...`;
+    document.getElementById("miniCallBar").classList.add("active");
+    refreshGameSideCallDock();
+  } else {
+    openCallOverlay(c.name, withVideo ? "📹 Görüntülü aranıyor..." : "📞 Sesli aranıyor...", false);
+  }
   updateCallControlButtons();
   updateCallDiag();
 
@@ -2153,11 +2445,20 @@ function handleIncomingOffer(msg) {
       ? `<svg viewBox="0 0 24 24" fill="currentColor" style="width:30px;height:30px;"><path d="M17 10.5V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3.5l4 4v-11l-4 4z"/></svg>`
       : `<svg viewBox="0 0 24 24" fill="currentColor" style="width:30px;height:30px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
   }
-  openCallOverlay(
-    msg.fromName,
-    msg.withVideo ? "📹 Görüntülü konuşmak istiyor..." : "📞 Sesli arama geliyor...",
-    true
-  );
+  if (isInActiveGame()) {
+    // Oyundayken oyunu kapatma! Kenar boşluğunda şık gelen arama paneli göster!
+    const igb = document.getElementById("inGameCallBanner");
+    const igt = document.getElementById("inGameCallText");
+    if (igt) igt.textContent = `${msg.withVideo ? "📹" : "📞"} ${msg.fromName} arıyor`;
+    if (igb) igb.classList.add("active");
+    refreshGameSideCallDock();
+  } else {
+    openCallOverlay(
+      msg.fromName,
+      msg.withVideo ? "📹 Görüntülü konuşmak istiyor..." : "📞 Sesli arama geliyor...",
+      true
+    );
+  }
   // Kullanıcı kilit ekranında zaten AÇ tuşuna bastıysa hemen otomatik kabul et!
   try {
     if (window.AndroidAudio && typeof window.AndroidAudio.shouldAutoAcceptCall === "function" && window.AndroidAudio.shouldAutoAcceptCall()) {
@@ -2197,16 +2498,18 @@ window.rejectFromNativeLockScreen = function (reason) {
   }
 };
 
-async function acceptIncomingCall() {
+async function acceptIncomingCall(stayInGame = false) {
   stopRingtone();
+  document.getElementById("inGameCallBanner")?.classList.remove("active");
   if (!state.pendingOffer) return;
   const msg = state.pendingOffer;
   state.pendingOffer = null;
+  const inGameMode = !!(stayInGame || isInActiveGame());
 
   state.isMuted = false;
   state.isCamOff = !msg.withVideo;
   state.facingMode = "user";
-  state.isSpeakerOn = false;
+  state.isSpeakerOn = inGameMode;
 
   const badge = document.getElementById("callTypeBadge");
   if (badge) {
@@ -2217,6 +2520,12 @@ async function acceptIncomingCall() {
   document.getElementById("incomingActions").style.display = "none";
   document.getElementById("activeCallActions").style.display = "flex";
   document.getElementById("callSubtitle").textContent = "🔄 Bağlanıyor...";
+  if (inGameMode) {
+    document.getElementById("callOverlay").classList.remove("open");
+    document.getElementById("miniCallLabel").textContent = `🟢 ${msg.withVideo ? "📹" : "📞"} Bağlanıyor...`;
+    document.getElementById("miniCallBar").classList.add("active");
+    refreshGameSideCallDock();
+  }
   updateCallControlButtons();
   updateCallDiag();
 
@@ -2279,6 +2588,13 @@ function rejectIncomingCall() {
 }
 
 function openCallOverlay(title, subtitle, incoming) {
+  try {
+    closeModal("centerNoticeModal");
+    closeModal("roomInviteModal");
+    document.getElementById("gameInviteBanner")?.classList.remove("open");
+    document.getElementById("photoLightbox")?.classList.remove("open");
+    window.focus();
+  } catch (_) {}
   document.getElementById("callTitle").textContent = title;
   document.getElementById("callSubtitle").textContent = subtitle;
   document.getElementById("incomingActions").style.display = incoming ? "flex" : "none";
@@ -2376,19 +2692,54 @@ async function switchCamera() {
   }
 }
 
-function minimizeCallForGame() {
-  document.getElementById("callOverlay").classList.remove("open");
-  document.getElementById("miniCallLabel").textContent = `${state.isVideoCall ? "📹" : "📞"} ${state.callTargetName || "Görüşme"}`;
-  document.getElementById("miniCallBar").classList.add("active");
-  // Görüntülü görüşmedeysek oyun ekranının köşesinde canlı küçük video penceresi aç!
+function isInActiveGame() {
+  const gm = document.getElementById("gameModal");
+  return !!(gm && gm.classList.contains("open") && typeof gameState !== "undefined" && gameState.current);
+}
+
+function refreshGameSideCallDock() {
+  const dock = document.getElementById("gameSideCallDock");
+  if (!dock) return;
+  const show = isInActiveGame() && typeof gameState !== "undefined" && !!gameState.peerId && !state.callTargetId && !state.pendingOffer;
+  dock.classList.toggle("active", show);
+}
+
+function syncFloatingPip() {
   const pipBox = document.getElementById("floatingPip");
   const pipVid = document.getElementById("pipVideo");
-  if (pipBox && pipVid && state.isVideoCall && state.remoteStream) {
-    pipVid.srcObject = state.remoteStream;
+  const pipImg = document.getElementById("pipRelayImg");
+  if (!pipBox || !pipVid) return;
+  const miniActive = document.getElementById("miniCallBar")?.classList.contains("active");
+  if (!miniActive || !state.callTargetId) {
+    pipBox.style.display = "none";
+    return;
+  }
+  const hasWebRtcVid = !!(state.remoteStream && state.remoteStream.getVideoTracks().some(t => t.readyState === "live"));
+  if (hasWebRtcVid) {
+    if (pipVid.srcObject !== state.remoteStream) pipVid.srcObject = state.remoteStream;
+    pipVid.style.display = "block";
+    if (pipImg) pipImg.style.display = "none";
     pipVid.play().catch(() => {});
     pipBox.style.display = "block";
+  } else if (wsRelay.rxFrames > 0 && pipImg && pipImg.src) {
+    pipVid.style.display = "none";
+    pipImg.style.display = "block";
+    pipBox.style.display = "block";
+  } else {
+    pipBox.style.display = "none";
   }
-  if (typeof openGameHub === "function") openGameHub(true);
+}
+
+function minimizeCallForGame() {
+  document.getElementById("callOverlay").classList.remove("open");
+  document.getElementById("miniCallLabel").textContent = `🟢 ${state.isVideoCall ? "📹" : "📞"} ${state.callTargetName || "Canlı"}`;
+  document.getElementById("miniCallBar").classList.add("active");
+  syncFloatingPip();
+  refreshGameSideCallDock();
+  // Eğer zaten aktif bir oyundaysan oyuna HİÇ dokunma — sadece arama ekranını kenara al!
+  if (!isInActiveGame() && typeof openGameHub === "function") {
+    openGameHub(true);
+  }
 }
 
 function callGameOpponent(withVideo) {
@@ -2396,11 +2747,15 @@ function callGameOpponent(withVideo) {
     showRichToast("Rakip Yok", "Önce karşılıklı bir oyun başlat veya kişiyi seç.");
     return;
   }
+  if (state.callTargetId) {
+    if (withVideo && !state.isVideoCall) toggleCam();
+    return;
+  }
   const target = getAllContacts().find(c => c.normPhone === gameState.peerId || c.id === gameState.peerId);
   if (target) {
     state.activeContactId = target.id;
   }
-  startCall(withVideo);
+  startCall(withVideo, { inGame: true, peerId: gameState.peerId, peerName: gameState.peerName });
 }
 
 function restoreCallOverlay() {
@@ -2454,14 +2809,21 @@ function endCall(notifyPeer) {
   if (diag) diag.textContent = "";
   const pipBox = document.getElementById("floatingPip");
   const pipVid = document.getElementById("pipVideo");
+  const pipImg = document.getElementById("pipRelayImg");
   if (pipBox) pipBox.style.display = "none";
   if (pipVid) pipVid.srcObject = null;
+  if (pipImg) { pipImg.style.display = "none"; pipImg.removeAttribute("src"); }
+  document.getElementById("inGameCallBanner")?.classList.remove("active");
   document.getElementById("callOverlay").classList.remove("open");
   document.getElementById("miniCallBar").classList.remove("active");
   state.callTargetId = null;
   state.isMuted = false;
   state.isCamOff = false;
+  refreshGameSideCallDock();
 }
+
+window.addEventListener("beforeunload", () => { try { if (state.callTargetId) endCall(true); } catch (_) {} });
+window.addEventListener("pagehide", () => { try { if (state.callTargetId) endCall(true); } catch (_) {} });
 
 // ---------------- WEBSOCKET CONNECTION ----------------
 function connectWS() {
@@ -2470,7 +2832,7 @@ function connectWS() {
   state.ws = ws;
 
   ws.onopen = () => {
-    document.getElementById("networkStatus").textContent = `${state.myName} • ${formatPhone(state.myPhone)} (Bağlı 🟢)`;
+    document.getElementById("networkStatus").textContent = "🟢 Çevrimiçi";
     ws.send(JSON.stringify({
       type: "join",
       name: state.myName,
@@ -2512,7 +2874,17 @@ function connectWS() {
       }
     } else if (msg.type === "chat") {
       const m = msg.message;
-      state.messages.push(m);
+      if (m.fromId) state.photoSendingPeers[m.fromId] = false;
+      const optIdx = m.id ? state.messages.findIndex(x => x.id === m.id) : -1;
+      if (optIdx !== -1) {
+        const oldUrl = state.messages[optIdx].media;
+        if (oldUrl && String(oldUrl).startsWith("blob:")) {
+          try { URL.revokeObjectURL(oldUrl); } catch (_) {}
+        }
+        state.messages[optIdx] = m;
+      } else {
+        state.messages.push(m);
+      }
       // If a message arrives from someone not yet in our saved contacts, auto-add them!
       if (m.fromId && m.fromId !== state.myId) {
         const exists = state.contacts.some(c => normalizePhone(c.phone) === m.fromId || c.id === m.fromId);
@@ -2531,6 +2903,7 @@ function connectWS() {
           renderContacts();
         }
       }
+      renderChatHeader();
       renderMessages();
       if (m.fromId !== state.myId) {
         const curActive = getActiveContact();
@@ -2542,16 +2915,32 @@ function connectWS() {
         } else {
           state.unreadCounts[m.fromId] = (state.unreadCounts[m.fromId] || 0) + 1;
           localStorage.setItem("oc_unread", JSON.stringify(state.unreadCounts));
+          const previewImg = m.kind === "image" ? m.media : null;
+          const prefix = m.kind === "image" ? "📷 " : m.kind === "broadcast" ? "📢 " : "💬 ";
+          showRichToast(`${prefix}${m.fromName}`, m.text || (m.kind === "image" ? "Fotoğraf gönderdi" : "Yeni mesaj"), previewImg);
         }
         renderContacts();
-        const previewImg = m.kind === "image" ? m.media : null;
-        const prefix = m.kind === "image" ? "📷 " : m.kind === "broadcast" ? "📢 " : "💬 ";
-        showRichToast(`${prefix}${m.fromName}`, m.text || "Yeni mesaj", previewImg);
         if (document.hidden) {
-          sendSystemNotification(`${prefix}${m.fromName}`, m.text || "Yeni mesaj");
+          const prefix = m.kind === "image" ? "📷 " : m.kind === "broadcast" ? "📢 " : "💬 ";
+          sendSystemNotification(`${prefix}${m.fromName}`, m.text || (m.kind === "image" ? "Fotoğraf gönderdi" : "Yeni mesaj"));
         }
       } else {
         renderContacts();
+      }
+    } else if (msg.type === "photo-sending") {
+      if (msg.fromId) {
+        state.photoSendingPeers[msg.fromId] = !!msg.active;
+        renderChatHeader();
+        renderMessages();
+        if (msg.active) {
+          clearTimeout(state._photoSendTimers && state._photoSendTimers[msg.fromId]);
+          state._photoSendTimers = state._photoSendTimers || {};
+          state._photoSendTimers[msg.fromId] = setTimeout(() => {
+            state.photoSendingPeers[msg.fromId] = false;
+            renderChatHeader();
+            renderMessages();
+          }, 12000);
+        }
       }
     } else if (msg.type === "delete-message") {
       if (msg.id) {
@@ -2624,7 +3013,7 @@ function connectWS() {
   };
 
   ws.onclose = () => {
-    document.getElementById("networkStatus").textContent = `${state.myName} • Yeniden bağlanıyor...`;
+    document.getElementById("networkStatus").textContent = "🔄 Yeniden bağlanıyor...";
     setTimeout(connectWS, 2500);
   };
 }
@@ -2749,6 +3138,7 @@ function completeLogin(skipSaveFlag) {
   if (drSel && drSel.value) {
     localStorage.setItem("oc_ringtone", drSel.value);
   }
+  const prevId = state.myId;
   state.myName = name;
   state.myPhone = formatPhone(rawPhone);
   state.myId = norm;
@@ -2758,8 +3148,19 @@ function completeLogin(skipSaveFlag) {
     localStorage.setItem("oc_logged_in", "1");
   }
   closeModal("loginModal");
+  document.getElementById("networkStatus").textContent = "🟢 Çevrimiçi";
   if (state.ws && state.ws.readyState === WebSocket.OPEN) {
-    state.ws.close();
+    if (prevId && prevId === norm) {
+      // Numara değişmediyse bağlantıyı koparmadan anında tüm cihazlara yeni ad & fotoğrafı yayınla!
+      state.ws.send(JSON.stringify({
+        type: "join",
+        name: state.myName,
+        phone: state.myPhone,
+        photo: state.myPhoto || ""
+      }));
+    } else {
+      state.ws.close();
+    }
   } else {
     connectWS();
   }

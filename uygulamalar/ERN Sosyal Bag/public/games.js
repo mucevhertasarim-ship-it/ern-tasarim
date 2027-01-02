@@ -84,7 +84,11 @@ function notifyGameLeave() {
   if (cur === "isimsehir" && state.ws && state.ws.readyState === WebSocket.OPEN) {
     state.ws.send(JSON.stringify({ type: "isim-sehir-leave", roomCode: gameState.isRoom }));
   } else if (["tavla", "morris", "dama", "chess", "hangman", "quiz"].includes(cur) && gameState.peerId) {
-    sendGameSync({ type: "game-leave", game: cur });
+    if (gameState.waitingAccept) {
+      sendGameSync({ type: "game-invite-cancel", game: cur });
+    } else {
+      sendGameSync({ type: "game-leave", game: cur });
+    }
   }
 }
 
@@ -215,32 +219,47 @@ function renderWaitingOverlayHtml() {
   `;
 }
 
+const ME_CHECK_SVG = `<span class="me-check-badge" title="Senin Taşın"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>`;
+
 function renderBoardHud(wStat, bStat, turn, winner) {
-  const wOwner = gameState.mySide === "w" ? `${state.myName || "Sen"} (Sen)` : (gameState.peerName || "Rakip");
-  const bOwner = gameState.mySide === "b" ? `${state.myName || "Sen"} (Sen)` : (gameState.peerName || "Rakip");
+  const wIsMe = gameState.mySide === "w";
+  const bIsMe = gameState.mySide === "b";
+  const wName = wIsMe ? (state.myName || "Sen") : (gameState.peerName || "Rakip");
+  const bName = bIsMe ? (state.myName || "Sen") : (gameState.peerName || "Rakip");
   const wAct = !winner && turn === "w";
   const bAct = !winner && turn === "b";
   const myTurn = !winner && turn === gameState.mySide && !gameState.waitingAccept;
   return `
     <div class="tavla-hud">
-      <div class="tavla-player-pill ${wAct ? "active-turn" : ""}">
+      <div class="tavla-player-pill ${wIsMe ? "is-me-card" : ""} ${wAct ? "active-turn" : ""}">
+        <div style="display:flex;align-items:center;justify-content:center;gap:6px;">
+          ${wIsMe ? ME_CHECK_SVG : ""}
+          <span class="tavla-pill-role ${wIsMe ? "role-me" : "role-opp"}">${wIsMe ? "SEN • BEYAZ" : "RAKİP • BEYAZ"}</span>
+        </div>
         <span class="tavla-pill-disc w"></span>
         <div class="tavla-pill-info">
-          <div class="tavla-pill-name">${escapeHtml(wOwner)} ${wAct ? "⭐" : ""}</div>
+          <div class="tavla-pill-name">${escapeHtml(wName)}</div>
           <div class="tavla-pill-stats">${wStat}</div>
         </div>
       </div>
       <div class="tavla-hud-center">${winner ? "🏆 BİTTİ" : (myTurn ? "🟢 SIRA SENDE" : "⏳ RAKİP")}</div>
-      <div class="tavla-player-pill ${bAct ? "active-turn" : ""}">
+      <div class="tavla-player-pill ${bIsMe ? "is-me-card" : ""} ${bAct ? "active-turn" : ""}">
+        <div style="display:flex;align-items:center;justify-content:center;gap:6px;">
+          ${bIsMe ? ME_CHECK_SVG : ""}
+          <span class="tavla-pill-role ${bIsMe ? "role-me" : "role-opp"}">${bIsMe ? "SEN • SİYAH" : "RAKİP • SİYAH"}</span>
+        </div>
         <span class="tavla-pill-disc b"></span>
         <div class="tavla-pill-info">
-          <div class="tavla-pill-name">${escapeHtml(bOwner)} ${bAct ? "⭐" : ""}</div>
+          <div class="tavla-pill-name">${escapeHtml(bName)}</div>
           <div class="tavla-pill-stats">${bStat}</div>
         </div>
       </div>
     </div>
   `;
 }
+
+window.addEventListener("beforeunload", () => { try { notifyGameLeave(); } catch (_) {} });
+window.addEventListener("pagehide", () => { try { notifyGameLeave(); } catch (_) {} });
 
 function maybeNotifyMyTurn(prevTurn, nextTurn) {
   if (nextTurn && nextTurn === gameState.mySide && prevTurn !== nextTurn) {
@@ -259,6 +278,9 @@ function acceptGameInvite() {
   const inv = gameState.pendingInvite;
   document.getElementById("gameInviteBanner").classList.remove("open");
   if (!inv) return;
+  clearTimeout(gameState.quizAdvanceTimer);
+  clearInterval(gameState.isTimerInterval);
+  if (typeof stopMorrisCam === "function") stopMorrisCam();
   gameState.pendingInvite = null;
   gameState.peerId = inv.fromId;
   gameState.peerName = inv.fromName;
@@ -361,16 +383,27 @@ function handleGameWSMessage(msg) {
     }
   } else if (msg.type === "game-reject") {
     playGameSound("lose");
+    const gName = GAME_TITLES[msg.game || gameState.current] || "Oyun";
+    gameState.waitingAccept = false;
+    gameState.current = null;
+    if (typeof setBoardFullscreen === "function") setBoardFullscreen(false);
     showGameMenu(true);
     const isBusy = msg.reason === "busy";
     if (typeof showCenterAlert === "function") {
       if (isBusy) {
         showCenterAlert("⏳", "Şu An Meşgul / Oynayamaz", `${msg.fromName || "Karşı taraf"} şu an meşgul olduğunu belirtti.`);
       } else {
-        showCenterAlert("🎮", "Oyun Daveti Reddedildi", `${msg.fromName || "Karşı taraf"} oyun davetini reddetti.`);
+        showCenterAlert("✖️", "Reddedildi", `${msg.fromName || "Karşı taraf"} ${gName} davetini reddetti.`);
       }
     } else {
-      showRichToast(isBusy ? "Şu An Meşgul" : "Oyun Reddedildi", `${msg.fromName} şu an müsait değil.`);
+      showRichToast(isBusy ? "Şu An Meşgul" : "Reddedildi", `${msg.fromName} ${gName} davetini reddetti.`);
+    }
+  } else if (msg.type === "game-invite-cancel") {
+    if (typeof stopRingtone === "function") stopRingtone();
+    if (gameState.pendingInvite && gameState.pendingInvite.fromId === msg.fromId) {
+      gameState.pendingInvite = null;
+      try { document.getElementById("gameInviteBanner").classList.remove("open"); } catch (_) {}
+      showRichToast("Oyun Daveti İptal Edildi", `${msg.fromName || "Karşı taraf"} oyun davetini iptal etti.`);
     }
   } else if (msg.type === "game-move") {
     gameState.waitingAccept = false;
@@ -418,16 +451,37 @@ function handleGameWSMessage(msg) {
   } else if (msg.type === "game-reset") {
     if (gameState.current === msg.game) startBoardGame(msg.game, false);
   } else if (msg.type === "game-leave") {
-    playGameSound("lose");
     const gName = GAME_TITLES[msg.game] || "Oyun";
-    if (gameState.current === msg.game) {
-      if (typeof setBoardFullscreen === "function") setBoardFullscreen(false);
-      showGameMenu(true);
+    // Eğer ben bu oyuna hiç girmediysem (ör. daveti reddettiysem), sadece açık davet varsa kapat; hatalı 'oyundan çıktı' gösterme!
+    if (!gameState.current || (msg.game && gameState.current !== msg.game)) {
+      if (gameState.pendingInvite && gameState.pendingInvite.fromId === msg.fromId) {
+        if (typeof stopRingtone === "function") stopRingtone();
+        gameState.pendingInvite = null;
+        try { document.getElementById("gameInviteBanner").classList.remove("open"); } catch (_) {}
+      }
+      return;
     }
+    const wasWaiting = !!gameState.waitingAccept;
+    playGameSound("lose");
+    clearTimeout(gameState.quizAdvanceTimer);
+    gameState.waitingAccept = false;
+    gameState.current = null;
+    if (typeof setBoardFullscreen === "function") setBoardFullscreen(false);
+    showGameMenu(true);
+    closeModal("gameModal");
+    const isDrop = !!msg.disconnected;
+    const title = wasWaiting
+      ? "Reddedildi"
+      : (isDrop ? "Karşı Taraf Oyundan Koptu" : "Rakip Oyundan Çıktı");
+    const body = wasWaiting
+      ? `${msg.fromName || "Karşı taraf"} ${gName} davetini reddetti.`
+      : (isDrop
+          ? `${msg.fromName || "Karşı taraf"} uygulamadan çıktı veya bağlantısı koptu. ${gName} kapatıldı.`
+          : `${msg.fromName || "Karşı taraf"} ${gName} oyununu kapattı.`);
     if (typeof showCenterAlert === "function") {
-      showCenterAlert("🚪", "Rakip Oyundan Çıktı", `${msg.fromName || "Karşı taraf"} ${gName} oyununu kapattı.`);
+      showCenterAlert(wasWaiting ? "✖️" : (isDrop ? "🔌" : "🚪"), title, body);
     } else {
-      showRichToast("🚪 Rakip Oyundan Çıktı", `${msg.fromName || "Karşı taraf"} ${gName} oyununu kapattı.`);
+      showRichToast(title, body);
     }
   } else if (msg.type === "game-error") {
     showRichToast("Bağlanılamadı", msg.message);
@@ -1283,12 +1337,14 @@ function pickQuizMatch(mode = "progressive") {
 }
 
 function initQuiz(mode = "progressive") {
+  clearTimeout(gameState.quizAdvanceTimer);
   gameState.quiz = {
     mode,
     order: pickQuizMatch(mode),
     idx: 0,
     scores: { w: 0, b: 0 },
     answered: { w: null, b: null },
+    reveal: false,
     finished: false
   };
 }
@@ -1299,25 +1355,48 @@ function changeQuizMode(mode) {
   renderQuiz();
 }
 
+function advanceQuizQuestion() {
+  clearTimeout(gameState.quizAdvanceTimer);
+  const g = gameState.quiz;
+  if (!g || g.finished || !g.reveal) return;
+  g.reveal = false;
+  if (g.idx + 1 >= g.order.length) {
+    g.finished = true;
+    const ms = g.scores[gameState.mySide] || 0;
+    const os = g.scores[gameState.mySide === "w" ? "b" : "w"] || 0;
+    playOutcomeSound(ms > os ? true : (ms < os ? false : null));
+  } else {
+    g.idx++;
+    g.answered = { w: null, b: null };
+  }
+  sendGameSync({ type: "game-move", game: "quiz", state: g });
+  renderQuiz();
+}
+
 function answerQuiz(optIdx) {
   const g = gameState.quiz;
-  if (!g || g.finished || gameState.waitingAccept) return;
+  if (!g || g.finished || g.reveal || gameState.waitingAccept) return;
   if (g.answered[gameState.mySide] !== null) return;
   const q = QUIZ_BY_ID[g.order[g.idx]];
   if (!q) return;
   g.answered[gameState.mySide] = optIdx;
-  if (optIdx === q.a) {
+  const isCorrect = optIdx === q.a;
+  if (isCorrect) {
     const pts = q.level === "hard" ? 20 : q.level === "medium" ? 15 : 10;
     g.scores[gameState.mySide] += pts;
+    playGameSound("turn");
+  } else {
+    playGameSound("lose");
   }
 
   if (g.answered.w !== null && g.answered.b !== null) {
-    if (g.idx + 1 >= g.order.length) {
-      g.finished = true;
-    } else {
-      g.idx++;
-      g.answered = { w: null, b: null };
-    }
+    g.reveal = true;
+    clearTimeout(gameState.quizAdvanceTimer);
+    gameState.quizAdvanceTimer = setTimeout(() => {
+      if (gameState.current === "quiz" && gameState.quiz && gameState.quiz.reveal) {
+        advanceQuizQuestion();
+      }
+    }, 3200);
   }
   sendGameSync({ type: "game-move", game: "quiz", state: g });
   renderQuiz();
@@ -1326,8 +1405,10 @@ function answerQuiz(optIdx) {
 function renderQuiz() {
   const g = gameState.quiz;
   const playEl = document.getElementById("gamePlayView");
-  const myScore = g.scores[gameState.mySide];
-  const oppScore = g.scores[gameState.mySide === "w" ? "b" : "w"];
+  const mySide = gameState.mySide;
+  const oppSide = mySide === "w" ? "b" : "w";
+  const myScore = g.scores[mySide];
+  const oppScore = g.scores[oppSide];
 
   const modeBar = `
     <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;">
@@ -1362,13 +1443,60 @@ function renderQuiz() {
     return;
   }
 
+  const pts = q.level === "hard" ? 20 : q.level === "medium" ? 15 : 10;
   const lvlBadge = q.level === "hard" ? "🔴 Zor (+20p)" : q.level === "medium" ? "🟡 Orta (+15p)" : "🟢 Kolay (+10p)";
-  const myAns = g.answered[gameState.mySide];
-  const optsHtml = q.opts.map((o, i) => `
-    <button class="btn ${myAns === i ? "btn-primary" : ""}" style="justify-content:flex-start;padding:10px 12px;" ${myAns !== null ? "disabled" : ""} onclick="answerQuiz(${i})">
-      ${["A","B","C","D"][i]}) ${escapeHtml(o)}
-    </button>
-  `).join("");
+  const myAns = g.answered[mySide];
+  const oppAns = g.answered[oppSide];
+  const showResult = myAns !== null || !!g.reveal;
+  const letters = ["A", "B", "C", "D"];
+
+  const optsHtml = q.opts.map((o, i) => {
+    let styleExtra = "justify-content:space-between;padding:11px 13px;font-weight:700;";
+    let tags = "";
+    if (showResult) {
+      if (i === q.a) {
+        styleExtra += "background:#15803d;border-color:#4ade80;color:#fff;";
+        tags += ` <span style="font-size:12px;font-weight:900;">✅ DOĞRU</span>`;
+      } else if (i === myAns || (g.reveal && i === oppAns)) {
+        styleExtra += "background:#b91c1c;border-color:#f87171;color:#fff;";
+        tags += ` <span style="font-size:12px;font-weight:900;">❌ YANLIŞ</span>`;
+      } else {
+        styleExtra += "opacity:0.55;";
+      }
+      if (i === myAns) tags += ` <span style="background:rgba(0,0,0,0.32);padding:2px 7px;border-radius:999px;font-size:11px;">Sen</span>`;
+      if (g.reveal && i === oppAns) tags += ` <span style="background:rgba(0,0,0,0.32);padding:2px 7px;border-radius:999px;font-size:11px;">${escapeHtml(gameState.peerName)}</span>`;
+    }
+    return `
+      <button class="btn" style="${styleExtra}" ${myAns !== null ? "disabled" : ""} onclick="answerQuiz(${i})">
+        <span>${letters[i]}) ${escapeHtml(o)}</span>
+        <span style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;">${tags}</span>
+      </button>
+    `;
+  }).join("");
+
+  let feedbackHtml = "";
+  if (g.reveal) {
+    const myOk = myAns === q.a;
+    const oppOk = oppAns === q.a;
+    feedbackHtml = `
+      <div style="padding:11px 13px;border-radius:12px;background:rgba(15,23,42,0.88);border:1.5px solid #d4af37;display:flex;flex-direction:column;gap:6px;font-size:13.5px;">
+        <div style="font-weight:800;color:#fde047;text-align:center;">📊 Soru Sonucu • Doğru Cevap: ${letters[q.a]}) ${escapeHtml(q.opts[q.a])}</div>
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span style="font-weight:800;color:${myOk ? "#4ade80" : "#f87171"};">Sen: ${myOk ? `✅ DOĞRU (+${pts}p)` : "❌ YANLIŞ (0p)"}</span>
+          <span style="font-weight:800;color:${oppOk ? "#4ade80" : "#f87171"};">${escapeHtml(gameState.peerName)}: ${oppOk ? `✅ DOĞRU (+${pts}p)` : "❌ YANLIŞ (0p)"}</span>
+        </div>
+        <button class="btn btn-primary btn-sm" style="margin-top:4px;" onclick="advanceQuizQuestion()">➡️ ${g.idx + 1 >= g.order.length ? "Final Sonucunu Gör" : "Sonraki Soru"}</button>
+      </div>
+    `;
+  } else if (myAns !== null) {
+    const myOk = myAns === q.a;
+    feedbackHtml = `
+      <div style="padding:10px 12px;border-radius:12px;background:${myOk ? "rgba(22,163,74,0.2)" : "rgba(220,38,38,0.2)"};border:1.5px solid ${myOk ? "#4ade80" : "#f87171"};text-align:center;font-size:13.5px;font-weight:800;color:${myOk ? "#86efac" : "#fca5a5"};">
+        ${myOk ? `✅ DOĞRU BİLDİN! (+${pts} puan)` : `❌ YANLIŞ! Doğru cevap: ${letters[q.a]}) ${escapeHtml(q.opts[q.a])}`}
+        <div style="font-size:12px;font-weight:600;color:var(--muted);margin-top:3px;">⏳ ${escapeHtml(gameState.peerName)} cevap verince iki tarafın sonucu görünecek...</div>
+      </div>
+    `;
+  }
 
   playEl.innerHTML = `
     ${modeBar}
@@ -1377,6 +1505,6 @@ function renderQuiz() {
       ${escapeHtml(q.q)}
     </div>
     <div style="display:flex;flex-direction:column;gap:7px;">${optsHtml}</div>
-    ${myAns !== null ? `<div style="font-size:12px;color:var(--muted);text-align:center;">✅ Cevabın alındı, ${escapeHtml(gameState.peerName)} bekleniyor...</div>` : ""}
+    ${feedbackHtml}
   `;
 }

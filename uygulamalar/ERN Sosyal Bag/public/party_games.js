@@ -53,6 +53,7 @@ acceptGameInvite = function () {
 
 const _origRejectInvite = rejectGameInvite;
 rejectGameInvite = function (reason = "reject") {
+  if (typeof stopRingtone === "function") stopRingtone();
   if (partyState.pendingRoomInvite) {
     const inv = partyState.pendingRoomInvite;
     partyState.pendingRoomInvite = null;

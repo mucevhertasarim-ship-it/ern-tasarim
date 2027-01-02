@@ -52,6 +52,10 @@ def wake_user(phone: str) -> None:
 ISIM_SEHIR_ROOMS: dict[str, dict] = {}
 # Multi-person Voice & Video Conference rooms: room_code -> { withVideo, peers: { phone: { name, photo } } }
 CONF_ROOMS: dict[str, dict] = {}
+# Active 2-player games: phone -> { peer: opp_phone, game: game_name }
+ACTIVE_GAMES: dict[str, dict] = {}
+# Active 1-on-1 voice/video calls: phone -> peer_phone
+ACTIVE_CALLS: dict[str, str] = {}
 TURKISH_LETTERS = list("ABCÇDEFGHİKLMNOÖPRSŞTUÜVYZ")
 
 
@@ -261,12 +265,15 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 }
                 save_store(STORE)
 
-                # Send messages involving this user
+                # Send messages involving this user (skip messages hidden/deleted for this user)
                 history = [
                     m for m in STORE.get("messages", [])
-                    if m.get("fromId") == my_phone
-                    or m.get("toId") == my_phone
-                    or my_phone in (m.get("recipients") or [])
+                    if my_phone not in (m.get("deletedFor") or [])
+                    and (
+                        m.get("fromId") == my_phone
+                        or m.get("toId") == my_phone
+                        or my_phone in (m.get("recipients") or [])
+                    )
                 ][-150:]
 
                 await ws.send_str(json.dumps({
@@ -360,11 +367,14 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 if not my_phone or my_phone not in CLIENTS:
                     continue
                 msg_id = str(data.get("id") or "").strip()
+                local_only = bool(data.get("localOnly"))
                 if not msg_id:
                     continue
                 msgs = STORE.get("messages", [])
-                target_msg = next((m for m in msgs if m.get("id") == msg_id and m.get("fromId") == my_phone), None)
-                if target_msg:
+                target_msg = next((m for m in msgs if m.get("id") == msg_id), None)
+                if not target_msg:
+                    continue
+                if target_msg.get("fromId") == my_phone and not local_only:
                     STORE["messages"] = [m for m in msgs if m.get("id") != msg_id]
                     save_store(STORE)
                     del_payload = json.dumps({"type": "delete-message", "id": msg_id}, ensure_ascii=False)
@@ -379,8 +389,21 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                                 await CLIENTS[tid]["ws"].send_str(del_payload)
                             except Exception:
                                 pass
+                elif (
+                    target_msg.get("fromId") == my_phone
+                    or target_msg.get("toId") == my_phone
+                    or my_phone in (target_msg.get("recipients") or [])
+                ):
+                    df = target_msg.setdefault("deletedFor", [])
+                    if my_phone not in df:
+                        df.append(my_phone)
+                        save_store(STORE)
+                    try:
+                        await ws.send_str(json.dumps({"type": "delete-message", "id": msg_id}, ensure_ascii=False))
+                    except Exception:
+                        pass
 
-            elif mtype in ("typing", "chat-read"):
+            elif mtype in ("typing", "chat-read", "photo-sending"):
                 target_norm = normalize_phone(data.get("toId"))
                 if not my_phone or not target_norm or target_norm not in CLIENTS:
                     continue
@@ -390,6 +413,7 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                         "fromId": my_phone,
                         "fromName": CLIENTS[my_phone]["name"],
                         "isTyping": bool(data.get("isTyping")),
+                        "active": bool(data.get("active")),
                     }, ensure_ascii=False))
                 except Exception:
                     pass
@@ -418,15 +442,28 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                     # Kilitli/arka plandaki telefon uyansın diye aramayı sakla ve uyandır!
                     PENDING_CALLS[target_norm] = {**payload, "_ts": time.time(), "ts": int(time.time() * 1000)}
                     PENDING_ICE[target_norm] = []
+                    ACTIVE_CALLS[my_phone] = target_norm
+                    ACTIVE_CALLS[target_norm] = my_phone
                     wake_user(target_norm)
                 elif mtype == "webrtc-ice":
                     if target_norm in PENDING_CALLS:
                         PENDING_ICE.setdefault(target_norm, []).append(payload)
-                elif mtype in ("webrtc-answer", "call-end", "call-reject"):
+                elif mtype == "webrtc-answer":
                     PENDING_CALLS.pop(target_norm, None)
                     PENDING_CALLS.pop(my_phone, None)
                     PENDING_ICE.pop(target_norm, None)
                     PENDING_ICE.pop(my_phone, None)
+                    ACTIVE_CALLS[my_phone] = target_norm
+                    ACTIVE_CALLS[target_norm] = my_phone
+                    wake_user(target_norm)
+                elif mtype in ("call-end", "call-reject"):
+                    PENDING_CALLS.pop(target_norm, None)
+                    PENDING_CALLS.pop(my_phone, None)
+                    PENDING_ICE.pop(target_norm, None)
+                    PENDING_ICE.pop(my_phone, None)
+                    ACTIVE_CALLS.pop(my_phone, None)
+                    if ACTIVE_CALLS.get(target_norm) == my_phone:
+                        ACTIVE_CALLS.pop(target_norm, None)
                     wake_user(target_norm)
 
                 if reachable_ws:
@@ -469,13 +506,15 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 if not my_phone or my_phone not in CLIENTS:
                     continue
                 room_code = str(data.get("roomCode") or "TOPLANTI-1").strip().upper()[:24]
-                room = CONF_ROOMS.setdefault(room_code, {"withVideo": bool(data.get("withVideo")), "peers": {}})
+                room = CONF_ROOMS.setdefault(room_code, {"withVideo": bool(data.get("withVideo")), "peers": {}, "hadMultiple": False})
                 existing_peers = [
                     {"id": pid, "name": p["name"], "photo": p.get("photo", "")}
                     for pid, p in room["peers"].items() if pid != my_phone and pid in CLIENTS
                 ]
                 my_entry = {"id": my_phone, "name": CLIENTS[my_phone]["name"], "photo": CLIENTS[my_phone].get("photo") or ""}
                 room["peers"][my_phone] = {"name": my_entry["name"], "photo": my_entry["photo"]}
+                if len(room["peers"]) >= 2:
+                    room["hadMultiple"] = True
                 await ws.send_str(json.dumps({
                     "type": "conf-peers",
                     "roomCode": room_code,
@@ -493,16 +532,33 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 room_code = str(data.get("roomCode") or "").strip().upper()[:24]
                 room = CONF_ROOMS.get(room_code)
                 if room and my_phone in room.get("peers", {}):
+                    leaving_name = room["peers"][my_phone].get("name") or my_phone
                     del room["peers"][my_phone]
-                    left_evt = json.dumps({"type": "conf-peer-left", "roomCode": room_code, "peerId": my_phone}, ensure_ascii=False)
-                    for pid in list(room["peers"].keys()):
-                        if pid in CLIENTS:
-                            try:
-                                await CLIENTS[pid]["ws"].send_str(left_evt)
-                            except Exception:
-                                pass
-                    if not room["peers"]:
+                    if len(room["peers"]) == 0:
                         CONF_ROOMS.pop(room_code, None)
+                    elif len(room["peers"]) == 1 and room.get("hadMultiple"):
+                        # Odada tek kişi kaldıysa konferansı otomatik dağıt ve kapat!
+                        end_evt = json.dumps({
+                            "type": "conf-ended",
+                            "roomCode": room_code,
+                            "fromName": leaving_name,
+                            "reason": "alone",
+                        }, ensure_ascii=False)
+                        for pid in list(room["peers"].keys()):
+                            if pid in CLIENTS:
+                                try:
+                                    await CLIENTS[pid]["ws"].send_str(end_evt)
+                                except Exception:
+                                    pass
+                        CONF_ROOMS.pop(room_code, None)
+                    else:
+                        left_evt = json.dumps({"type": "conf-peer-left", "roomCode": room_code, "peerId": my_phone, "fromName": leaving_name}, ensure_ascii=False)
+                        for pid in list(room["peers"].keys()):
+                            if pid in CLIENTS:
+                                try:
+                                    await CLIENTS[pid]["ws"].send_str(left_evt)
+                                except Exception:
+                                    pass
 
             elif mtype == "conf-invite":
                 if not my_phone or my_phone not in CLIENTS:
@@ -553,7 +609,7 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 except Exception:
                     pass
 
-            elif mtype in ("game-invite", "game-accept", "game-reject", "game-move", "game-reset", "game-leave"):
+            elif mtype in ("game-invite", "game-accept", "game-reject", "game-invite-cancel", "game-move", "game-reset", "game-leave"):
                 target_norm = normalize_phone(data.get("toId"))
                 reachable_ws = bool(target_norm and target_norm in CLIENTS)
                 reachable_bg = bool(target_norm and is_bg_online(target_norm))
@@ -568,6 +624,7 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 payload["fromId"] = my_phone
                 payload["fromName"] = CLIENTS[my_phone]["name"]
                 if mtype == "game-invite":
+                    ACTIVE_GAMES.pop(my_phone, None)
                     glabel = GAME_LABELS.get(str(data.get("game") or ""), "Oyun")
                     PENDING_INVITES[target_norm] = {
                         "kind": "game",
@@ -580,9 +637,24 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                         "ts": int(time.time() * 1000),
                     }
                     wake_user(target_norm)
-                elif mtype in ("game-accept", "game-reject", "game-leave"):
+                elif mtype == "game-accept":
                     PENDING_INVITES.pop(my_phone, None)
                     PENDING_INVITES.pop(target_norm, None)
+                    gname = str(data.get("game") or "")
+                    ACTIVE_GAMES[my_phone] = {"peer": target_norm, "game": gname}
+                    ACTIVE_GAMES[target_norm] = {"peer": my_phone, "game": gname}
+                    wake_user(target_norm)
+                elif mtype == "game-move":
+                    gname = str(data.get("game") or "")
+                    if gname:
+                        ACTIVE_GAMES[my_phone] = {"peer": target_norm, "game": gname}
+                        ACTIVE_GAMES[target_norm] = {"peer": my_phone, "game": gname}
+                elif mtype in ("game-reject", "game-invite-cancel", "game-leave"):
+                    PENDING_INVITES.pop(my_phone, None)
+                    PENDING_INVITES.pop(target_norm, None)
+                    ACTIVE_GAMES.pop(my_phone, None)
+                    if ACTIVE_GAMES.get(target_norm, {}).get("peer") == my_phone:
+                        ACTIVE_GAMES.pop(target_norm, None)
                     wake_user(target_norm)
                 if reachable_ws:
                     try:
@@ -672,12 +744,27 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 room_code = str(data.get("roomCode") or "").strip().upper()[:20]
                 room = ISIM_SEHIR_ROOMS.get(room_code)
                 if room and my_phone in room.get("players", {}):
+                    leaving_nm = room["players"][my_phone].get("name") or my_phone
+                    was_playing = room.get("status") == "playing"
                     del room["players"][my_phone]
                     if not room["players"]:
                         del ISIM_SEHIR_ROOMS[room_code]
                     else:
                         if room.get("hostId") == my_phone:
                             room["hostId"] = next(iter(room["players"].keys()))
+                        if was_playing and len(room["players"]) < 2:
+                            room["status"] = "lobby"
+                            for pid in list(room["players"].keys()):
+                                if pid in CLIENTS:
+                                    try:
+                                        await CLIENTS[pid]["ws"].send_str(json.dumps({
+                                            "type": "game-leave",
+                                            "game": "isimsehir",
+                                            "fromId": my_phone,
+                                            "fromName": leaving_nm,
+                                        }, ensure_ascii=False))
+                                    except Exception:
+                                        pass
                         await broadcast_isim_sehir(room_code)
 
             elif mtype == "room-invite":
@@ -724,21 +811,81 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
 
     finally:
         if my_phone and my_phone in CLIENTS and CLIENTS[my_phone]["ws"] is ws:
+            leaving_name = CLIENTS[my_phone].get("name") or my_phone
             del CLIENTS[my_phone]
+            # Clean up any active 1-on-1 call if this user closed/dropped abruptly!
+            call_peer = ACTIVE_CALLS.pop(my_phone, None)
+            if call_peer:
+                if ACTIVE_CALLS.get(call_peer) == my_phone:
+                    ACTIVE_CALLS.pop(call_peer, None)
+                PENDING_CALLS.pop(call_peer, None)
+                if call_peer in CLIENTS:
+                    try:
+                        await CLIENTS[call_peer]["ws"].send_str(json.dumps({
+                            "type": "call-end",
+                            "fromId": my_phone,
+                            "fromName": leaving_name,
+                            "disconnected": True,
+                        }, ensure_ascii=False))
+                    except Exception:
+                        pass
+            # Clean up any active 2-player game and notify the opponent immediately!
+            ag = ACTIVE_GAMES.pop(my_phone, None)
+            if ag:
+                peer = ag.get("peer")
+                if peer and ACTIVE_GAMES.get(peer, {}).get("peer") == my_phone:
+                    ACTIVE_GAMES.pop(peer, None)
+                if peer and peer in CLIENTS:
+                    try:
+                        await CLIENTS[peer]["ws"].send_str(json.dumps({
+                            "type": "game-leave",
+                            "game": ag.get("game", ""),
+                            "fromId": my_phone,
+                            "fromName": leaving_name,
+                            "disconnected": True,
+                        }, ensure_ascii=False))
+                    except Exception:
+                        pass
+            # Clean up any active İsim-Şehir rooms this peer was in
+            for rc in list(ISIM_SEHIR_ROOMS.keys()):
+                rm = ISIM_SEHIR_ROOMS.get(rc)
+                if rm and my_phone in rm.get("players", {}):
+                    del rm["players"][my_phone]
+                    if not rm["players"]:
+                        ISIM_SEHIR_ROOMS.pop(rc, None)
+                    else:
+                        if rm.get("hostId") == my_phone:
+                            rm["hostId"] = next(iter(rm["players"].keys()))
+                        await broadcast_isim_sehir(rc)
             # Clean up any active conference rooms this peer was in
             for rc in list(CONF_ROOMS.keys()):
                 rm = CONF_ROOMS.get(rc)
                 if rm and my_phone in rm["peers"]:
                     rm["peers"].pop(my_phone, None)
-                    left_evt = json.dumps({"type": "conf-peer-left", "roomCode": rc, "peerId": my_phone}, ensure_ascii=False)
-                    for pid in list(rm["peers"].keys()):
-                        if pid in CLIENTS:
-                            try:
-                                await CLIENTS[pid]["ws"].send_str(left_evt)
-                            except Exception:
-                                pass
-                    if not rm["peers"]:
+                    if len(rm["peers"]) == 0:
                         CONF_ROOMS.pop(rc, None)
+                    elif len(rm["peers"]) == 1 and rm.get("hadMultiple"):
+                        end_evt = json.dumps({
+                            "type": "conf-ended",
+                            "roomCode": rc,
+                            "fromName": leaving_name,
+                            "reason": "alone",
+                        }, ensure_ascii=False)
+                        for pid in list(rm["peers"].keys()):
+                            if pid in CLIENTS:
+                                try:
+                                    await CLIENTS[pid]["ws"].send_str(end_evt)
+                                except Exception:
+                                    pass
+                        CONF_ROOMS.pop(rc, None)
+                    else:
+                        left_evt = json.dumps({"type": "conf-peer-left", "roomCode": rc, "peerId": my_phone, "fromName": leaving_name}, ensure_ascii=False)
+                        for pid in list(rm["peers"].keys()):
+                            if pid in CLIENTS:
+                                try:
+                                    await CLIENTS[pid]["ws"].send_str(left_evt)
+                                except Exception:
+                                    pass
             await broadcast_presence()
 
     return ws
@@ -879,7 +1026,7 @@ async def info_handler(_request: web.Request) -> web.Response:
     return web.json_response(
         {
             "app": "ERN Sosyal Bağ",
-            "version": "2.4.0",
+            "version": "2.5.0",
             "localIp": get_local_ip(),
             "port": PORT,
             "downloadUrl": "https://erntasarim.com/uygulamalar",
