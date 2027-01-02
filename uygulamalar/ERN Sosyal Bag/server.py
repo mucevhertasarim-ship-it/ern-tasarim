@@ -45,6 +45,24 @@ def hash_pin(pin: str, salt: str) -> str:
     return hashlib.sha256(f"{salt}:{pin}".encode("utf-8")).hexdigest()
 
 
+def is_user_in_call(phone: str, exclude_peer: str = "") -> bool:
+    if not phone:
+        return False
+    # 1) Birebir sesli/görüntülü görüşmede mi?
+    peer = ACTIVE_CALLS.get(phone)
+    if peer and peer != exclude_peer:
+        if peer in CLIENTS or is_bg_online(peer):
+            return True
+        # Eski/kopuk kayıt kaldıysa temizle
+        ACTIVE_CALLS.pop(phone, None)
+        ACTIVE_CALLS.pop(peer, None)
+    # 2) Sesli veya görüntülü konferansta mı?
+    for rm in CONF_ROOMS.values():
+        if phone in rm.get("peers", {}):
+            return True
+    return False
+
+
 def is_bg_online(phone: str) -> bool:
     return (time.time() - BG_ONLINE.get(phone, 0)) < 55
 
@@ -171,10 +189,68 @@ def load_store() -> dict:
             data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
             data.setdefault("users", {})
             data.setdefault("messages", [])
+            data.setdefault("friends", {})
+            data.setdefault("friendRequests", {})
+            # Mevcut sohbet geçmişi olan çiftleri ilk kez otomatik onaylı arkadaş yap (mevcut sohbetler bozulmasın!)
+            if not data.get("_friendsMigrated"):
+                fr = data["friends"]
+                for m in data.get("messages", []):
+                    a = normalize_phone(m.get("fromId"))
+                    b = normalize_phone(m.get("toId"))
+                    if a and b and a != b:
+                        if b not in fr.setdefault(a, []):
+                            fr[a].append(b)
+                        if a not in fr.setdefault(b, []):
+                            fr[b].append(a)
+                data["_friendsMigrated"] = True
             return data
         except Exception:
             pass
-    return {"users": {}, "messages": []}
+    return {"users": {}, "messages": [], "friends": {}, "friendRequests": {}, "_friendsMigrated": True}
+
+
+def are_friends(a: str, b: str) -> bool:
+    if not a or not b or a == b:
+        return True
+    return b in STORE.get("friends", {}).get(a, [])
+
+
+def add_friendship(a: str, b: str) -> None:
+    if not a or not b or a == b:
+        return
+    fr = STORE.setdefault("friends", {})
+    if b not in fr.setdefault(a, []):
+        fr[a].append(b)
+    if a not in fr.setdefault(b, []):
+        fr[b].append(a)
+    reqs = STORE.setdefault("friendRequests", {})
+    if a in reqs:
+        reqs[a] = [r for r in reqs[a] if r.get("fromId") != b]
+    if b in reqs:
+        reqs[b] = [r for r in reqs[b] if r.get("fromId") != a]
+
+
+def remove_friendship(a: str, b: str) -> None:
+    fr = STORE.setdefault("friends", {})
+    if a in fr:
+        fr[a] = [x for x in fr[a] if x != b]
+    if b in fr:
+        fr[b] = [x for x in fr[b] if x != a]
+
+
+def get_outgoing_requests(phone: str) -> list[dict]:
+    out = []
+    for target, lst in STORE.get("friendRequests", {}).items():
+        for r in lst:
+            if r.get("fromId") == phone:
+                u = STORE.get("users", {}).get(target, {})
+                out.append({
+                    "toId": target,
+                    "toPhone": u.get("displayPhone") or format_phone(target),
+                    "toName": u.get("name") or r.get("toName") or format_phone(target),
+                    "ts": r.get("ts", 0),
+                })
+    return out
 
 
 def save_store(data: dict) -> None:
@@ -326,6 +402,9 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                     "displayPhone": disp,
                     "authToken": session_token,
                     "hasPin": bool(stored_hash),
+                    "friends": list(STORE.get("friends", {}).get(my_phone, [])),
+                    "incomingRequests": list(STORE.get("friendRequests", {}).get(my_phone, [])),
+                    "outgoingRequests": get_outgoing_requests(my_phone),
                     "history": history,
                 }, ensure_ascii=False))
                 await broadcast_presence()
@@ -349,12 +428,195 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                     except Exception:
                         pass
 
+            elif mtype == "friend-request":
+                if not my_phone or my_phone not in CLIENTS:
+                    continue
+                target_norm = normalize_phone(data.get("toId"))
+                if not target_norm or len(target_norm) < 7 or target_norm == my_phone:
+                    await ws.send_str(json.dumps({
+                        "type": "friend-error",
+                        "message": "Geçerli bir telefon numarası gir (kendi numaranı ekleyemezsin)."
+                    }, ensure_ascii=False))
+                    continue
+                if are_friends(my_phone, target_norm):
+                    u = STORE.get("users", {}).get(target_norm, {})
+                    await ws.send_str(json.dumps({
+                        "type": "friend-accepted",
+                        "peer": {
+                            "phone": target_norm,
+                            "displayPhone": u.get("displayPhone") or format_phone(target_norm),
+                            "name": u.get("name") or data.get("toName") or format_phone(target_norm),
+                            "photo": u.get("photo") or "",
+                        },
+                    }, ensure_ascii=False))
+                    continue
+                # Eğer karşı taraf zaten bize istek göndermişse otomatik karşılıklı onayla!
+                my_in = STORE.setdefault("friendRequests", {}).get(my_phone, [])
+                if any(r.get("fromId") == target_norm for r in my_in):
+                    add_friendship(my_phone, target_norm)
+                    save_store(STORE)
+                    u_t = STORE.get("users", {}).get(target_norm, {})
+                    u_m = STORE.get("users", {}).get(my_phone, {})
+                    await ws.send_str(json.dumps({
+                        "type": "friend-accepted",
+                        "peer": {
+                            "phone": target_norm,
+                            "displayPhone": u_t.get("displayPhone") or format_phone(target_norm),
+                            "name": u_t.get("name") or format_phone(target_norm),
+                            "photo": u_t.get("photo") or "",
+                        },
+                    }, ensure_ascii=False))
+                    if target_norm in CLIENTS:
+                        try:
+                            await CLIENTS[target_norm]["ws"].send_str(json.dumps({
+                                "type": "friend-accepted",
+                                "peer": {
+                                    "phone": my_phone,
+                                    "displayPhone": u_m.get("displayPhone") or format_phone(my_phone),
+                                    "name": u_m.get("name") or format_phone(my_phone),
+                                    "photo": u_m.get("photo") or "",
+                                },
+                            }, ensure_ascii=False))
+                        except Exception:
+                            pass
+                    continue
+
+                req_list = STORE.setdefault("friendRequests", {}).setdefault(target_norm, [])
+                req_list = [r for r in req_list if r.get("fromId") != my_phone]
+                req_obj = {
+                    "fromId": my_phone,
+                    "fromName": CLIENTS[my_phone]["name"],
+                    "fromPhone": CLIENTS[my_phone]["displayPhone"],
+                    "fromPhoto": CLIENTS[my_phone].get("photo") or "",
+                    "toName": str(data.get("toName") or "").strip(),
+                    "ts": int(time.time() * 1000),
+                }
+                req_list.append(req_obj)
+                STORE["friendRequests"][target_norm] = req_list
+                save_store(STORE)
+
+                u_t = STORE.get("users", {}).get(target_norm, {})
+                await ws.send_str(json.dumps({
+                    "type": "friend-request-sent",
+                    "toId": target_norm,
+                    "toPhone": u_t.get("displayPhone") or format_phone(target_norm),
+                    "toName": u_t.get("name") or str(data.get("toName") or "").strip() or format_phone(target_norm),
+                    "registered": bool(u_t),
+                }, ensure_ascii=False))
+
+                if target_norm in CLIENTS:
+                    try:
+                        await CLIENTS[target_norm]["ws"].send_str(json.dumps({
+                            "type": "friend-request-incoming",
+                            "request": req_obj,
+                        }, ensure_ascii=False))
+                    except Exception:
+                        pass
+                elif is_bg_online(target_norm):
+                    PENDING_NOTIFS.setdefault(target_norm, []).append({
+                        "fromId": my_phone,
+                        "fromName": CLIENTS[my_phone]["name"],
+                        "text": "🤝 Seni kişi listesine eklemek istiyor (Onay bekleniyor)",
+                        "ts": req_obj["ts"],
+                    })
+                    PENDING_NOTIFS[target_norm] = PENDING_NOTIFS[target_norm][-10:]
+                    wake_user(target_norm)
+
+            elif mtype == "friend-respond":
+                if not my_phone or my_phone not in CLIENTS:
+                    continue
+                from_norm = normalize_phone(data.get("fromId"))
+                accept = bool(data.get("accept"))
+                reqs = STORE.setdefault("friendRequests", {})
+                if my_phone in reqs:
+                    reqs[my_phone] = [r for r in reqs[my_phone] if r.get("fromId") != from_norm]
+                if accept and from_norm and from_norm != my_phone:
+                    add_friendship(my_phone, from_norm)
+                    save_store(STORE)
+                    u_f = STORE.get("users", {}).get(from_norm, {})
+                    u_m = STORE.get("users", {}).get(my_phone, {})
+                    await ws.send_str(json.dumps({
+                        "type": "friend-accepted",
+                        "peer": {
+                            "phone": from_norm,
+                            "displayPhone": u_f.get("displayPhone") or format_phone(from_norm),
+                            "name": u_f.get("name") or format_phone(from_norm),
+                            "photo": u_f.get("photo") or "",
+                        },
+                    }, ensure_ascii=False))
+                    if from_norm in CLIENTS:
+                        try:
+                            await CLIENTS[from_norm]["ws"].send_str(json.dumps({
+                                "type": "friend-accepted",
+                                "peer": {
+                                    "phone": my_phone,
+                                    "displayPhone": u_m.get("displayPhone") or format_phone(my_phone),
+                                    "name": u_m.get("name") or format_phone(my_phone),
+                                    "photo": u_m.get("photo") or "",
+                                },
+                            }, ensure_ascii=False))
+                        except Exception:
+                            pass
+                else:
+                    save_store(STORE)
+                    await ws.send_str(json.dumps({
+                        "type": "friend-requests-sync",
+                        "incomingRequests": list(reqs.get(my_phone, [])),
+                        "outgoingRequests": get_outgoing_requests(my_phone),
+                    }, ensure_ascii=False))
+                    if from_norm in CLIENTS:
+                        try:
+                            await CLIENTS[from_norm]["ws"].send_str(json.dumps({
+                                "type": "friend-rejected",
+                                "fromId": my_phone,
+                                "fromName": CLIENTS[my_phone]["name"],
+                            }, ensure_ascii=False))
+                        except Exception:
+                            pass
+
+            elif mtype == "friend-cancel":
+                if not my_phone or my_phone not in CLIENTS:
+                    continue
+                target_norm = normalize_phone(data.get("toId"))
+                reqs = STORE.setdefault("friendRequests", {})
+                if target_norm in reqs:
+                    reqs[target_norm] = [r for r in reqs[target_norm] if r.get("fromId") != my_phone]
+                    save_store(STORE)
+                await ws.send_str(json.dumps({
+                    "type": "friend-requests-sync",
+                    "incomingRequests": list(reqs.get(my_phone, [])),
+                    "outgoingRequests": get_outgoing_requests(my_phone),
+                }, ensure_ascii=False))
+                if target_norm in CLIENTS:
+                    try:
+                        await CLIENTS[target_norm]["ws"].send_str(json.dumps({
+                            "type": "friend-requests-sync",
+                            "incomingRequests": list(reqs.get(target_norm, [])),
+                            "outgoingRequests": get_outgoing_requests(target_norm),
+                        }, ensure_ascii=False))
+                    except Exception:
+                        pass
+
+            elif mtype == "friend-remove":
+                if not my_phone or my_phone not in CLIENTS:
+                    continue
+                target_norm = normalize_phone(data.get("toId"))
+                if target_norm:
+                    remove_friendship(my_phone, target_norm)
+                    save_store(STORE)
+
             elif mtype == "chat":
                 if not my_phone or my_phone not in CLIENTS:
                     continue
                 sender = CLIENTS[my_phone]
                 to_raw = data.get("toId")
                 to_norm = normalize_phone(to_raw) if to_raw and not str(to_raw).startswith("demo_") and not str(to_raw).startswith("c_") else to_raw
+                if data.get("kind", "text") != "broadcast" and to_norm and to_norm != my_phone and not are_friends(my_phone, to_norm):
+                    await ws.send_str(json.dumps({
+                        "type": "friend-error",
+                        "message": "🔒 Bu kişiyle mesajlaşmak için önce gönderdiğin bağlantı isteğinin onaylanması gerekiyor."
+                    }, ensure_ascii=False))
+                    continue
                 recipients_raw = data.get("recipients") or []
                 recipients_norm = [
                     normalize_phone(r) if not str(r).startswith("demo_") and not str(r).startswith("c_") else r
@@ -466,6 +728,33 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
             elif mtype in ("webrtc-offer", "webrtc-renegotiate", "webrtc-answer", "webrtc-ice", "call-end", "call-reject"):
                 target_norm = normalize_phone(data.get("toId"))
                 if not my_phone or not target_norm:
+                    continue
+                if mtype == "webrtc-offer" and target_norm != my_phone and not are_friends(my_phone, target_norm):
+                    await ws.send_str(json.dumps({
+                        "type": "call-error",
+                        "message": "🔒 Arama yapabilmek için önce bu kişinin bağlantı isteğini onaylaması gerekiyor."
+                    }, ensure_ascii=False))
+                    continue
+
+                if mtype == "webrtc-offer" and target_norm != my_phone and is_user_in_call(target_norm, exclude_peer=my_phone):
+                    t_user = STORE.get("users", {}).get(target_norm, {})
+                    t_name = (CLIENTS.get(target_norm, {}).get("name") or t_user.get("name") or format_phone(target_norm))
+                    await ws.send_str(json.dumps({
+                        "type": "call-busy",
+                        "fromId": target_norm,
+                        "fromName": t_name,
+                        "message": f"📞 {t_name} şu an başka bir görüşmede (Meşgul). Daha sonra tekrar deneyebilirsin."
+                    }, ensure_ascii=False))
+                    if target_norm in CLIENTS:
+                        try:
+                            await CLIENTS[target_norm]["ws"].send_str(json.dumps({
+                                "type": "call-missed-while-busy",
+                                "fromId": my_phone,
+                                "fromName": CLIENTS[my_phone]["name"],
+                                "withVideo": bool(data.get("withVideo")),
+                            }, ensure_ascii=False))
+                        except Exception:
+                            pass
                     continue
 
                 reachable_ws = target_norm in CLIENTS
@@ -656,6 +945,12 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
 
             elif mtype in ("game-invite", "game-accept", "game-reject", "game-invite-cancel", "game-move", "game-reset", "game-leave"):
                 target_norm = normalize_phone(data.get("toId"))
+                if mtype == "game-invite" and my_phone and target_norm and target_norm != my_phone and not are_friends(my_phone, target_norm):
+                    await ws.send_str(json.dumps({
+                        "type": "game-error",
+                        "message": "🔒 Oyun daveti göndermek için önce bu kişinin bağlantı isteğini onaylaması gerekiyor."
+                    }, ensure_ascii=False))
+                    continue
                 reachable_ws = bool(target_norm and target_norm in CLIENTS)
                 reachable_bg = bool(target_norm and is_bg_online(target_norm))
                 if not my_phone or not target_norm or (not reachable_ws and not (mtype == "game-invite" and reachable_bg)):

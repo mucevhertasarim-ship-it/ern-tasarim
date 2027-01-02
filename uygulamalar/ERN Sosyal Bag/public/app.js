@@ -47,6 +47,10 @@ const state = {
   contacts: (JSON.parse(localStorage.getItem("oc_contacts") || "null") || []).filter(c => c && !c.demo && !String(c.id || "").startsWith("demo_")),
   onlinePhones: new Set(),
   registeredUsers: {},
+  friends: new Set(),
+  incomingRequests: [],
+  outgoingRequests: [],
+  pendingContactDrafts: {},
   activeCircle: "Tümü",
   activeContactId: null,
   editingContactId: null,
@@ -91,6 +95,19 @@ const ICE_CONFIG = {
 function saveLocal() {
   localStorage.setItem("oc_circles", JSON.stringify(state.circles));
   localStorage.setItem("oc_contacts", JSON.stringify(state.contacts));
+  syncKnownContactsToAndroid();
+}
+
+function syncKnownContactsToAndroid() {
+  try {
+    if (window.AndroidAudio && typeof window.AndroidAudio.syncKnownContacts === "function") {
+      const map = {};
+      for (const c of getAllContacts()) {
+        if (c.normPhone) map[c.normPhone] = c.name || formatPhone(c.normPhone);
+      }
+      window.AndroidAudio.syncKnownContacts(JSON.stringify(map));
+    }
+  } catch (_) {}
 }
 
 function getAllContacts() {
@@ -1097,7 +1114,14 @@ function deleteContact(id) {
   }
   const target = state.contacts[idx];
   if (!confirm(`"${target.name}" kişisini listeden silmek istiyor musun?`)) return;
+  const normDel = normalizePhone(target.phone || target.id);
   state.contacts.splice(idx, 1);
+  if (normDel) {
+    state.friends.delete(normDel);
+    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify({ type: "friend-remove", toId: normDel }));
+    }
+  }
   saveLocal();
   if (state.activeContactId === id) {
     const remaining = getAllContacts();
@@ -1248,11 +1272,108 @@ function renderPhoneBookList() {
           </div>
         </div>
         <button type="button" class="btn btn-sm ${alreadyAdded ? "" : (item.installed ? "btn-success" : "btn-primary")}" style="flex-shrink:0;">
-          ${alreadyAdded ? "Listede" : "+ Ekle"}
+          ${alreadyAdded ? "Listede" : (state.outgoingRequests.some(r => r.toId === item.norm) ? "⏳ Bekliyor" : "📨 İstek At")}
         </button>
       </div>
     `;
   }).join("");
+}
+
+function renderFriendRequests() {
+  const strip = document.getElementById("friendReqStrip");
+  if (!strip) return;
+  const inc = state.incomingRequests || [];
+  const out = state.outgoingRequests || [];
+  if (!inc.length && !out.length) {
+    strip.classList.remove("has-items");
+    strip.innerHTML = "";
+    return;
+  }
+  strip.classList.add("has-items");
+  const incHtml = inc.map(r => `
+    <div class="friend-req-card">
+      <div style="min-width:0;flex:1;">
+        <div style="font-weight:800;color:#fde047;">🤝 Bağlantı İsteği</div>
+        <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.fromName || r.fromPhone)}</div>
+        <div style="font-size:11px;color:var(--muted);">${escapeHtml(r.fromPhone || formatPhone(r.fromId))}</div>
+      </div>
+      <div style="display:flex;gap:5px;flex-shrink:0;">
+        <button type="button" class="btn btn-sm btn-success" onclick="respondFriendRequest('${escapeHtml(r.fromId)}', true)">✓ Onayla</button>
+        <button type="button" class="btn btn-sm btn-danger" onclick="respondFriendRequest('${escapeHtml(r.fromId)}', false)">✕</button>
+      </div>
+    </div>
+  `).join("");
+  const outHtml = out.map(r => `
+    <div class="friend-req-card outgoing">
+      <div style="min-width:0;flex:1;">
+        <div style="font-weight:700;">⏳ Onay Bekliyor: ${escapeHtml(r.toName || r.toPhone)}</div>
+        <div style="font-size:11px;color:var(--muted);">${escapeHtml(r.toPhone || formatPhone(r.toId))} onaylayınca listene eklenecek</div>
+      </div>
+      <button type="button" class="btn btn-sm" onclick="cancelFriendRequest('${escapeHtml(r.toId)}')">İptal</button>
+    </div>
+  `).join("");
+  strip.innerHTML = incHtml + outHtml;
+}
+
+function sendFriendRequest(norm, displayName, draft) {
+  if (!norm || norm.length < 7) {
+    showRichToast("Geçersiz Numara", "Lütfen geçerli bir telefon numarası gir.");
+    return;
+  }
+  if (norm === state.myId) {
+    showRichToast("Kendi Numaran", "Kendi telefon numaranı ekleyemezsin.");
+    return;
+  }
+  if (draft) state.pendingContactDrafts[norm] = draft;
+  if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+    showRichToast("Bağlantı Yok", "İstek göndermek için internet bağlantısı gerekli.");
+    return;
+  }
+  state.ws.send(JSON.stringify({ type: "friend-request", toId: norm, toName: displayName || "" }));
+}
+
+function respondFriendRequest(fromId, accept) {
+  if (!fromId || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+  state.ws.send(JSON.stringify({ type: "friend-respond", fromId, accept: !!accept }));
+}
+
+function cancelFriendRequest(toId) {
+  if (!toId || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+  state.ws.send(JSON.stringify({ type: "friend-cancel", toId }));
+}
+
+function ensureApprovedContact(peer) {
+  if (!peer || !peer.phone) return null;
+  const norm = normalizePhone(peer.phone);
+  if (!norm || norm === state.myId) return null;
+  state.friends.add(norm);
+  let c = state.contacts.find(x => normalizePhone(x.phone) === norm || x.id === norm);
+  const draft = state.pendingContactDrafts[norm] || {};
+  delete state.pendingContactDrafts[norm];
+  if (!c) {
+    const colors = ["#0284c7", "#059669", "#7c3aed", "#e11d48", "#ea580c", "#0891b2"];
+    c = {
+      id: norm,
+      name: draft.customName || peer.name || peer.displayPhone || formatPhone(norm),
+      autoName: !draft.customName,
+      customNickname: !!draft.customName,
+      phone: peer.displayPhone || formatPhone(norm),
+      circle: draft.circle || "",
+      ringtone: draft.ringtone || "",
+      shape: "rounded",
+      pinned: false,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      photo: draft.photo || peer.photo || null,
+      online: state.onlinePhones.has(norm)
+    };
+    state.contacts.unshift(c);
+    saveLocal();
+  } else {
+    if (peer.photo && !c.photo) c.photo = peer.photo;
+    if (peer.name && (!c.customNickname || c.autoName)) c.name = peer.name;
+    saveLocal();
+  }
+  return c;
 }
 
 function addFromPhoneBook(norm) {
@@ -1264,33 +1385,14 @@ function addFromPhoneBook(norm) {
     selectContact(existing.id);
     return;
   }
-  const colors = ["#0284c7", "#059669", "#7c3aed", "#e11d48", "#ea580c", "#0891b2"];
-  const newC = {
-    id: norm,
-    name: item.regName || item.name,
-    autoName: true,
-    phone: item.phone,
-    circle: "",
-    ringtone: "",
-    shape: "rounded",
-    pinned: false,
-    color: colors[Math.floor(Math.random() * colors.length)],
-    photo: null,
-    online: item.online
-  };
-  state.contacts.push(newC);
-  saveLocal();
   closeModal("phoneBookModal");
-  renderContacts();
-  selectContact(newC.id);
-  syncContactsDirectory();
-  showRichToast("✅ Kişi Eklendi", `${newC.name} listene eklendi!`);
+  sendFriendRequest(norm, item.regName || item.name, { circle: "", ringtone: "" });
 }
 
 function openAddContactModal() {
   state.editingContactId = null;
-  document.getElementById("contactModalTitle").textContent = "➕ Yeni Kişi Ekle";
-  document.getElementById("contactModalSubmit").textContent = "Listeye Ekle";
+  document.getElementById("contactModalTitle").textContent = "📨 Bağlantı İsteği Gönder";
+  document.getElementById("contactModalSubmit").textContent = "📨 İstek Gönder";
   const sel = document.getElementById("newContactCircle");
   sel.innerHTML = `<option value="">— Çember Seçilmedi (Boş) —</option>` +
     state.circles.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
@@ -1439,25 +1541,17 @@ async function saveNewContact() {
       return;
     }
 
-    const newC = {
-      id: norm || ("c_" + Date.now()),
-      name,
-      autoName: isAuto,
-      phone,
+    if (!norm || norm.length < 7) {
+      showRichToast("Numara Gerekli", "Bağlantı isteği göndermek için geçerli bir telefon numarası gir.");
+      return;
+    }
+    closeModal("addContactModal");
+    sendFriendRequest(norm, name, {
+      customName: !isAuto ? typedName : "",
       circle,
       ringtone,
-      shape: "rounded", // Standart: köşeleri kırık kare
-      pinned: false,
-      color,
-      photo: photoDataUrl || null,
-      online: false
-    };
-    state.contacts.push(newC);
-    saveLocal();
-    closeModal("addContactModal");
-    renderContacts();
-    selectContact(newC.id);
-    syncContactsDirectory();
+      photo: photoDataUrl || null
+    });
   };
 
   if (fileInput.files && fileInput.files[0]) {
@@ -2421,23 +2515,34 @@ function handleIncomingOffer(msg) {
   state.pendingOffer = msg;
   state.pendingIceCandidates = [];
   state.callTargetId = msg.fromId;
-  state.callTargetName = msg.fromName;
+  const callerNorm = normalizePhone(msg.fromId);
+  const callerContact = getAllContacts().find(x => x.normPhone === callerNorm || x.id === callerNorm);
+  const isUnknownCaller = !callerContact;
+  const callerDisplayName = callerContact
+    ? callerContact.name
+    : `Bilinmeyen No`;
+  const callerNumPretty = formatPhone(msg.fromId);
+  state.callTargetName = isUnknownCaller ? `Bilinmeyen No (${callerNumPretty})` : callerDisplayName;
   state.isVideoCall = !!msg.withVideo;
   startRingtone(msg.fromId);
   sendSystemNotification(
-    msg.withVideo ? `📹 ${msg.fromName} görüntülü konuşma istiyor!` : `📞 ${msg.fromName} sesli arıyor!`,
-    "Cevaplamak için bildirime tıkla."
+    msg.withVideo
+      ? `📹 ${isUnknownCaller ? "Bilinmeyen No (" + callerNumPretty + ")" : callerDisplayName} görüntülü konuşma istiyor!`
+      : `📞 ${isUnknownCaller ? "Bilinmeyen No (" + callerNumPretty + ")" : callerDisplayName} sesli arıyor!`,
+    isUnknownCaller ? "Listende kayıtlı olmayan numara — cevaplamak için tıkla." : "Cevaplamak için bildirime tıkla."
   );
   const badge = document.getElementById("callTypeBadge");
   if (badge) {
     badge.style.display = "inline-block";
     badge.classList.toggle("video", !!msg.withVideo);
-    badge.textContent = msg.withVideo ? "📹 GÖRÜNTÜLÜ KONUŞMA İSTİYOR" : "📞 SESLİ ARAMA GELİYOR";
+    badge.textContent = isUnknownCaller
+      ? (msg.withVideo ? "⚠️ BİLİNMEYEN NO • GÖRÜNTÜLÜ ARAMA" : "⚠️ BİLİNMEYEN NO • SESLİ ARAMA")
+      : (msg.withVideo ? "📹 GÖRÜNTÜLÜ KONUŞMA İSTİYOR" : "📞 SESLİ ARAMA GELİYOR");
   }
-  const callerNorm = normalizePhone(msg.fromId);
-  const callerContact = getAllContacts().find(x => x.normPhone === callerNorm || x.id === callerNorm);
-  const callerPhoto = msg.fromPhoto || (callerContact && callerContact.photo) || (state.registeredUsers[callerNorm] && state.registeredUsers[callerNorm].photo) || "";
-  setCallPlaceholderVisual(callerPhoto, msg.fromName, !!msg.withVideo);
+  const callerPhoto = isUnknownCaller
+    ? ""
+    : (msg.fromPhoto || (callerContact && callerContact.photo) || (state.registeredUsers[callerNorm] && state.registeredUsers[callerNorm].photo) || "");
+  setCallPlaceholderVisual(callerPhoto, callerDisplayName, !!msg.withVideo);
   const ph = document.getElementById("callAudioPlaceholder");
   if (ph) ph.style.display = "block";
   const acceptLbl = document.getElementById("acceptCallLabel");
@@ -2448,19 +2553,18 @@ function handleIncomingOffer(msg) {
       ? `<svg viewBox="0 0 24 24" fill="currentColor" style="width:30px;height:30px;"><path d="M17 10.5V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3.5l4 4v-11l-4 4z"/></svg>`
       : `<svg viewBox="0 0 24 24" fill="currentColor" style="width:30px;height:30px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
   }
+  const subText = isUnknownCaller
+    ? `⚠️ Listende yok (${callerNumPretty}) • ${msg.withVideo ? "Görüntülü arıyor" : "Sesli arıyor"}`
+    : (msg.withVideo ? "📹 Görüntülü konuşmak istiyor..." : "📞 Sesli arama geliyor...");
   if (isInActiveGame()) {
     // Oyundayken oyunu kapatma! Kenar boşluğunda şık gelen arama paneli göster!
     const igb = document.getElementById("inGameCallBanner");
     const igt = document.getElementById("inGameCallText");
-    if (igt) igt.textContent = `${msg.withVideo ? "📹" : "📞"} ${msg.fromName} arıyor`;
+    if (igt) igt.textContent = `${msg.withVideo ? "📹" : "📞"} ${isUnknownCaller ? "Bilinmeyen No" : callerDisplayName} arıyor`;
     if (igb) igb.classList.add("active");
     refreshGameSideCallDock();
   } else {
-    openCallOverlay(
-      msg.fromName,
-      msg.withVideo ? "📹 Görüntülü konuşmak istiyor..." : "📞 Sesli arama geliyor...",
-      true
-    );
+    openCallOverlay(callerDisplayName, subText, true);
   }
   // Kullanıcı kilit ekranında zaten AÇ tuşuna bastıysa hemen otomatik kabul et!
   try {
@@ -2874,19 +2978,79 @@ function connectWS() {
         localStorage.setItem("oc_auth_token", msg.authToken);
       }
       localStorage.setItem("oc_logged_in", "1");
+      state.friends = new Set(msg.friends || []);
+      state.incomingRequests = msg.incomingRequests || [];
+      state.outgoingRequests = msg.outgoingRequests || [];
       state.messages = msg.history || [];
       try {
         if (window.AndroidAudio && typeof window.AndroidAudio.registerBackgroundPhone === "function") {
           window.AndroidAudio.registerBackgroundPhone(state.myId, msg.name || state.myName);
         }
       } catch (_) {}
+      renderFriendRequests();
+      renderContacts();
       renderMessages();
       syncContactsDirectory();
+      syncKnownContactsToAndroid();
+    } else if (msg.type === "friend-request-incoming") {
+      const req = msg.request;
+      if (req && req.fromId) {
+        state.incomingRequests = state.incomingRequests.filter(x => x.fromId !== req.fromId);
+        state.incomingRequests.unshift(req);
+        renderFriendRequests();
+        if (typeof playGameSound === "function") playGameSound("turn");
+        showRichToast("🤝 Yeni Bağlantı İsteği", `${req.fromName || req.fromPhone} seni kişi listesine eklemek istiyor — üstten Onayla veya Reddet!`);
+        if (document.hidden) {
+          sendSystemNotification("🤝 Yeni Bağlantı İsteği", `${req.fromName || req.fromPhone} seni eklemek istiyor.`);
+        }
+      }
+    } else if (msg.type === "friend-request-sent") {
+      if (msg.toId) {
+        state.outgoingRequests = state.outgoingRequests.filter(x => x.toId !== msg.toId);
+        state.outgoingRequests.unshift({ toId: msg.toId, toPhone: msg.toPhone, toName: msg.toName, ts: Date.now() });
+        renderFriendRequests();
+        if (msg.registered) {
+          showCenterAlert("📨", "Bağlantı İsteği Gönderildi", `${msg.toName || msg.toPhone} isteğini onayladığında otomatik olarak listene eklenecek!`);
+        } else {
+          showCenterAlert("📨", "İstek Kaydedildi", `${msg.toPhone} henüz ERN Sosyal Bağ'ı kurmamış. Kurup onayladığında otomatik listene eklenecek!`);
+        }
+      }
+    } else if (msg.type === "friend-accepted") {
+      const p = msg.peer;
+      if (p && p.phone) {
+        const norm = normalizePhone(p.phone);
+        state.incomingRequests = state.incomingRequests.filter(x => x.fromId !== norm);
+        state.outgoingRequests = state.outgoingRequests.filter(x => x.toId !== norm);
+        const added = ensureApprovedContact(p);
+        renderFriendRequests();
+        renderContacts();
+        if (typeof playGameSound === "function") playGameSound("turn");
+        showRichToast("✅ Bağlantı Onaylandı!", `${(added && added.name) || p.name} artık listende — mesajlaşıp arayabilirsin!`);
+      }
+    } else if (msg.type === "friend-rejected") {
+      if (msg.fromId) {
+        state.outgoingRequests = state.outgoingRequests.filter(x => x.toId !== msg.fromId);
+        renderFriendRequests();
+        showCenterAlert("✖️", "Bağlantı İsteği Reddedildi", `${msg.fromName || formatPhone(msg.fromId)} bağlantı isteğini onaylamadı.`);
+      }
+    } else if (msg.type === "friend-requests-sync") {
+      if (msg.incomingRequests) state.incomingRequests = msg.incomingRequests;
+      if (msg.outgoingRequests) state.outgoingRequests = msg.outgoingRequests;
+      renderFriendRequests();
+    } else if (msg.type === "friend-error") {
+      showCenterAlert("🔒", "Bağlantı Onayı Gerekli", msg.message || "Önce karşı tarafın bağlantı isteğini onaylaması gerekiyor.");
     } else if (msg.type === "presence") {
       const prevInstalled = new Set(Object.keys(state.registeredUsers));
       state.onlinePhones = new Set(msg.onlinePhones || []);
       if (msg.registeredUsers) {
         state.registeredUsers = msg.registeredUsers;
+        // Çevrimdışıyken onaylanmış yeni arkadaş varsa kişi listesine otomatik ekle!
+        for (const fNorm of state.friends) {
+          if (fNorm !== state.myId && !state.contacts.some(c => normalizePhone(c.phone) === fNorm || c.id === fNorm)) {
+            const u = state.registeredUsers[fNorm];
+            if (u) ensureApprovedContact({ phone: fNorm, displayPhone: u.displayPhone, name: u.name, photo: u.photo });
+          }
+        }
         // Notify if someone in our contact list just installed/joined OnlineCell!
         for (const c of state.contacts) {
           const norm = normalizePhone(c.phone);
@@ -3025,6 +3189,15 @@ function connectWS() {
     } else if (msg.type === "call-reject") {
       endCall(false);
       showCenterAlert("📵", "Arama Reddedildi", `${msg.fromName || "Karşı taraf"} aramanı reddetti (şu an müsait değil).`);
+    } else if (msg.type === "call-busy") {
+      endCall(false);
+      if (typeof playGameSound === "function") playGameSound("lose");
+      showCenterAlert("📞", "Hat Meşgul", msg.message || `${msg.fromName || "Aradığın kişi"} şu an başka bir görüşmede (Meşgul).`);
+    } else if (msg.type === "call-missed-while-busy") {
+      const cNorm = normalizePhone(msg.fromId);
+      const known = getAllContacts().find(x => x.normPhone === cNorm || x.id === cNorm);
+      const who = known ? known.name : `Bilinmeyen No (${formatPhone(msg.fromId)})`;
+      showRichToast("📞 Görüşmedeyken Aradı", `${who} seni ${msg.withVideo ? "görüntülü" : "sesli"} aramaya çalıştı (meşgul göründün).`);
     } else if (msg.type === "call-error") {
       showRichToast("Bağlanılamadı", msg.message);
       endCall(false);

@@ -1,4 +1,4 @@
-# ERN Sosyal Bağ (v2.7)
+# ERN Sosyal Bağ (v2.8)
 
 Aile, akraba ve yakın çevre için geliştirilmiş, reklamsız, sade, şifre korumalı özel iletişim, konferans ve oyun uygulaması.
 

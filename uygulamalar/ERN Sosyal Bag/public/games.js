@@ -39,13 +39,6 @@ function getOnlineOpponents() {
       result.push({ phone: c.normPhone, name: c.name });
     }
   }
-  for (const phone of state.onlinePhones) {
-    if (phone !== state.myId && !seen.has(phone)) {
-      seen.add(phone);
-      const reg = state.registeredUsers[phone];
-      result.push({ phone, name: (reg && reg.name) ? reg.name : formatPhone(phone) });
-    }
-  }
   return result;
 }
 
