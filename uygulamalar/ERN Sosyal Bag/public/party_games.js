@@ -47,6 +47,10 @@ acceptGameInvite = function () {
       partyState.vkRoom = inv.roomCode;
       openVkView();
     }
+    const callOvRoom = document.getElementById("callOverlay");
+    if (callOvRoom && callOvRoom.classList.contains("open") && typeof minimizeCallForGame === "function") {
+      minimizeCallForGame();
+    }
     return;
   }
   return _origAcceptInvite();
@@ -70,7 +74,7 @@ rejectGameInvite = function (reason = "reject") {
 const _origHandleGameWS = handleGameWSMessage;
 handleGameWSMessage = function (msg) {
   if (msg.type === "uno-state") {
-    const prevTurn = partyState.unoState ? partyState.unoState.turnId : null;
+    const prevTurn = partyState.unoState ? partyState.unoState.currentTurn : null;
     const prevWin = partyState.unoState ? partyState.unoState.winner : null;
     partyState.unoState = msg;
     if (msg.winner && !prevWin && typeof playGameSound === "function") {
@@ -79,9 +83,9 @@ handleGameWSMessage = function (msg) {
       if (typeof showCenterAlert === "function") {
         showCenterAlert(iWon ? "🏆" : "🃏", iWon ? "UNO Kazandın!" : "UNO Bitti!", `Kazanan: ${msg.winner}`);
       }
-    } else if (msg.status === "playing" && msg.turnId === state.myId && prevTurn !== state.myId && typeof playGameSound === "function") {
+    } else if (msg.status === "playing" && msg.currentTurn === state.myId && prevTurn !== state.myId && typeof playGameSound === "function") {
       playGameSound("turn");
-    } else if (msg.status === "playing" && prevTurn && prevTurn !== msg.turnId && typeof playGameSound === "function") {
+    } else if (msg.status === "playing" && prevTurn && prevTurn !== msg.currentTurn && typeof playGameSound === "function") {
       playGameSound("stone");
     }
     if (gameState.current === "uno") renderUno();
@@ -90,7 +94,7 @@ handleGameWSMessage = function (msg) {
   if (msg.type === "dixit-state") {
     const prevPhase = partyState.dixitState ? partyState.dixitState.phase : null;
     partyState.dixitState = msg;
-    if (msg.phase === "finished" && prevPhase !== "finished" && typeof playGameSound === "function") {
+    if (msg.phase === "results" && prevPhase !== "results" && typeof playGameSound === "function") {
       playGameSound("win");
     } else if (prevPhase && prevPhase !== msg.phase && typeof playGameSound === "function") {
       playGameSound("turn");
@@ -101,8 +105,11 @@ handleGameWSMessage = function (msg) {
   if (msg.type === "vk-state") {
     const prevPhase = partyState.vkState ? partyState.vkState.phase : null;
     partyState.vkState = msg;
-    if (msg.phase === "finished" && prevPhase !== "finished" && typeof playGameSound === "function") {
+    if (msg.phase === "ended" && prevPhase !== "ended" && typeof playGameSound === "function") {
       playGameSound("win");
+      if (msg.winner && typeof showCenterAlert === "function") {
+        showCenterAlert("🏆", "Vampir Köylü Bitti!", msg.winner);
+      }
     } else if (prevPhase && prevPhase !== msg.phase && typeof playGameSound === "function") {
       playGameSound("turn");
     }

@@ -397,7 +397,7 @@ function renderContacts() {
     const isApproved = !peerKey || peerKey === state.myId || state.friends.has(peerKey);
     const hasOutReq = !isApproved && state.outgoingRequests.some(r => r.toId === peerKey);
     const statusBadge = !isApproved
-      ? `<span class="oc-tag" style="background:rgba(245,158,11,0.18);color:#fde047;border:1px solid rgba(245,158,11,0.45);">${hasOutReq ? "⏳ Onay Bekliyor" : "📨 Davet Gerekli"}</span>`
+      ? `<span class="oc-tag req-alert-tag">${hasOutReq ? "⏳ Onay Bekliyor" : "📨 Davet Gerekli"}</span>`
       : (c.installed
           ? `<span class="oc-tag installed">✓ ERN Bağ</span>`
           : `<span class="oc-tag not-installed">Yüklü değil</span>`);
@@ -516,8 +516,8 @@ function renderMessages() {
     const outReq = (state.outgoingRequests || []).find(r => r.toId === peerKey);
     if (incReq) {
       approvalBannerHtml = `
-        <div style="margin:6px auto 10px;padding:12px 14px;border-radius:14px;background:rgba(245,158,11,0.14);border:1.5px solid #f59e0b;max-width:360px;width:100%;text-align:center;font-size:13px;">
-          <div style="font-weight:800;color:#fde047;margin-bottom:6px;">🤝 ${escapeHtml(c.name)} sana bağlantı isteği gönderdi!</div>
+        <div class="req-alert-box">
+          <div class="req-alert-title" style="margin-bottom:6px;">🤝 ${escapeHtml(c.name)} sana bağlantı isteği gönderdi!</div>
           <div style="display:flex;gap:8px;justify-content:center;">
             <button type="button" class="btn btn-sm btn-success" onclick="respondFriendRequest('${escapeHtml(peerKey)}', true)">✓ Onayla</button>
             <button type="button" class="btn btn-sm btn-danger" onclick="respondFriendRequest('${escapeHtml(peerKey)}', false)">✕ Reddet</button>
@@ -526,8 +526,8 @@ function renderMessages() {
       `;
     } else {
       approvalBannerHtml = `
-        <div style="margin:6px auto 10px;padding:12px 14px;border-radius:14px;background:rgba(59,130,246,0.14);border:1.5px solid rgba(96,165,250,0.55);max-width:360px;width:100%;text-align:center;font-size:13px;">
-          <div style="font-weight:800;color:#93c5fd;margin-bottom:4px;">${outReq ? "⏳ Bağlantı İsteği Onay Bekliyor" : "🔒 Bağlantı Onayı Gerekli"}</div>
+        <div class="req-alert-box">
+          <div class="req-alert-title" style="margin-bottom:4px;">${outReq ? "⏳ Bağlantı İsteği Onay Bekliyor" : "🔒 Bağlantı Onayı Gerekli"}</div>
           <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
             ${outReq
               ? `${escapeHtml(c.name)} isteğini onaylayınca mesajlaşıp arayabileceksin. İstersen isteği yeniden gönderebilirsin.`
@@ -982,7 +982,7 @@ function openContactMenu(event, id) {
 
   menu.innerHTML = `
     <div class="context-menu-header">${escapeHtml(c.name)}${c.circle ? " • " + escapeHtml(c.circle) : ""}</div>
-    ${!isApprovedMenu ? `<button class="context-menu-item" style="color:#fde047;font-weight:800;" onclick="closeContactMenu();resendInviteToContact('${escapeHtml(cNorm)}', '${escapeHtml(c.name)}')">${hasOutMenu ? "🔄 Bağlantı İsteğini Tekrar Gönder" : "📨 Bağlantı İsteği Gönder"}</button><div class="context-menu-sep"></div>` : ""}
+    ${!isApprovedMenu ? `<button class="context-menu-item req-menu-item" onclick="closeContactMenu();resendInviteToContact('${escapeHtml(cNorm)}', '${escapeHtml(c.name)}')">${hasOutMenu ? "🔄 Bağlantı İsteğini Tekrar Gönder" : "📨 Bağlantı İsteği Gönder"}</button><div class="context-menu-sep"></div>` : ""}
     ${isSaved ? `
       <div class="context-circle-wrap">
         <div class="context-circle-label">⭕ Çembere Taşı (Tek Tık)</div>
@@ -1077,7 +1077,32 @@ document.addEventListener("keydown", (e) => {
 
 // Android Geri Tuşu Desteği (Modal -> Sohbet -> Ana Liste)
 window.handleAndroidBack = function () {
-  // 0. Çoklu mesaj seçimi açıksa önce seçimi iptal et
+  // 0a. Tam ekran fotoğraf açıksa kapat
+  const plb = document.getElementById("photoLightbox");
+  if (plb && plb.classList.contains("open")) {
+    closePhotoLightbox();
+    return true;
+  }
+  // 0b. Orta uyarı kutusu açıksa kapat
+  const cnm = document.getElementById("centerNoticeModal");
+  if (cnm && cnm.classList.contains("open")) {
+    closeModal("centerNoticeModal");
+    return true;
+  }
+  // 0c. Davet kartı açıksa reddet/kapat
+  const gib = document.getElementById("gameInviteBanner");
+  if (gib && gib.classList.contains("open")) {
+    if (typeof rejectGameInvite === "function") rejectGameInvite("reject");
+    else gib.classList.remove("open");
+    return true;
+  }
+  // 0d. Konferans davet/kurulum modalı açıksa kapat
+  const csm = document.getElementById("confSetupModal");
+  if (csm && csm.classList.contains("open")) {
+    closeModal("confSetupModal");
+    return true;
+  }
+  // 0e. Çoklu mesaj seçimi açıksa önce seçimi iptal et
   if (state.selectedMsgIds && state.selectedMsgIds.size > 0) {
     clearMsgSelection();
     return true;
@@ -1088,10 +1113,18 @@ window.handleAndroidBack = function () {
     closeContactMenu();
     return true;
   }
-  // 2. Aktif arama ekranı açıksa sadece arka plana al (oyun/sohbet) veya kapatma uyarısı
+  // 2. Aktif arama ekranı açıksa sadece arka plana al (oyun/sohbet)
   const callOv = document.getElementById("callOverlay");
   if (callOv && callOv.classList.contains("open")) {
     minimizeCallForGame();
+    return true;
+  }
+  // 2b. Aktif konferans açıksa yanlışlıkla çıkmamak için onay iste
+  const confOv = document.getElementById("confOverlay");
+  if (confOv && confOv.classList.contains("open")) {
+    if (confirm("Konferanstan ayrılmak istiyor musun?")) {
+      if (typeof leaveConference === "function") leaveConference(false);
+    }
     return true;
   }
   // 3. Oyun içindeyse önce Oyun Merkezi'ne, oradaysa modalı kapat
@@ -1166,6 +1199,7 @@ function deleteContact(id) {
   state.contacts.splice(idx, 1);
   if (normDel) {
     state.friends.delete(normDel);
+    saveApprovedFriendsCache();
     if (state.ws && state.ws.readyState === WebSocket.OPEN) {
       state.ws.send(JSON.stringify({ type: "friend-remove", toId: normDel }));
     }
@@ -1344,7 +1378,7 @@ function renderFriendRequests() {
   const incHtml = inc.map(r => `
     <div class="friend-req-card">
       <div style="min-width:0;flex:1;">
-        <div style="font-weight:800;color:#fde047;">🤝 Bağlantı İsteği</div>
+        <div class="req-alert-title">🤝 Bağlantı İsteği</div>
         <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.fromName || r.fromPhone)}</div>
         <div style="font-size:11px;color:var(--muted);">${escapeHtml(r.fromPhone || formatPhone(r.fromId))}</div>
       </div>
@@ -1357,7 +1391,7 @@ function renderFriendRequests() {
   const outHtml = out.map(r => `
     <div class="friend-req-card outgoing">
       <div style="min-width:0;flex:1;">
-        <div style="font-weight:700;">⏳ Onay Bekliyor: ${escapeHtml(r.toName || r.toPhone)}</div>
+        <div class="req-alert-title">⏳ Onay Bekliyor: ${escapeHtml(r.toName || r.toPhone)}</div>
         <div style="font-size:11px;color:var(--muted);">${escapeHtml(r.toPhone || formatPhone(r.toId))} onaylayınca listene eklenecek</div>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
@@ -1402,11 +1436,27 @@ function cancelFriendRequest(toId) {
   state.ws.send(JSON.stringify({ type: "friend-cancel", toId }));
 }
 
+function getSavedApprovedFriends() {
+  try {
+    const arr = JSON.parse(localStorage.getItem("oc_approved_friends") || "[]");
+    return Array.isArray(arr) ? arr.map(normalizePhone).filter(Boolean) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveApprovedFriendsCache() {
+  try {
+    localStorage.setItem("oc_approved_friends", JSON.stringify(Array.from(state.friends || [])));
+  } catch (_) {}
+}
+
 function ensureApprovedContact(peer) {
   if (!peer || !peer.phone) return null;
   const norm = normalizePhone(peer.phone);
   if (!norm || norm === state.myId) return null;
   state.friends.add(norm);
+  saveApprovedFriendsCache();
   let c = state.contacts.find(x => normalizePhone(x.phone) === norm || x.id === norm);
   const draft = state.pendingContactDrafts[norm] || {};
   delete state.pendingContactDrafts[norm];
@@ -2138,13 +2188,13 @@ function startWsVideoRelayLoop() {
     if (!lv || lv.readyState < 2 || !lv.videoWidth) return;
     try {
       if (!wsRelay.videoCanvas) wsRelay.videoCanvas = document.createElement("canvas");
-      const cw = 320;
-      const ch = Math.max(180, Math.round((lv.videoHeight / lv.videoWidth) * cw));
+      const cw = 280;
+      const ch = Math.max(160, Math.round((lv.videoHeight / lv.videoWidth) * cw));
       wsRelay.videoCanvas.width = cw;
       wsRelay.videoCanvas.height = ch;
       const ctx = wsRelay.videoCanvas.getContext("2d");
       ctx.drawImage(lv, 0, 0, cw, ch);
-      const frame = wsRelay.videoCanvas.toDataURL("image/jpeg", 0.52);
+      const frame = wsRelay.videoCanvas.toDataURL("image/jpeg", 0.48);
       if (state.ws.bufferedAmount < 120000) {
         state.ws.send(JSON.stringify({
           type: "ws-video",
@@ -2153,7 +2203,7 @@ function startWsVideoRelayLoop() {
         }));
       }
     } catch (_) {}
-  }, 160);
+  }, 240);
 }
 
 function handleIncomingWsVideo(msg) {
@@ -2333,7 +2383,7 @@ function scheduleWsAudioFallback() {
     if (!state.callTargetId || !state.pc) return;
     await pollWebRtcAudioStats();
     updateCallDiag();
-  }, 2000);
+  }, 5000);
 }
 
 async function pollWebRtcAudioStats() {
@@ -2533,6 +2583,9 @@ async function startCall(withVideo, opts = {}) {
   }
 
   const stayInGame = !!(opts.inGame || isInActiveGame());
+  if (typeof confState !== "undefined" && confState.active && typeof leaveConference === "function") {
+    leaveConference(false);
+  }
   if (typeof gameState !== "undefined" && gameState.waitingAccept && typeof showGameMenu === "function") {
     showGameMenu(false);
   }
@@ -2805,6 +2858,9 @@ window.rejectFromNativeLockScreen = function (reason) {
 async function acceptIncomingCall(stayInGame = false) {
   stopRingtone();
   stopDialTone();
+  if (typeof confState !== "undefined" && confState.active && typeof leaveConference === "function") {
+    leaveConference(false);
+  }
   const igbAcc = document.getElementById("inGameCallBanner");
   if (igbAcc) igbAcc.classList.remove("active");
   if (!state.pendingOffer) return;
@@ -3189,7 +3245,8 @@ function connectWS() {
       photo: state.myPhoto || "",
       pin: state.pendingPin || "",
       newPin: state.pendingNewPin || "",
-      authToken: state.myAuthToken || ""
+      authToken: state.myAuthToken || "",
+      knownFriends: getSavedApprovedFriends()
     }));
   };
 
@@ -3223,6 +3280,7 @@ function connectWS() {
       }
       localStorage.setItem("oc_logged_in", "1");
       state.friends = new Set(msg.friends || []);
+      if (state.friends.size > 0) saveApprovedFriendsCache();
       state.incomingRequests = msg.incomingRequests || [];
       state.outgoingRequests = msg.outgoingRequests || [];
       state.messages = msg.history || [];
@@ -3291,10 +3349,16 @@ function connectWS() {
       renderFriendRequests();
       renderContacts();
       renderMessages();
+    } else if (msg.type === "friends-sync") {
+      state.friends = new Set(msg.friends || []);
+      if (state.friends.size > 0) saveApprovedFriendsCache();
+      renderContacts();
+      renderMessages();
     } else if (msg.type === "friend-removed") {
       if (msg.fromId) {
         const rmNorm = normalizePhone(msg.fromId);
         state.friends.delete(rmNorm);
+        saveApprovedFriendsCache();
         state.contacts = state.contacts.filter(c => normalizePhone(c.phone) !== rmNorm && c.id !== rmNorm);
         saveLocal();
         if (state.activeContactId === rmNorm) state.activeContactId = null;
@@ -3492,9 +3556,25 @@ function connectWS() {
 
   ws.onclose = () => {
     document.getElementById("networkStatus").textContent = "🔄 Yeniden bağlanıyor...";
-    setTimeout(connectWS, 2500);
+    // Arka plandayken pili yememek için bağlantıyı kademeli yavaşlat; öne gelince anında bağlan!
+    state.wsRetryMs = Math.min(20000, Math.round((state.wsRetryMs || 2500) * 1.6));
+    clearTimeout(state.wsRetryTimer);
+    const delay = document.hidden ? Math.max(12000, state.wsRetryMs) : state.wsRetryMs;
+    state.wsRetryTimer = setTimeout(() => {
+      if (!document.hidden || !window.AndroidAudio) connectWS();
+    }, delay);
   };
 }
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    state.wsRetryMs = 2500;
+    if (state.myId && (!state.ws || state.ws.readyState > 1)) {
+      clearTimeout(state.wsRetryTimer);
+      connectWS();
+    }
+  }
+});
 
 // ---------------- MODALS & LOGIN ----------------
 function openModal(id) { document.getElementById(id).classList.add("open"); }
@@ -3683,7 +3763,8 @@ function completeLogin(skipSaveFlag) {
         photo: state.myPhoto || "",
         pin: state.pendingPin || "",
         newPin: state.pendingNewPin || "",
-        authToken: state.myAuthToken || ""
+        authToken: state.myAuthToken || "",
+        knownFriends: getSavedApprovedFriends()
       }));
     } else {
       state.ws.close();

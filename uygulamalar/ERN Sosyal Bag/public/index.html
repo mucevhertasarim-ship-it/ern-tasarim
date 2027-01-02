@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/static/logo.png" />
   <link rel="icon" type="image/png" href="/static/logo.png" />
   <title>ERN Sosyal Bağ</title>
-  <link rel="stylesheet" href="/static/style.css?v=55" />
+  <link rel="stylesheet" href="/static/style.css?v=59" />
 </head>
 <body>
   <!-- Kalp Çerçeve için Responsive SVG ClipPath -->
@@ -87,15 +87,15 @@
   </div>
 
   <!-- Canlı Oyun Daveti — Orta Ekran Büyük Kart (Kabul Et / Meşgulüm / Reddet) -->
-  <div id="gameInviteBanner" class="modal-backdrop" style="z-index:9000;">
+  <div id="gameInviteBanner" class="modal-backdrop" style="z-index:9700;">
     <div class="modal" style="max-width:350px;text-align:center;padding:24px 20px;gap:12px;border:1px solid rgba(212,175,55,0.5);">
       <div id="gameInviteAvatar" style="margin:0 auto;"></div>
-      <div id="gameInviteTitle" style="font-weight:800;font-size:18px;color:#f3d27a;">🎮 Oyun Daveti!</div>
+      <div id="gameInviteTitle" style="font-weight:800;font-size:18px;color:var(--text);">🎮 Oyun Daveti!</div>
       <div id="gameInviteDesc" style="font-size:14px;color:var(--muted);line-height:1.45;">Arkadaşın seninle oynamak istiyor.</div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
         <button class="btn btn-success" style="padding:11px;font-size:15px;" onclick="acceptGameInvite()">✓ Kabul Et ve Başla</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <button class="btn" style="padding:10px;background:rgba(245,158,11,0.18);border-color:#f59e0b;color:#fde047;font-weight:700;" onclick="rejectGameInvite('busy')">⏳ Meşgulüm</button>
+          <button class="btn btn-busy" style="padding:10px;" onclick="rejectGameInvite('busy')">⏳ Meşgulüm</button>
           <button class="btn btn-danger" style="padding:10px;" onclick="rejectGameInvite('reject')">✕ Reddet</button>
         </div>
       </div>
@@ -604,7 +604,7 @@
   </div>
 
   <!-- SESLİ & GÖRÜNTÜLÜ KONFERANS KURULUM / DAVET MODALI -->
-  <div id="confSetupModal" class="modal-backdrop">
+  <div id="confSetupModal" class="modal-backdrop" style="z-index:9650;">
     <div class="modal">
       <div class="modal-header">
         <div class="modal-title">👥 Sesli &amp; Görüntülü Konferans</div>
@@ -676,7 +676,7 @@
   </div>
 
   <!-- ORTA EKRAN BÜYÜK BİLGİ / REDDEDİLDİ KUTUSU -->
-  <div id="centerNoticeModal" class="modal-backdrop" style="z-index:9100;" onclick="closeModal('centerNoticeModal')">
+  <div id="centerNoticeModal" class="modal-backdrop" style="z-index:9750;" onclick="closeModal('centerNoticeModal')">
     <div class="modal" onclick="event.stopPropagation()" style="max-width:340px;text-align:center;padding:24px 20px;gap:12px;border:1px solid rgba(239,68,68,0.45);">
       <div id="centerNoticeIcon" style="font-size:48px;line-height:1;">📵</div>
       <div id="centerNoticeTitle" style="font-size:19px;font-weight:800;">Arama Reddedildi</div>
@@ -692,10 +692,10 @@
     <img id="photoLightboxImg" src="" alt="Fotoğraf" onclick="event.stopPropagation()" style="max-width:96vw;max-height:90dvh;border-radius:12px;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,0.75);" />
   </div>
 
-  <script src="/static/app.js?v=55"></script>
-  <script src="/static/games.js?v=55"></script>
-  <script src="/static/party_games.js?v=55"></script>
-  <script src="/static/tavla.js?v=55"></script>
-  <script src="/static/conference.js?v=55"></script>
+  <script src="/static/app.js?v=59"></script>
+  <script src="/static/games.js?v=59"></script>
+  <script src="/static/party_games.js?v=59"></script>
+  <script src="/static/tavla.js?v=59"></script>
+  <script src="/static/conference.js?v=59"></script>
 </body>
 </html>

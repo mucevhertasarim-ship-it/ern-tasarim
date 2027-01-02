@@ -64,7 +64,7 @@ def is_user_in_call(phone: str, exclude_peer: str = "") -> bool:
 
 
 def is_bg_online(phone: str) -> bool:
-    return (time.time() - BG_ONLINE.get(phone, 0)) < 55
+    return (time.time() - BG_ONLINE.get(phone, 0)) < 105
 
 
 def wake_user(phone: str) -> None:
@@ -111,6 +111,8 @@ CONF_ROOMS: dict[str, dict] = {}
 ACTIVE_GAMES: dict[str, dict] = {}
 # Active 1-on-1 voice/video calls: phone -> peer_phone
 ACTIVE_CALLS: dict[str, str] = {}
+# Mutual friend auto-restore across Render ephemeral restarts (only restores when BOTH sides declare each other!)
+DECLARED_FRIENDS: dict[str, set[str]] = {}
 TURKISH_LETTERS = list("ABCÇDEFGHİKLMNOÖPRSŞTUÜVYZ")
 
 
@@ -297,7 +299,7 @@ STORE = load_store()
 
 async def broadcast_presence() -> None:
     now = time.time()
-    bg_active = {p for p, ts in list(BG_ONLINE.items()) if now - ts < 55}
+    bg_active = {p for p, ts in list(BG_ONLINE.items()) if now - ts < 105}
     online_phones = list(set(CLIENTS.keys()) | bg_active)
     registered_users = {
         p: {
@@ -320,7 +322,7 @@ async def broadcast_presence() -> None:
 
 
 async def ws_handler(request: web.Request) -> web.WebSocketResponse:
-    ws = web.WebSocketResponse(max_msg_size=15 * 1024 * 1024, heartbeat=20.0)
+    ws = web.WebSocketResponse(max_msg_size=15 * 1024 * 1024, heartbeat=35.0)
     await ws.prepare(request)
 
     my_phone = None
@@ -414,6 +416,30 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                     "lastSeen": int(time.time() * 1000),
                 }
                 save_store(STORE)
+
+                # Karşılıklı daha önce eşleşmiş arkadaşları Render yeniden başlasa bile otomatik geri yükle (iki taraf da onaylı tutuyorsa!)
+                raw_known = data.get("knownFriends") or []
+                if isinstance(raw_known, list):
+                    my_decl = DECLARED_FRIENDS.setdefault(my_phone, set())
+                    restored_peers: list[str] = []
+                    for kf in raw_known[:200]:
+                        kn = normalize_phone(kf)
+                        if kn and kn != my_phone:
+                            my_decl.add(kn)
+                            if my_phone in DECLARED_FRIENDS.get(kn, set()) and not are_friends(my_phone, kn):
+                                add_friendship(my_phone, kn)
+                                restored_peers.append(kn)
+                    if restored_peers:
+                        save_store(STORE)
+                        for rp in restored_peers:
+                            if rp in CLIENTS:
+                                try:
+                                    await CLIENTS[rp]["ws"].send_str(json.dumps({
+                                        "type": "friends-sync",
+                                        "friends": list(STORE.get("friends", {}).get(rp, [])),
+                                    }, ensure_ascii=False))
+                                except Exception:
+                                    pass
 
                 # Send messages involving this user (skip messages hidden/deleted for this user)
                 history = [
@@ -633,6 +659,8 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                     continue
                 target_norm = normalize_phone(data.get("toId"))
                 if target_norm:
+                    DECLARED_FRIENDS.get(my_phone, set()).discard(target_norm)
+                    DECLARED_FRIENDS.get(target_norm, set()).discard(my_phone)
                     remove_friendship(my_phone, target_norm)
                     save_store(STORE)
                     if target_norm in CLIENTS:
@@ -681,10 +709,12 @@ async def ws_handler(request: web.Request) -> web.WebSocketResponse:
                 }
 
                 storable = dict(record)
-                if storable.get("media") and len(storable["media"]) > 250_000:
+                if storable.get("media") and len(storable["media"]) > 1_200_000:
                     storable["media"] = None
                     if storable["kind"] == "image":
                         storable["text"] = (storable["text"] or "") + " [Fotoğraf]"
+                    elif storable["kind"] == "audio":
+                        storable["text"] = (storable["text"] or "") + " [Sesli Mesaj]"
                 STORE.setdefault("messages", []).append(storable)
                 save_store(STORE)
 
@@ -1518,7 +1548,7 @@ async def poll_handler(request: web.Request) -> web.Response:
         ev = asyncio.Event()
         USER_WAKE_EVENTS[norm] = ev
         try:
-            await asyncio.wait_for(ev.wait(), timeout=22.0)
+            await asyncio.wait_for(ev.wait(), timeout=55.0)
         except asyncio.TimeoutError:
             pass
         finally:
@@ -1546,7 +1576,7 @@ async def info_handler(_request: web.Request) -> web.Response:
     return web.json_response(
         {
             "app": "ERN Sosyal Bağ",
-            "version": "2.6.1",
+            "version": "2.6.3",
             "localIp": get_local_ip(),
             "port": PORT,
             "downloadUrl": "https://erntasarim.com/uygulamalar",

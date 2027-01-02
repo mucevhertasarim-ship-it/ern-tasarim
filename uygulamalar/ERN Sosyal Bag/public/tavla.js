@@ -149,6 +149,10 @@ handleGameWSMessage = function (msg) {
     gameState.current = "tavla";
     try {
       document.getElementById("gameInviteBanner").classList.remove("open");
+      const callOvTav = document.getElementById("callOverlay");
+      if (callOvTav && callOvTav.classList.contains("open") && typeof minimizeCallForGame === "function") {
+        minimizeCallForGame();
+      }
       openModal("gameModal");
       document.getElementById("gameMenuView").style.display = "none";
       document.getElementById("gamePlayView").style.display = "flex";

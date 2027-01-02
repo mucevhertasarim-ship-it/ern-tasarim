@@ -215,7 +215,7 @@ function renderWaitingOverlayHtml() {
     <div style="position:fixed;inset:0;z-index:6500;background:rgba(7,13,31,0.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;">
       <div style="background:var(--surface);border:1.5px solid #d4af37;border-radius:18px;padding:22px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 16px 48px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:12px;">
         <div style="font-size:40px;">⏳</div>
-        <div style="font-size:17px;font-weight:800;color:#f3d27a;">${escapeHtml(GAME_TITLES[gameState.current] || "Oyun")} Daveti Gönderildi</div>
+        <div style="font-size:17px;font-weight:800;color:var(--text);">${escapeHtml(GAME_TITLES[gameState.current] || "Oyun")} Daveti Gönderildi</div>
         <div style="font-size:13.5px;color:var(--muted);line-height:1.45;"><strong>${escapeHtml(gameState.peerName || "Arkadaşın")}</strong> kabul edince oyun iki tarafta da anında başlayacak!</div>
         <button class="btn btn-danger" onclick="showGameMenu()">✕ İptal Et</button>
       </div>
@@ -296,6 +296,10 @@ function acceptGameInvite() {
   }
   openModal("gameModal");
   startBoardGame(inv.game, false);
+  const callOvAcc = document.getElementById("callOverlay");
+  if (callOvAcc && callOvAcc.classList.contains("open") && typeof minimizeCallForGame === "function") {
+    minimizeCallForGame();
+  }
 }
 
 function setGameInviteAvatar(fromId, fallbackEmoji) {

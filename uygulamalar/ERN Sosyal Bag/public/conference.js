@@ -89,6 +89,9 @@ function openConfInviteMidCall() {
 
 // ---------------- JOIN & MEDIA ----------------
 async function joinConferenceRoom(roomCode, withVideo) {
+  if (typeof endCall === "function" && (state.callTargetId || state.pendingOffer)) {
+    endCall(true);
+  }
   if (confState.active) leaveConference(true);
 
   confState.active = true;

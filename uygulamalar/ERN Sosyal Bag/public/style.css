@@ -520,7 +520,7 @@ body.chat-open .chat-pane {
   gap: 6px;
   padding: 8px 10px;
   border-bottom: 1px solid var(--border);
-  background: rgba(212, 175, 55, 0.08);
+  background: rgba(220, 38, 38, 0.08);
   flex-shrink: 0;
 }
 .friend-req-strip.has-items { display: flex; }
@@ -532,12 +532,52 @@ body.chat-open .chat-pane {
   padding: 8px 10px;
   border-radius: 12px;
   background: var(--surface-2);
-  border: 1px solid rgba(212, 175, 55, 0.45);
+  border: 1.5px solid rgba(220, 38, 38, 0.55);
   font-size: 12.5px;
 }
 .friend-req-card.outgoing {
-  border-color: var(--border);
-  opacity: 0.9;
+  border-color: rgba(220, 38, 38, 0.45);
+}
+.req-alert-title {
+  font-weight: 800;
+  color: #dc2626;
+}
+.req-alert-tag {
+  background: rgba(220, 38, 38, 0.14);
+  color: #dc2626;
+  border: 1px solid rgba(220, 38, 38, 0.45);
+  font-weight: 800;
+}
+.req-alert-box {
+  margin: 6px auto 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(220, 38, 38, 0.1);
+  border: 1.5px solid rgba(220, 38, 38, 0.55);
+  max-width: 360px;
+  width: 100%;
+  text-align: center;
+  font-size: 13px;
+}
+.req-menu-item {
+  color: #dc2626 !important;
+  font-weight: 800 !important;
+}
+[data-theme="dark"] .req-alert-title,
+[data-theme="dark"] .req-alert-tag,
+[data-theme="dark"] .req-menu-item {
+  color: #f87171 !important;
+}
+.btn-busy {
+  background: rgba(217, 119, 6, 0.14);
+  border-color: #d97706;
+  color: #b45309;
+  font-weight: 800;
+}
+[data-theme="dark"] .btn-busy {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: #f59e0b;
+  color: #fde047;
 }
 .search-input {
   flex: 1;
@@ -1747,10 +1787,18 @@ body.chat-open .chat-pane {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
   align-content: center;
+  justify-items: center;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
+.conf-grid::-webkit-scrollbar { width: 5px; }
+.conf-grid::-webkit-scrollbar-track { background: transparent; }
+.conf-grid::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 999px; }
 .conf-tile {
   position: relative;
+  width: 100%;
+  max-height: min(62vh, 460px);
   aspect-ratio: 4 / 3;
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(212, 175, 55, 0.35);
